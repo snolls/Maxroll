@@ -1,5 +1,6 @@
 import path from 'path';
-import { app, BrowserWindow, ipcMain, session, shell } from 'electron';
+import fs from 'fs';
+import { app, BrowserWindow, ipcMain, nativeImage, session, shell } from 'electron';
 import { DiskCache } from './cache';
 import { D4GameDatabase, GameLanguage } from './d4Resolver';
 import { MaxrollScraper, TIER_CATEGORIES, TierCategoryKey } from './scraper';
@@ -134,9 +135,25 @@ function configureSessionSecurity(): void {
   }
 }
 
+function resolveAppIconPath(): string {
+  const candidates = app.isPackaged
+    ? [
+        path.join(process.resourcesPath, 'icon.ico'),
+        path.join(process.resourcesPath, 'icon.png'),
+        path.join(__dirname, '..', 'build', 'icon.png'),
+      ]
+    : [
+        path.join(__dirname, '..', 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
+        path.join(__dirname, '..', 'build', 'icon.png'),
+      ];
+  return candidates.find((p) => fs.existsSync(p)) || candidates[0];
+}
+
 function createWindow(): void {
   const devServerUrl = process.env.VITE_DEV_SERVER_URL;
   const distIndexUrl = `file://${path.join(__dirname, '..', 'dist', 'index.html').replace(/\\/g, '/')}`;
+  const iconPath = resolveAppIconPath();
+  const appIcon = nativeImage.createFromPath(iconPath);
 
   mainWindow = new BrowserWindow({
     width: 1440,
@@ -145,7 +162,7 @@ function createWindow(): void {
     minHeight: 700,
     backgroundColor: '#0c0b0e',
     title: 'Sanctuary Codex — Diablo 4 Builds & Tierlists',
-    icon: path.join(__dirname, '..', 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
+    icon: appIcon.isEmpty() ? iconPath : appIcon,
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -182,6 +199,10 @@ function createWindow(): void {
     mainWindow.loadURL(devServerUrl);
   } else {
     mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  }
+
+  if (!appIcon.isEmpty()) {
+    mainWindow.setIcon(appIcon);
   }
 
   mainWindow.on('closed', () => {
@@ -252,6 +273,11 @@ function registerIpcHandlers(): void {
   ipcMain.handle('d4:check-for-updates', async (_ev, manual = true) => updater.checkForUpdates(Boolean(manual)));
   ipcMain.handle('d4:download-update', async () => updater.downloadUpdate());
   ipcMain.handle('d4:install-update', () => updater.quitAndInstall());
+}
+
+// Bind Windows Taskbar icon & jump-list cleanly to the installed appId
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.snolls.sanctuarycodex');
 }
 
 app.whenReady().then(() => {

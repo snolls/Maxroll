@@ -1,7 +1,5 @@
-## 🔥 Novedades de Sanctuary Codex
+## 🔥 Novedades de Sanctuary Codex v1.0.5
 
-### 🎨 Nuevo icono oficial unificado
-- Nuevo emblema oficial de **Sanctuary Codex** aplicado en el ejecutable, accesos directos de Escritorio y Menú Inicio, instalador, ventana y cabecera de la aplicación.
-
-### 🌐 Traducción automática ES / EN mejorada
-- Traducción dinámica más fluida y estable para todas las guías, notas de autor, FAQs, cambios y noticias nuevas, manteniendo siempre los nombres reales de objetos, aspectos, habilidades y glifos de Diablo IV.
+### 🎨 Corrección de centrado y visualización del icono oficial
+- **Emblema perfectamente centrado** dentro del marco dorado/obsidiana y eliminado el doble borde en la cabecera de la aplicación.
+- **Icono corregido en Barra de Tareas, Escritorio y Menú Inicio**: empaquetado estándar de Windows multi-resolución, enlace directo en accesos directos y refresco automático de la caché de iconos de Windows al instalar o actualizar.

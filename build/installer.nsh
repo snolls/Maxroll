@@ -58,12 +58,34 @@
       ${IfNot} ${isUpdated}
         ${If} $OptDesktop != ${BST_CHECKED}
           Delete "$newDesktopLink"
+        ${Else}
+          Delete "$newDesktopLink"
+          CreateShortCut "$newDesktopLink" "$appExe" "" "$INSTDIR\resources\icon.ico" 0
         ${EndIf}
         ${If} $OptStartMenu != ${BST_CHECKED}
           Delete "$newStartMenuLink"
           StrCpy $launchLink "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+        ${Else}
+          Delete "$newStartMenuLink"
+          CreateShortCut "$newStartMenuLink" "$appExe" "" "$INSTDIR\resources\icon.ico" 0
         ${EndIf}
       ${EndIf}
     ${EndIf}
+
+    # On silent auto-updates, also refresh existing shortcuts to point to the latest official icon
+    ${If} ${isUpdated}
+    ${OrIf} ${Silent}
+      ${If} ${FileExists} "$newDesktopLink"
+        Delete "$newDesktopLink"
+        CreateShortCut "$newDesktopLink" "$appExe" "" "$INSTDIR\resources\icon.ico" 0
+      ${EndIf}
+      ${If} ${FileExists} "$newStartMenuLink"
+        Delete "$newStartMenuLink"
+        CreateShortCut "$newStartMenuLink" "$appExe" "" "$INSTDIR\resources\icon.ico" 0
+      ${EndIf}
+    ${EndIf}
+
+    # Force Windows Explorer & Taskbar to immediately refresh cached shortcut icons
+    System::Call 'shell32.dll::SHChangeNotify(i 0x8000000, i 0, i 0, i 0)'
   !macroend
 !endif

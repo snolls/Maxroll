@@ -99,16 +99,14 @@ input {
 }
 
 .brand-emblem {
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   border-radius: 10px;
-  background: radial-gradient(circle at center, rgba(153, 27, 27, 0.25), rgba(14, 12, 20, 0.9));
-  border: 1px solid rgba(224, 169, 76, 0.35);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 2px;
-  box-shadow: 0 0 16px rgba(185, 28, 28, 0.3);
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 10px rgba(185, 28, 28, 0.35));
 }
 
 .brand-logo-img {
