@@ -1,5 +1,4 @@
-## 🏆 Novedades de Sanctuary Codex v1.0.24
+## ⭐ Novedades de Sanctuary Codex v1.0.25
 
-### 🔥 Soporte visual para tiers `S+` / `SS` y variantes (`A+`, `B-`, etc.)
-- **Estilo propio para `S+` / `SS`**: cuando aparezcan tiers superiores como **S+** o **SS** en cualquier Tier List, se muestran con bloque dorado-carmesí y borde iluminado para destacar por encima de **S**.
-- **Mapeo flexible de sub-tiers**: variantes como `A+`, `A-`, `B+`, `C-`, etc. heredan automáticamente el color de su tier base.
+### ✨ Mejora visual del botón de Favorito en las tarjetas de Tier List
+- **Ubicación limpia sin solapamientos**: el icono de favorito (`★`) se ha reubicado en la línea inferior derecha de cada tarjeta de build (alineado con la clase y tendencia) para que nunca pise el título de la build y los nombres aprovechen el ancho completo.

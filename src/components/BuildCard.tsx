@@ -102,23 +102,22 @@ export const BuildCard: React.FC<BuildCardProps> = React.memo(({
         <div className="build-card-sub">
           <span style={{ color: accent, fontWeight: 600 }}>{classLabel}</span>
           <TrendBadge item={item} lang={lang} />
+          <button
+            className={`fav-btn ${isFavorite ? 'active' : ''}`}
+            title={
+              isFavorite
+                ? tr(lang, 'Quitar de favoritos', 'Remove from favorites')
+                : tr(lang, 'Añadir a favoritos', 'Add to favorites')
+            }
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleFavorite(item.slug || item.id);
+            }}
+          >
+            <Star size={13} fill={isFavorite ? 'currentColor' : 'none'} />
+          </button>
         </div>
       </div>
-
-      <button
-        className={`fav-btn ${isFavorite ? 'active' : ''}`}
-        title={
-          isFavorite
-            ? tr(lang, 'Quitar de favoritos', 'Remove from favorites')
-            : tr(lang, 'Añadir a favoritos', 'Add to favorites')
-        }
-        onClick={(e) => {
-          e.stopPropagation();
-          onToggleFavorite(item.slug || item.id);
-        }}
-      >
-        <Star size={14} fill={isFavorite ? 'currentColor' : 'none'} />
-      </button>
     </div>
   );
 });
