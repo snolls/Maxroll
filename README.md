@@ -5,7 +5,7 @@
 <h1 align="center">Sanctuary Codex</h1>
 
 <p align="center">
-  <strong>Compañero de escritorio para Diablo IV: Tier Lists en vivo, Guías de Builds, Target Farming de Jefes de Guarida y traducción oficial al español.</strong>
+  <strong>Compañero de escritorio para Diablo IV: Tier Lists en vivo, Guías de Builds interactivas, Tableros de Paragón, Árbol de Habilidades, Mercenarios, Planes de Guerra, Target Farming y traducción oficial al español.</strong>
 </p>
 
 <p align="center">
@@ -22,7 +22,8 @@
 <p align="center">
   <a href="#-instalación-rápida-windows">Descarga e Instalación</a> ·
   <a href="#-vista-previa">Capturas</a> ·
-  <a href="#-características">Características</a> ·
+  <a href="#-características-principales">Características</a> ·
+  <a href="#-tableros-interactivos-y-pantalla-completa">Tableros Interactivos</a> ·
   <a href="#-traducción-dinámica-es--en">Idioma ES/EN</a> ·
   <a href="#-actualizaciones-automáticas">Actualizaciones</a> ·
   <a href="#-desarrollo-local">Desarrollo</a>
@@ -30,18 +31,32 @@
 
 ---
 
-## ✨ ¿Por qué Sanctuary Codex?
+## ✨ Características Principales
 
-Consultar guías de **Diablo IV** en el navegador implica pestañas pesadas, anuncios, textos en inglés y cruzar manualmente tablas de Jefes de Guarida. **Sanctuary Codex** reúne todo en una aplicación de escritorio rápida, clara y enfocada en el juego:
+Consultar guías de **Diablo IV** en el navegador implica pestañas pesadas, anuncios, textos en inglés y cruzar manualmente tablas de Jefes de Guarida. **Sanctuary Codex** reúne todo en una aplicación de escritorio rápida, optimizada incluso para equipos modestos y enfocada en el juego:
 
 | Módulo | Qué ofrece |
 | :--- | :--- |
-| **🏆 Tier Lists en vivo** | **Endgame General**, **Leveling 1–60**, **Pit & Tower Push**, **Speedfarming** y **Bossing**, sincronizados al cambiar de pestaña con aviso de cambios (subidas, bajadas y builds nuevas). |
-| **⚔️ Guías de Builds completas** | Progresión por fases (*Inicial → Juego medio → Endgame → Push*), barra de habilidades, equipo y Talismán con aspectos, afijos superiores, templados, runas/gemas, notas, FAQs y prioridad de estadísticas. |
-| **💀 Jefes & Target Farming** | Tabla completa de Jefes de Guarida con llaves de invocación, elementos, ubicación, guías y buscador bilingüe ES/EN. Cada Único o Mítico dentro de una build incluye botón **`Farmear en: <Jefe>`**. |
-| **🌐 Traducción dinámica ES / EN** | Selector instantáneo **ES / EN** que traduce automáticamente tanto las guías existentes como cualquier contenido nuevo, respetando siempre los nombres oficiales de objetos, habilidades, aspectos y glifos del juego. |
-| **📰 Noticias & Recursos D4** | Noticias destacadas y de temporada de Diablo IV junto a accesos rápidos a **Maxroll** y **DiabloNext (ES)**. |
-| **🔄 Instalador + Actualizaciones** | Instalador paso a paso para Windows con aviso automático cuando hay una nueva versión disponible en GitHub Releases. |
+| **🏆 Tier Lists en vivo** | **Endgame General**, **Leveling 1–60**, **Pit & Tower Push**, **Speedfarming** y **Bossing**, con filtros por clase, favoritos, tendencias (*Subiendo*, *Nuevas*, *Bajando*) y avisos de cambios al sincronizar. |
+| **⚔️ Equipo y Prioridad por Ranura** | Alterna entre **Tarjetas de Equipo** y **Prioridad por Ranura**. Resaltado en **naranja (`↑ Maximizar`)** para afijos prioritarios de **Maximización (Masterworking)**, afijos **Templados (`⚒`)**, **Afijos Superiores (`★`)**, **Horádricos (`✦`)**, **Talismanes**, runas/gemas y botón directo **`Farmear en: <Jefe>`**. |
+| **🏛️ Árbol de Habilidades interactivo** | Arte oficial por clase a ancho completo en proporción 1:1, filtros de nodos asignados, zoom con rueda del ratón, descripciones completas al pasar el cursor y selector de **Progresión** (*Inicial → Juego medio → Endgame*) integrado. |
+| **⬡ Tableros de Paragón conectados** | Visualización interactiva con los tableros, marcos, glifos y radios oficiales de Diablo IV, salto rápido por tablero y resumen de glifos y nodos legendarios. |
+| **🛡️ Mercenarios y Planes de Guerra** | Árbol interactivo del mercenario contratado, refuerzo, y pestaña dedicada a **Planes de Guerra** y mecánicas de temporada con detección automática de novedades. |
+| **💀 Jefes & Target Farming** | Tabla completa de Jefes de Guarida con llaves de invocación, elementos, ubicación, guías y buscador bilingüe ES/EN. |
+| **🌐 Traducción dinámica ES / EN** | Cambio instantáneo entre **ES** y **EN** con nombres oficiales de Diablo IV y traducción automática de guías, notas, FAQs y cambios nuevos. |
+| **📰 Noticias & Recursos D4** | Noticias destacadas y de temporada junto a accesos rápidos a **Maxroll** y **DiabloNext (ES)**. |
+| **🔄 Actualizaciones silenciosas** | Comprobación automática al inicio y cada 30 minutos, descarga en segundo plano sin cerrar la app, manteniendo tu acceso directo, monitor, tamaño de ventana y vista activa. |
+
+---
+
+## 🖥️ Tableros Interactivos y Pantalla Completa
+
+Todos los tableros interactivos (**Árbol de Habilidades**, **Tableros de Paragón**, **Mercenarios** y **Planes de Guerra**) incluyen:
+
+- **Botón «Pantalla completa»** (y cierre rápido con `Esc`) para inspeccionar cada nodo cómodamente.
+- **Selectores de Progresión y Pasos integrados** directamente sobre el tablero para comparar *Inicial*, *Juego medio*, *Endgame* y *Endgame Alt* en tiempo real sin salir del tablero.
+- **Tooltips flotantes al pasar el ratón** con valores numéricos resueltos y descripciones completas en español.
+- **Zoom y arrastre suaves** aislados del scroll general de la aplicación, más vista alternativa en lista/resumen.
 
 ---
 
@@ -54,8 +69,8 @@ Filtra por clase, favoritos, tendencia (*Subiendo*, *Nuevas*, *Bajando*) o busca
   <img src="docs/images/screenshot-tierlist.png" alt="Tier List Endgame en Sanctuary Codex" width="100%" />
 </p>
 
-### 🛡️ Detalle de Build: Equipamiento, Aspectos, Templados y Talismán
-Descripciones limpias, nombres oficiales en español, gemas/runas y enlace directo de farmeo en cada Único o Mítico.
+### 🛡️ Detalle de Build: Equipamiento, Maximización (`↑`), Templados y Talismán
+Descripciones limpias, nombres oficiales en español, resaltado en naranja de Maximización (Masterworking), vista de Prioridad por Ranura y enlace directo de farmeo en cada Único o Mítico.
 
 <p align="center">
   <img src="docs/images/screenshot-build-gear.png" alt="Equipamiento y Talismán en Sanctuary Codex" width="100%" />
@@ -81,7 +96,7 @@ Mantente al día con notas de parche, hotfixes y accesos directos a Maxroll D4 y
 
 1. Abre la página de **[Último Release en GitHub](https://github.com/snolls/Sanctuary-Codex/releases/latest)**.
 2. Descarga el instalador **`Sanctuary-Codex-Setup-<versión>.exe`**.
-3. Ejecuta el asistente paso a paso: podrás elegir carpeta de instalación y si deseas crear accesos directos en el **Escritorio** y/o **Menú Inicio**.
+3. Ejecuta el asistente paso a paso en español: podrás elegir carpeta de instalación y si deseas crear accesos directos en el **Escritorio** y/o **Menú Inicio**.
 
 > **Nota de Windows:** Al ser una aplicación comunitaria gratuita sin firma comercial, Windows puede mostrar un aviso la primera vez. Haz clic en **Más información → Ejecutar de todas formas**.
 
@@ -90,15 +105,16 @@ Mantente al día con notas de parche, hotfixes y accesos directos a Maxroll D4 y
 ## 🌐 Traducción dinámica ES / EN
 
 - Cambia entre **ES** y **EN** en cualquier momento desde la barra superior.
-- Las traducciones son **dinámicas**: cualquier guía, nota, FAQ o noticia nueva publicada en inglés se traduce automáticamente al abrirla en modo español.
+- Las traducciones son **dinámicas**: cualquier guía, nota, FAQ, mecánica de temporada o noticia nueva publicada en inglés se traduce automáticamente al abrirla en modo español.
 - Los nombres oficiales del juego (objetos únicos/míticos, aspectos, habilidades, glifos y conjuntos) se mantienen fieles a la traducción oficial de Diablo IV.
 
 ---
 
 ## 🔄 Actualizaciones automáticas
 
-- Al abrir **Sanctuary Codex** (o pulsando el botón de versión **`vX.Y.Z`** arriba a la derecha), la app comprueba si existe un nuevo Release disponible.
-- Siempre te **pregunta antes de descargar**, muestra el progreso en pantalla y reinicia automáticamente para instalar la nueva versión conservando tus favoritos y ajustes.
+- **Comprobación automática**: **Sanctuary Codex** busca nuevas versiones al iniciar y cada **30 minutos** en segundo plano (también puedes comprobar manualmente pulsando el botón de versión **`vX.Y.Z`** arriba a la derecha).
+- **Sin interrupciones**: te pregunta antes de descargar y realiza la descarga en segundo plano con barra de progreso flotante mientras sigues usando la aplicación.
+- **Actualización silenciosa e inteligente**: al aplicar la actualización no vuelve a abrir el asistente de instalación, **respeta la posición de tu acceso directo** en el escritorio y reabre la app en el **mismo monitor, posición, tamaño y pestaña** donde estabas.
 
 ---
 
