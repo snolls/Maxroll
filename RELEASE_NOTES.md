@@ -1,13 +1,15 @@
-## 🔥 Novedades de Sanctuary Codex
+## 🔥 Novedades de Sanctuary Codex v1.0.2
 
-### ✨ Características destacadas
-- **Tier Lists en vivo de Diablo IV**: Endgame General, Leveling 1–60, Pit & Tower Push, Speedfarming y Bossing con detección automática de cambios, filtros por clase, favoritos y búsqueda bilingüe ES/EN.
-- **Guías de Builds completas**: progresión por fases (*Inicial, Juego medio, Endgame, Push*), barra de habilidades, equipamiento, Talismán, aspectos, afijos superiores, templados, runas/gemas y prioridad de estadísticas.
-- **Motor Blizzard D4 mejorado**: limpieza completa de etiquetas de género (`[ms]`/`[fs]`), evaluador aritmético de fórmulas (`Affix_Value`, `Affix_Flat_Value`, condicionales `{if:...}`), resolución de parámetros por tipo y fallbacks sin `#%`.
-- **Traducción dinámica oficial ES / EN**: glosario oficial con >15.000 términos de Blizzard + traducción al vuelo de cualquier texto nuevo de Maxroll con **failover automático Google Translate → MyMemory** y caché local.
-- **Jefes de Guarida & Target Farming**: tabla completa de drops de Únicos y Míticos, llaves de invocación, guías y botón directo **`Farmear en: <Jefe>`** en los objetos únicos de cada build.
-- **Noticias & Recursos D4**: novedades en vivo de `maxroll.gg/d4` y accesos directos a Maxroll y DiabloNext (ES).
-- **Auto-actualización integrada**: comprueba GitHub Releases automáticamente y pregunta antes de descargar e instalar nuevas versiones.
+### 💿 Instalador asistido completo para Windows
+- **Asistente paso a paso en español**:
+  1. Pantalla de **Bienvenida**.
+  2. Elección de **modo de instalación** (usuario actual o todos los usuarios).
+  3. Selección libre de **carpeta de instalación**.
+  4. Pantalla interactiva de **Opciones** para marcar o desmarcar **acceso directo en el Escritorio** y **acceso directo en el Menú Inicio**.
+  5. **Barra de progreso** de instalación en tiempo real.
+  6. Pantalla final con opción de **Ejecutar Sanctuary Codex al terminar**.
+- Compatible con el **auto-actualizador integrado** (`v1.0.1` → `v1.0.2` detectada automáticamente al abrir la app).
 
-### 🔒 Seguridad
-- Electron 45 con `sandbox: true`, `contextIsolation: true`, CSP estricto en producción, bloqueo de popups/navegaciones externas y validación estricta de IPC y URLs.
+### ✨ Incluye todo lo de v1.0.1
+- **Tier Lists en vivo**, **Guías de Builds completas**, **Jefes de Guarida & Target Farming**, **Noticias & Recursos D4** y **traducción dinámica ES/EN** con glosario oficial de Blizzard + failover automático Google Translate → MyMemory.
+- **Seguridad endurecida**: Electron 45 con `sandbox: true`, CSP estricto en producción y validación estricta de IPC/URLs.
