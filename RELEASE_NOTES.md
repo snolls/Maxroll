@@ -1,5 +1,5 @@
-## 🛠️ Novedades de Sanctuary Codex v1.0.14
+## 🔎 Novedades de Sanctuary Codex v1.0.15
 
-### 🎯 Árbol de Habilidades original exacto y bloqueo de scroll en todos los paneles
-- **Árbol de Habilidades 1:1 con Maxroll y Diablo IV**: alineación exacta de todos los nodos sobre el lienzo original `2560×5120` de cada clase (`Paladín`, `Hechicero`, `Bárbaro`, `Druida`, `Nigromante`, `Pícaro`, `Espiritista`, `Brujo`), marcos oficiales por tipo (`root-v2`, `skill-v2`, mejoras mayores/menores con iconos propios, pasivas, clave y conectores) y proporciones reales en Mercenarios y Planes de Guerra.
-- **Scroll bloqueado dentro de los paneles interactivos**: usar la rueda del ratón para hacer zoom en Paragón, Árbol de Habilidades, Mercenarios o Planes de Guerra ya no desplaza la ventana principal de la aplicación.
+### 🪄 Tooltips visibles al pasar el ratón y encuadre inicial del Árbol de Habilidades
+- **Tooltips flotantes corregidos en todos los paneles**: al pasar el ratón por cualquier nodo de Paragón, Árbol de Habilidades, Mercenarios o Planes de Guerra ahora aparece de inmediato su descripción completa en español sin recortes ni ocultaciones.
+- **Encuadre inicial profesional en Árbol de Habilidades**: el árbol ahora abre ampliado al ancho del panel y anclado en la parte superior (igual que Maxroll y Diablo IV), con botón rápido «Ir al inicio (arriba)» y «Ver árbol completo».

@@ -508,7 +508,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                   </div>
 
                   {skillView === 'interactive' && activeSkillStep.graph ? (
-                    <InteractiveNodeTree graph={activeSkillStep.graph} height={540} />
+                    <InteractiveNodeTree graph={activeSkillStep.graph} height={650} />
                   ) : (
                     <>
                       {activeSkillStep.actives.length > 0 && (
@@ -874,7 +874,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                       </div>
 
                       {mercView === 'interactive' && activeVariant.mercenary.primaryGraph ? (
-                        <InteractiveNodeTree graph={activeVariant.mercenary.primaryGraph} height={440} />
+                        <InteractiveNodeTree graph={activeVariant.mercenary.primaryGraph} height={500} />
                       ) : activeVariant.mercenary.primaryTree && activeVariant.mercenary.primaryTree.length > 0 ? (
                         <div className="skills-grid">
                           {activeVariant.mercenary.primaryTree.map((sk, idx) => (
@@ -984,7 +984,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                   </div>
 
                   {warPlanView === 'interactive' ? (
-                    <InteractiveNodeTree graph={activeWarPlan} height={470} />
+                    <InteractiveNodeTree graph={activeWarPlan} height={520} />
                   ) : (
                     <div className="skills-grid" style={{ marginTop: 12 }}>
                       {activeWarPlan.nodes

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ZoomIn, ZoomOut, Maximize2, Crosshair } from 'lucide-react';
 import { ResolvedParagonBoard, ResolvedParagonBoardCell } from '../types/maxroll';
 
@@ -336,8 +337,16 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
     if (!activeTooltip) return undefined;
     const winW = typeof window !== 'undefined' ? window.innerWidth : 1280;
     const winH = typeof window !== 'undefined' ? window.innerHeight : 800;
-    const left = Math.min(winW - 335, Math.max(12, activeTooltip.clientX + 18));
-    const top = Math.min(winH - 240, Math.max(12, activeTooltip.clientY + 14));
+    const ttW = 330;
+    const ttH = 220;
+    const left =
+      activeTooltip.clientX + 18 + ttW > winW
+        ? Math.max(12, activeTooltip.clientX - ttW - 16)
+        : Math.max(12, activeTooltip.clientX + 18);
+    const top =
+      activeTooltip.clientY + 14 + ttH > winH
+        ? Math.max(12, winH - ttH - 14)
+        : Math.max(12, activeTooltip.clientY + 14);
     return { left, top };
   }, [activeTooltip]);
 
@@ -399,45 +408,48 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
         </div>
       </div>
 
-      {activeTooltip && tooltipStyle && (
-        <div
-          className={`d4-floating-tooltip d4orig-tooltip kind-${activeTooltip.cell.kind}`}
-          style={tooltipStyle}
-        >
-          <div className="d4-tt-header">
-            {activeTooltip.cell.kind === 'socket' && activeTooltip.board.glyph?.iconUrl && (
-              <img
-                src={activeTooltip.board.glyph.iconUrl}
-                alt={activeTooltip.board.glyph.name}
-                className="d4-tt-icon"
-              />
-            )}
-            <div>
-              <div
-                className="d4-tt-rarity"
-                style={{ color: KIND_LABELS[activeTooltip.cell.kind]?.color }}
-              >
-                {KIND_LABELS[activeTooltip.cell.kind]?.label} · Tablero #{activeTooltip.board.order} ({activeTooltip.board.name})
-              </div>
-              <div className="d4-tt-title">
-                {activeTooltip.cell.name || KIND_LABELS[activeTooltip.cell.kind]?.label}
+      {activeTooltip &&
+        tooltipStyle &&
+        createPortal(
+          <div
+            className={`d4-floating-tooltip d4orig-tooltip kind-${activeTooltip.cell.kind}`}
+            style={tooltipStyle}
+          >
+            <div className="d4-tt-header">
+              {activeTooltip.cell.kind === 'socket' && activeTooltip.board.glyph?.iconUrl && (
+                <img
+                  src={activeTooltip.board.glyph.iconUrl}
+                  alt={activeTooltip.board.glyph.name}
+                  className="d4-tt-icon"
+                />
+              )}
+              <div>
+                <div
+                  className="d4-tt-rarity"
+                  style={{ color: KIND_LABELS[activeTooltip.cell.kind]?.color }}
+                >
+                  {KIND_LABELS[activeTooltip.cell.kind]?.label} · Tablero #{activeTooltip.board.order} ({activeTooltip.board.name})
+                </div>
+                <div className="d4-tt-title">
+                  {activeTooltip.cell.name || KIND_LABELS[activeTooltip.cell.kind]?.label}
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className={`d4-tt-status ${activeTooltip.cell.active ? 'active' : ''}`}>
-            {activeTooltip.cell.active ? '● Nodo asignado' : '○ No asignado'}
-          </div>
+            <div className={`d4-tt-status ${activeTooltip.cell.active ? 'active' : ''}`}>
+              {activeTooltip.cell.active ? '● Nodo asignado' : '○ No asignado'}
+            </div>
 
-          {activeTooltip.cell.stats && activeTooltip.cell.stats.length > 0 && (
-            <ul className="d4-tt-stats">
-              {activeTooltip.cell.stats.map((st, idx) => (
-                <li key={idx}>{st}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+            {activeTooltip.cell.stats && activeTooltip.cell.stats.length > 0 && (
+              <ul className="d4-tt-stats">
+                {activeTooltip.cell.stats.map((st, idx) => (
+                  <li key={idx}>{st}</li>
+                ))}
+              </ul>
+            )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

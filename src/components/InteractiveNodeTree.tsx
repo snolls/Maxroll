@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ZoomIn, ZoomOut, Maximize2, Filter } from 'lucide-react';
 import { ResolvedTreeGraph, ResolvedTreeGraphNode } from '../types/maxroll';
 
@@ -314,12 +315,32 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
     });
   }, []);
 
+  // For the tall 2560x5120 Skill Tree, open zoomed nicely by WIDTH and anchored at the TOP (like Maxroll!)
+  const fitSkillTop = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const treeSpanW = Math.max(1200, Math.min(1850, bounds.width));
+    const scale = Math.max(0.45, Math.min(0.82, (rect.width - 48) / treeSpanW));
+    const cx = bounds.minX + bounds.width / 2;
+    const topY = bounds.minY;
+    setTransform({
+      scale,
+      x: rect.width / 2 - cx * scale,
+      y: 26 - topY * scale,
+    });
+  }, [bounds]);
+
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
-      fitBox(graph.nodes.length > 60 && !allocatedOnly ? allocatedBounds : bounds);
+      if (theme === 'skill' && !allocatedOnly) {
+        fitSkillTop();
+      } else {
+        fitBox(bounds);
+      }
     });
     return () => cancelAnimationFrame(raf);
-  }, [fitBox, bounds, allocatedBounds, graph.id, graph.nodes.length, allocatedOnly]);
+  }, [fitBox, fitSkillTop, bounds, graph.id, theme, allocatedOnly]);
 
   // Native non-passive wheel listener so zooming NEVER scrolls the main app page!
   useEffect(() => {
@@ -388,8 +409,16 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
     if (!activeTooltip) return undefined;
     const winW = typeof window !== 'undefined' ? window.innerWidth : 1280;
     const winH = typeof window !== 'undefined' ? window.innerHeight : 800;
-    const left = Math.min(winW - 350, Math.max(12, activeTooltip.clientX + 18));
-    const top = Math.min(winH - 260, Math.max(12, activeTooltip.clientY + 14));
+    const ttW = 340;
+    const ttH = 260;
+    const left =
+      activeTooltip.clientX + 18 + ttW > winW
+        ? Math.max(12, activeTooltip.clientX - ttW - 16)
+        : Math.max(12, activeTooltip.clientX + 18);
+    const top =
+      activeTooltip.clientY + 14 + ttH > winH
+        ? Math.max(12, winH - ttH - 14)
+        : Math.max(12, activeTooltip.clientY + 14);
     return { left, top };
   }, [activeTooltip]);
 
@@ -403,11 +432,11 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
           >
             <Filter size={12} /> {allocatedOnly ? 'Mostrando solo asignados' : 'Ver solo asignados'}
           </button>
-          <button className="step-pill" onClick={() => fitBox(allocatedBounds)}>
-            Centrar asignados
+          <button className="step-pill" onClick={() => (theme === 'skill' ? fitSkillTop() : fitBox(allocatedBounds))}>
+            {theme === 'skill' ? 'Ir al inicio (arriba)' : 'Centrar asignados'}
           </button>
           <button className="step-pill" onClick={() => fitBox(bounds)}>
-            <Maximize2 size={12} /> Ajustar todo
+            <Maximize2 size={12} /> Ver árbol completo
           </button>
         </div>
 
@@ -453,43 +482,46 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
         </div>
       </div>
 
-      {activeTooltip && tooltipStyle && (
-        <div className="d4-floating-tooltip d4orig-tooltip" style={tooltipStyle}>
-          <div className="d4-tt-header">
-            {activeTooltip.node.iconUrl && (
-              <img src={activeTooltip.node.iconUrl} alt={activeTooltip.node.name} className="d4-tt-icon" />
-            )}
-            <div>
-              <div
-                className="d4-tt-rarity"
-                style={{ color: KIND_META[activeTooltip.node.kind]?.color }}
-              >
-                {KIND_META[activeTooltip.node.kind]?.label}
-                {activeTooltip.node.category ? ` · ${activeTooltip.node.category}` : ''}
-              </div>
-              <div className="d4-tt-title">
-                {activeTooltip.node.name}
-                {activeTooltip.node.ranks > 0 && activeTooltip.node.kind !== 'root' && (
-                  <span className="rank-badge">
-                    {activeTooltip.node.ranks}
-                    {activeTooltip.node.maxRanks ? `/${activeTooltip.node.maxRanks}` : ''}
-                  </span>
-                )}
+      {activeTooltip &&
+        tooltipStyle &&
+        createPortal(
+          <div className="d4-floating-tooltip d4orig-tooltip" style={tooltipStyle}>
+            <div className="d4-tt-header">
+              {activeTooltip.node.iconUrl && (
+                <img src={activeTooltip.node.iconUrl} alt={activeTooltip.node.name} className="d4-tt-icon" />
+              )}
+              <div>
+                <div
+                  className="d4-tt-rarity"
+                  style={{ color: KIND_META[activeTooltip.node.kind]?.color }}
+                >
+                  {KIND_META[activeTooltip.node.kind]?.label}
+                  {activeTooltip.node.category ? ` · ${activeTooltip.node.category}` : ''}
+                </div>
+                <div className="d4-tt-title">
+                  {activeTooltip.node.name}
+                  {activeTooltip.node.ranks > 0 && activeTooltip.node.kind !== 'root' && (
+                    <span className="rank-badge">
+                      {activeTooltip.node.ranks}
+                      {activeTooltip.node.maxRanks ? `/${activeTooltip.node.maxRanks}` : ''}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className={`d4-tt-status ${activeTooltip.node.ranks > 0 ? 'active' : ''}`}>
-            {activeTooltip.node.ranks > 0 || activeTooltip.node.kind === 'root'
-              ? '● Asignado en esta build'
-              : '○ No asignado'}
-          </div>
+            <div className={`d4-tt-status ${activeTooltip.node.ranks > 0 ? 'active' : ''}`}>
+              {activeTooltip.node.ranks > 0 || activeTooltip.node.kind === 'root'
+                ? '● Asignado en esta build'
+                : '○ No asignado'}
+            </div>
 
-          {activeTooltip.node.description && (
-            <div className="d4-tt-desc">{activeTooltip.node.description}</div>
-          )}
-        </div>
-      )}
+            {activeTooltip.node.description && (
+              <div className="d4-tt-desc">{activeTooltip.node.description}</div>
+            )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 };
