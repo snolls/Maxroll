@@ -398,6 +398,31 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
   const activeParagonStep = paragonSteps[paragonStepIdx] || paragonSteps[paragonSteps.length - 1] || null;
   const warPlans = activeVariant?.warPlans || [];
   const activeWarPlan = warPlans[warPlanIdx] || warPlans[0] || null;
+  const anyVariantHasParagon = data.variants.some((v) => (v.paragonSteps?.length || 0) > 0);
+
+  const renderBoardSelectors = (extraGroup?: React.ReactNode) => {
+    const showProgression = data.variants.length > 1;
+    if (!showProgression && !extraGroup) return null;
+    return (
+      <div className="board-selectors-bar">
+        {showProgression && (
+          <div className="board-selector-group">
+            <span className="board-selector-label">Progresión:</span>
+            {data.variants.map((v, i) => (
+              <button
+                key={`${v.name}-${i}`}
+                className={`step-pill ${i === variantIdx ? 'active' : ''}`}
+                onClick={() => setVariantIdx(i)}
+              >
+                {v.name}
+              </button>
+            ))}
+          </div>
+        )}
+        {extraGroup}
+      </div>
+    );
+  };
   const hasMercenary = Boolean(
     activeVariant?.mercenary?.primary || activeVariant?.mercenary?.reinforcement
   );
@@ -604,6 +629,22 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                       graph={activeSkillStep.graph}
                       height={680}
                       title={`Árbol de Habilidades · ${activeVariant.name}`}
+                      selectorsBar={renderBoardSelectors(
+                        skillTreeSteps.length > 1 ? (
+                          <div className="board-selector-group">
+                            <span className="board-selector-label">Paso:</span>
+                            {skillTreeSteps.map((st, idx) => (
+                              <button
+                                key={`${st.name}-${idx}`}
+                                className={`step-pill ${skillStepIdx === idx ? 'active' : ''}`}
+                                onClick={() => setSkillStepIdx(idx)}
+                              >
+                                {st.name}
+                              </button>
+                            ))}
+                          </div>
+                        ) : undefined
+                      )}
                     />
                   ) : (
                     <>
@@ -769,7 +810,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
 
           {section === 'paragon' && (
             <>
-              {activeParagonStep ? (
+              {activeParagonStep || anyVariantHasParagon ? (
                 <div className="section-card">
                   <div className="section-header-row" style={{ marginBottom: 12 }}>
                     <div>
@@ -777,7 +818,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                         <Hexagon size={16} /> Tableros de Paragón — {activeVariant.name}
                       </div>
                       <div style={{ fontSize: 12.5, color: '#a8a2b5' }}>
-                        <strong>{activeParagonStep.boards.length}</strong> tableros · <strong>{activeParagonStep.totalPoints}</strong> puntos asignados
+                        <strong>{activeParagonStep?.boards.length || 0}</strong> tableros · <strong>{activeParagonStep?.totalPoints || 0}</strong> puntos asignados
                         <span className="paragon-legend">
                           <span><i style={{ background: '#c084fc' }} />Glifo</span>
                           <span><i style={{ background: '#f97316' }} />Legendario</span>
@@ -815,46 +856,64 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                   {paragonView === 'interactive' ? (
                     <>
                       <InteractiveParagonBoard
-                        boards={activeParagonStep.boards}
+                        boards={activeParagonStep?.boards || []}
                         title={`Tableros de Paragón · ${activeVariant.name}`}
+                        selectorsBar={renderBoardSelectors(
+                          paragonSteps.length > 1 ? (
+                            <div className="board-selector-group">
+                              <span className="board-selector-label">Paso:</span>
+                              {paragonSteps.map((st, idx) => (
+                                <button
+                                  key={`${st.name}-${idx}`}
+                                  className={`step-pill ${paragonStepIdx === idx ? 'active' : ''}`}
+                                  onClick={() => setParagonStepIdx(idx)}
+                                >
+                                  {st.name}
+                                </button>
+                              ))}
+                            </div>
+                          ) : undefined
+                        )}
                       />
 
                       {/* Compact Glyph & Legendary summary bar underneath */}
-                      <div className="paragon-summary-strip">
-                        {activeParagonStep.boards.map((board) => (
-                          <div key={`sum-${board.id}-${board.order}`} className="paragon-summary-chip">
-                            <div className="paragon-board-order">
-                              #{board.order} {board.name} · {board.pointsSpent} pts
-                            </div>
-                            {board.glyph && (
-                              <div className="paragon-glyph-head" style={{ marginTop: 4 }}>
-                                {board.glyph.iconUrl && (
-                                  <img
-                                    src={board.glyph.iconUrl}
-                                    alt={board.glyph.name}
-                                    className="paragon-glyph-icon"
-                                    loading="lazy"
-                                    decoding="async"
-                                  />
-                                )}
-                                <div className="paragon-glyph-name">
-                                  {board.glyph.name}
-                                  <span className="rank-badge">Niv. {board.glyph.level}</span>
+                      {activeParagonStep && activeParagonStep.boards.length > 0 && (
+                        <div className="paragon-summary-strip">
+                          {activeParagonStep.boards.map((board) => (
+                            <div key={`sum-${board.id}-${board.order}`} className="paragon-summary-chip">
+                              <div className="paragon-board-order">
+                                #{board.order} {board.name} · {board.pointsSpent} pts
+                              </div>
+                              {board.glyph && (
+                                <div className="paragon-glyph-head" style={{ marginTop: 4 }}>
+                                  {board.glyph.iconUrl && (
+                                    <img
+                                      src={board.glyph.iconUrl}
+                                      alt={board.glyph.name}
+                                      className="paragon-glyph-icon"
+                                      loading="lazy"
+                                      decoding="async"
+                                    />
+                                  )}
+                                  <div className="paragon-glyph-name">
+                                    {board.glyph.name}
+                                    <span className="rank-badge">Niv. {board.glyph.level}</span>
+                                  </div>
                                 </div>
-                              </div>
-                            )}
-                            {board.legendaryNode?.allocated && (
-                              <div style={{ fontSize: 11.5, color: '#fdba74', fontWeight: 700, marginTop: 4 }}>
-                                ★ {board.legendaryNode.name}
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
+                              )}
+                              {board.legendaryNode?.allocated && (
+                                <div style={{ fontSize: 11.5, color: '#fdba74', fontWeight: 700, marginTop: 4 }}>
+                                  ★ {board.legendaryNode.name}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </>
                   ) : (
                     <div className="paragon-boards-grid">
-                      {activeParagonStep.boards.map((board) => (
+                      {(activeParagonStep?.boards || []).map((board) => (
                         <div key={`${board.id}-${board.order}`} className="paragon-board-card">
                           <div className="paragon-board-top">
                             <div>
@@ -977,6 +1036,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                           graph={activeVariant.mercenary.primaryGraph}
                           height={540}
                           title={`Mercenario · ${activeVariant.mercenary.primary || 'Principal'}`}
+                          selectorsBar={renderBoardSelectors()}
                         />
                       ) : activeVariant.mercenary.primaryTree && activeVariant.mercenary.primaryTree.length > 0 ? (
                         <div className="skills-grid">
@@ -1091,6 +1151,22 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                       graph={activeWarPlan}
                       height={540}
                       title={`Plan de Guerra · ${activeWarPlan.title}`}
+                      selectorsBar={renderBoardSelectors(
+                        warPlans.length > 1 ? (
+                          <div className="board-selector-group">
+                            <span className="board-selector-label">Plan:</span>
+                            {warPlans.map((wp, idx) => (
+                              <button
+                                key={wp.id}
+                                className={`step-pill ${warPlanIdx === idx ? 'active' : ''}`}
+                                onClick={() => setWarPlanIdx(idx)}
+                              >
+                                {wp.title} ({wp.totalPoints})
+                              </button>
+                            ))}
+                          </div>
+                        ) : undefined
+                      )}
                     />
                   ) : (
                     <div className="skills-grid" style={{ marginTop: 12 }}>

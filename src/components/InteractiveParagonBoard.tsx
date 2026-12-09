@@ -6,6 +6,7 @@ import { ResolvedParagonBoard, ResolvedParagonBoardCell } from '../types/maxroll
 interface InteractiveParagonBoardProps {
   boards: ResolvedParagonBoard[];
   title?: string;
+  selectorsBar?: React.ReactNode;
 }
 
 interface HoveredNodeInfo {
@@ -155,7 +156,11 @@ const ParagonBoardsScene: React.FC<{
   );
 });
 
-export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = ({ boards, title }) => {
+export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = ({
+  boards,
+  title,
+  selectorsBar,
+}) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [transform, setTransform] = useState({ x: 0, y: 0, scale: 0.25 });
@@ -380,6 +385,7 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
 
   const boardShell = (
     <div className={`interactive-board-shell ${isFullscreen ? 'is-fullscreen' : ''}`}>
+      {selectorsBar}
       <div className="interactive-toolbar">
         <div className="interactive-focus-pills">
           {isFullscreen && (
@@ -451,6 +457,13 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
             onPinCell={setPinned}
           />
         </div>
+
+        {boards.length === 0 && (
+          <div className="board-empty-overlay">
+            <strong>Esta variante de progresión no incluye tableros de Paragón.</strong>
+            <span>Selecciona otra variante en la barra de Progresión superior (p. ej. Juego medio o Endgame).</span>
+          </div>
+        )}
 
         <div className="canvas-hint">
           Arrastra para mover · Rueda del ratón para zoom · Pasa el cursor sobre cualquier nodo

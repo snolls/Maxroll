@@ -8,6 +8,7 @@ interface InteractiveNodeTreeProps {
   height?: number;
   defaultAllocatedOnly?: boolean;
   title?: string;
+  selectorsBar?: React.ReactNode;
 }
 
 interface HoveredTreeNode {
@@ -194,6 +195,7 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
   height = 560,
   defaultAllocatedOnly = false,
   title,
+  selectorsBar,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [allocatedOnly, setAllocatedOnly] = useState(defaultAllocatedOnly);
@@ -318,19 +320,14 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
     });
   }, []);
 
-  // For the tall 2560x5120 Skill Tree, scale uniformly to fill full viewport width (no distortion) anchored at TOP
+  // Fit the full 2560px official gothic canvas edge-to-edge across the viewport width (1:1 aspect ratio), anchored at TOP
   const fitSkillTop = useCallback(() => {
     const el = containerRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
     if (rect.width < 100 || rect.height < 100) return;
-    // The carved skill tree artwork + nodes span ~1540px centered on the 2560px canvas
-    const effectiveArtW = Math.max(1440, Math.min(1640, bounds.width - 140));
-    const widthScale = (rect.width - 20) / effectiveArtW;
-    // Keep at least one full cluster (~560px) comfortably visible vertically so icons aren't clipped
-    const verticalCap = Math.max(1.0, (rect.height - 20) / 560);
-    const scale = Math.max(0.5, Math.min(1.65, Math.min(widthScale, verticalCap)));
-    const cx = bounds.minX + bounds.width / 2;
+    const scale = Math.max(0.42, Math.min(1.45, rect.width / SKILL_CANVAS_W));
+    const cx = SKILL_CANVAS_W / 2;
     const topY = bounds.minY;
     setTransform({
       scale,
@@ -452,6 +449,7 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
 
   const boardShell = (
     <div className={`interactive-board-shell ${isFullscreen ? 'is-fullscreen' : ''}`}>
+      {selectorsBar}
       <div className="interactive-toolbar">
         <div className="interactive-focus-pills">
           {isFullscreen && (

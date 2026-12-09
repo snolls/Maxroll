@@ -1833,6 +1833,49 @@ input {
   gap: 6px;
 }
 
+.board-selectors-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: rgba(18, 16, 26, 0.92);
+  border: 1px solid var(--border-subtle);
+}
+
+.board-selector-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.board-selector-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+
+.board-empty-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  padding: 24px;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  z-index: 6;
+  pointer-events: none;
+}
+
 .interactive-toolbar {
   display: flex;
   align-items: center;
@@ -2085,9 +2128,9 @@ input {
 }
 
 .d4orig-tree-viewport.skill-canvas {
-  background-color: #100e12;
+  background-color: #121212;
   background-image:
-    radial-gradient(ellipse at center, rgba(16, 13, 20, 0.18), rgba(7, 6, 10, 0.82)),
+    radial-gradient(ellipse at center, rgba(16, 13, 20, 0.12), rgba(7, 6, 10, 0.72)),
     url('https://assets-ng.maxroll.gg/d4-tools/static/media/gothic-bg.69e54381.webp');
   background-size: 100% 100%, 512px auto;
   background-repeat: no-repeat, repeat;
@@ -2100,7 +2143,7 @@ input {
   inset: 0;
   pointer-events: none;
   z-index: 4;
-  box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.85);
+  box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.8);
 }
 
 .d4orig-tree-viewport.gothic-canvas {
@@ -2111,35 +2154,15 @@ input {
   background-position: center;
 }
 
+/* Official Blizzard class skill backdrops are natively 5120x5120; center-cropping to 2560x5120 matches Maxroll 1:1 with zero horizontal squish */
 .d4orig-skill-backdrop-plate {
   position: absolute;
   top: 0;
   left: 0;
-  background-size: 100% 100%;
-  background-position: center;
+  background-size: 5120px 5120px;
+  background-position: center center;
   background-repeat: no-repeat;
-  -webkit-mask-image: linear-gradient(
-    to right,
-    transparent 0%,
-    transparent 18.5%,
-    rgba(0, 0, 0, 0.85) 22%,
-    #000 26%,
-    #000 74%,
-    rgba(0, 0, 0, 0.85) 78%,
-    transparent 81.5%,
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to right,
-    transparent 0%,
-    transparent 18.5%,
-    rgba(0, 0, 0, 0.85) 22%,
-    #000 26%,
-    #000 74%,
-    rgba(0, 0, 0, 0.85) 78%,
-    transparent 81.5%,
-    transparent 100%
-  );
+  box-shadow: 0 0 70px rgba(0, 0, 0, 0.85);
   pointer-events: none;
   z-index: 0;
 }
