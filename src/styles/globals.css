@@ -1793,3 +1793,244 @@ input {
   gap: 9px;
   margin-top: 12px;
 }
+
+/* Interactive Paragon Board & Interactive Node Tree Canvases */
+.interactive-board-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.interactive-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.interactive-focus-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.interactive-focus-pills .step-pill,
+.step-pills .step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.interactive-zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+}
+
+.zoom-readout {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  min-width: 40px;
+  text-align: center;
+}
+
+.interactive-canvas-viewport {
+  position: relative;
+  width: 100%;
+  height: 580px;
+  border-radius: 12px;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(40, 28, 56, 0.35), rgba(9, 8, 13, 0.98) 75%),
+    #09080d;
+  border: 1px solid rgba(224, 169, 76, 0.25);
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+}
+
+.interactive-canvas-viewport.dragging {
+  cursor: grabbing;
+}
+
+.interactive-svg-root {
+  display: block;
+}
+
+.paragon-node-hit,
+.tree-node-hit {
+  cursor: pointer;
+}
+
+.paragon-node-hit:hover,
+.tree-node-hit:hover {
+  filter: brightness(1.3);
+}
+
+.canvas-hint {
+  position: absolute;
+  bottom: 10px;
+  left: 12px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(10, 9, 14, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+/* Diablo IV Floating Tooltip */
+.d4-floating-tooltip {
+  position: fixed;
+  z-index: 120;
+  width: 315px;
+  max-width: calc(100vw - 24px);
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(14, 12, 21, 0.97);
+  border: 1px solid rgba(224, 169, 76, 0.55);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
+  pointer-events: none;
+}
+
+.d4-floating-tooltip.kind-legendary {
+  border-color: rgba(249, 115, 22, 0.75);
+}
+
+.d4-floating-tooltip.kind-rare {
+  border-color: rgba(250, 204, 21, 0.7);
+}
+
+.d4-floating-tooltip.kind-socket {
+  border-color: rgba(192, 132, 252, 0.75);
+}
+
+.d4-floating-tooltip.kind-magic {
+  border-color: rgba(56, 189, 248, 0.65);
+}
+
+.d4-tt-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.d4-tt-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  background: #0a090d;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.d4-tt-rarity {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.d4-tt-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-top: 2px;
+}
+
+.d4-tt-status {
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.d4-tt-status.active {
+  color: #4ade80;
+}
+
+.d4-tt-stats {
+  margin-top: 8px;
+  padding-top: 8px;
+  padding-left: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+  line-height: 1.45;
+  color: #e2ddf0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.d4-tt-desc {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+  line-height: 1.5;
+  color: #d6d0e4;
+  white-space: pre-line;
+}
+
+/* Paragon summary strip below interactive canvas */
+.paragon-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.paragon-summary-chip {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+}
+
+/* War Plans selector tabs */
+.warplan-tabs {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.warplan-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.warplan-pill:hover {
+  color: var(--text-primary);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.warplan-pill.active {
+  background: linear-gradient(135deg, rgba(224, 169, 76, 0.22), rgba(185, 28, 28, 0.22));
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
+.warplan-pill-icon {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  border-radius: 4px;
+}

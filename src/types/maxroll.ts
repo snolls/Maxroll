@@ -158,11 +158,43 @@ export interface ResolvedSkillTreeNode {
   upgrades?: ResolvedSkillUpgrade[];
 }
 
+export interface ResolvedTreeGraphNode {
+  key: string;
+  id: number;
+  x: number;
+  y: number;
+  kind: 'root' | 'active' | 'upgrade' | 'passive';
+  name: string;
+  description: string;
+  category?: string;
+  ranks: number;
+  maxRanks?: number;
+  iconUrl: string | null;
+}
+
+export interface ResolvedTreeGraphEdge {
+  from: string;
+  to: string;
+  corners?: { x: number; y: number }[];
+  active: boolean;
+}
+
+export interface ResolvedTreeGraph {
+  id: string;
+  title: string;
+  subtitle?: string;
+  iconUrl?: string | null;
+  totalPoints: number;
+  nodes: ResolvedTreeGraphNode[];
+  edges: ResolvedTreeGraphEdge[];
+}
+
 export interface ResolvedSkillTreeStep {
   name: string;
   totalPoints: number;
   actives: ResolvedSkillTreeNode[];
   passives: ResolvedSkillTreeNode[];
+  graph?: ResolvedTreeGraph;
 }
 
 export interface ResolvedParagonBoardCell {
@@ -170,12 +202,16 @@ export interface ResolvedParagonBoardCell {
   y: number;
   kind: 'normal' | 'magic' | 'rare' | 'legendary' | 'socket' | 'gate';
   active: boolean;
+  name?: string;
+  stats?: string[];
 }
 
 export interface ResolvedParagonBoard {
   id: string;
   order: number;
   name: string;
+  posX: number;
+  posY: number;
   rotation: number;
   pointsSpent: number;
   glyph?: {
@@ -230,11 +266,13 @@ export interface BuildVariantData {
     primary?: string;
     primaryId?: string;
     primaryTree?: ResolvedSkill[];
+    primaryGraph?: ResolvedTreeGraph;
     reinforcement?: string;
     reinforcementId?: string;
     reinforcementSkill?: ResolvedSkill;
     reinforcementTrigger?: string;
   };
+  warPlans?: ResolvedTreeGraph[];
   classMechanics?: ResolvedMechanicGroup[];
   seasonalMechanics?: ResolvedMechanicGroup[];
   notes: {

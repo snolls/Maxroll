@@ -17,6 +17,8 @@ import {
   Hexagon,
   Users,
   Flame,
+  LayoutGrid,
+  Network,
 } from 'lucide-react';
 import {
   BuildDetailData,
@@ -24,6 +26,8 @@ import {
   ResolvedParagonBoard,
 } from '../types/maxroll';
 import { CLASS_COLORS } from './BuildCard';
+import { InteractiveParagonBoard } from './InteractiveParagonBoard';
+import { InteractiveNodeTree } from './InteractiveNodeTree';
 
 interface BuildDetailViewProps {
   buildNameFallback: string;
@@ -36,7 +40,14 @@ interface BuildDetailViewProps {
   onFindFarmSource?: (itemName: string) => void;
 }
 
-type DetailSection = 'overview' | 'gear' | 'paragon' | 'mercenary_season' | 'aspects_stats' | 'notes';
+type DetailSection =
+  | 'overview'
+  | 'gear'
+  | 'paragon'
+  | 'mercenary'
+  | 'warplans_season'
+  | 'aspects_stats'
+  | 'notes';
 
 const RARITY_LABELS: Record<ResolvedGearItem['rarity'], string> = {
   mythic: 'Mítico Único',
@@ -238,6 +249,12 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
   const [section, setSection] = useState<DetailSection>('overview');
   const [skillStepIdx, setSkillStepIdx] = useState(0);
   const [paragonStepIdx, setParagonStepIdx] = useState(0);
+  const [warPlanIdx, setWarPlanIdx] = useState(0);
+
+  const [paragonView, setParagonView] = useState<'interactive' | 'cards'>('interactive');
+  const [skillView, setSkillView] = useState<'interactive' | 'list'>('interactive');
+  const [mercView, setMercView] = useState<'interactive' | 'list'>('interactive');
+  const [warPlanView, setWarPlanView] = useState<'interactive' | 'list'>('interactive');
 
   useEffect(() => {
     if (!data) return;
@@ -253,6 +270,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
     setSkillStepIdx(skSteps.length > 0 ? skSteps.length - 1 : 0);
     const pgSteps = activeVariant.paragonSteps || [];
     setParagonStepIdx(pgSteps.length > 0 ? pgSteps.length - 1 : 0);
+    setWarPlanIdx(0);
   }, [variantIdx, data?.slug]);
 
   if (!data && loading) {
@@ -263,7 +281,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
           Cargando guía de {buildNameFallback} desde Maxroll.gg...
         </div>
         <div style={{ fontSize: 12.5 }}>
-          Descargando equipamiento, árbol de habilidades, paragón, mercenarios y prioridades
+          Descargando equipamiento, árbol de habilidades, paragón, mercenarios y planes de guerra
         </div>
       </div>
     );
@@ -285,10 +303,13 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
   const activeSkillStep = skillTreeSteps[skillStepIdx] || skillTreeSteps[skillTreeSteps.length - 1] || null;
   const paragonSteps = activeVariant?.paragonSteps || [];
   const activeParagonStep = paragonSteps[paragonStepIdx] || paragonSteps[paragonSteps.length - 1] || null;
+  const warPlans = activeVariant?.warPlans || [];
+  const activeWarPlan = warPlans[warPlanIdx] || warPlans[0] || null;
   const hasMercenary = Boolean(
     activeVariant?.mercenary?.primary || activeVariant?.mercenary?.reinforcement
   );
-  const hasSeasonal = Boolean(
+  const hasWarPlansOrSeasonal = Boolean(
+    warPlans.length > 0 ||
     (activeVariant?.seasonalMechanics && activeVariant.seasonalMechanics.length > 0) ||
     (data.extraGuideSections && data.extraGuideSections.length > 0)
   );
@@ -379,11 +400,19 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
               <Hexagon size={14} /> Paragón {activeParagonStep ? `(${activeParagonStep.boards.length})` : ''}
             </button>
             <button
-              className={`subnav-btn ${section === 'mercenary_season' ? 'active' : ''}`}
-              onClick={() => setSection('mercenary_season')}
+              className={`subnav-btn ${section === 'mercenary' ? 'active' : ''}`}
+              onClick={() => setSection('mercenary')}
             >
-              <Users size={14} /> Mercenarios & Temporada
+              <Users size={14} /> Mercenarios
             </button>
+            {hasWarPlansOrSeasonal && (
+              <button
+                className={`subnav-btn ${section === 'warplans_season' ? 'active' : ''}`}
+                onClick={() => setSection('warplans_season')}
+              >
+                <Flame size={14} /> {warPlans.length > 0 ? `Planes de Guerra (${warPlans.length})` : 'Temporada'}
+              </button>
+            )}
             <button
               className={`subnav-btn ${section === 'aspects_stats' ? 'active' : ''}`}
               onClick={() => setSection('aspects_stats')}
@@ -443,13 +472,13 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
 
               {activeSkillStep && (
                 <div className="section-card">
-                  <div className="section-header-row">
+                  <div className="section-header-row" style={{ marginBottom: 12 }}>
                     <div className="section-title" style={{ marginBottom: 0 }}>
                       <Sparkles size={16} /> Árbol de Habilidades ({activeSkillStep.totalPoints} puntos)
                     </div>
-                    {skillTreeSteps.length > 1 && (
-                      <div className="step-pills">
-                        {skillTreeSteps.map((st, idx) => (
+                    <div className="step-pills">
+                      {skillTreeSteps.length > 1 &&
+                        skillTreeSteps.map((st, idx) => (
                           <button
                             key={`${st.name}-${idx}`}
                             className={`step-pill ${skillStepIdx === idx ? 'active' : ''}`}
@@ -458,79 +487,100 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                             {st.name}
                           </button>
                         ))}
-                      </div>
-                    )}
+                      {activeSkillStep.graph && (
+                        <>
+                          <button
+                            className={`step-pill ${skillView === 'interactive' ? 'active' : ''}`}
+                            onClick={() => setSkillView('interactive')}
+                          >
+                            <Network size={12} /> Árbol interactivo
+                          </button>
+                          <button
+                            className={`step-pill ${skillView === 'list' ? 'active' : ''}`}
+                            onClick={() => setSkillView('list')}
+                          >
+                            <LayoutGrid size={12} /> Lista
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
 
-                  {activeSkillStep.actives.length > 0 && (
-                    <div style={{ marginTop: 14 }}>
-                      <div className="subsection-label">Habilidades Activas y Mejoras ({activeSkillStep.actives.length})</div>
-                      <div className="skills-grid">
-                        {activeSkillStep.actives.map((node) => (
-                          <div key={node.id} className="skill-card" style={{ flexDirection: 'column', gap: 8 }}>
-                            <div style={{ display: 'flex', gap: 11 }}>
-                              {node.iconUrl ? (
-                                <img src={node.iconUrl} alt={node.name} className="skill-icon" loading="lazy" decoding="async" />
-                              ) : (
-                                <div className="skill-icon" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                  <Swords size={16} color="#e0a94c" />
-                                </div>
-                              )}
-                              <div style={{ minWidth: 0, flex: 1 }}>
-                                <div className="skill-name">
-                                  {node.name}
-                                  <span className="rank-badge">
-                                    {node.ranks}{node.maxRanks ? `/${node.maxRanks}` : ''}
-                                  </span>
-                                </div>
-                                {node.category && <div className="skill-cat">{node.category}</div>}
-                                {node.description && <div className="skill-desc">{node.description}</div>}
-                              </div>
-                            </div>
-                            {node.upgrades && node.upgrades.length > 0 && (
-                              <div className="upgrade-list">
-                                {node.upgrades.map((up) => (
-                                  <div key={up.id} className="upgrade-chip" title={up.description}>
-                                    <span className="upgrade-name">
-                                      ✦ {up.name}{up.ranks > 1 ? ` (${up.ranks})` : ''}
-                                    </span>
-                                    {up.description && <span className="upgrade-desc">{up.description}</span>}
+                  {skillView === 'interactive' && activeSkillStep.graph ? (
+                    <InteractiveNodeTree graph={activeSkillStep.graph} height={540} />
+                  ) : (
+                    <>
+                      {activeSkillStep.actives.length > 0 && (
+                        <div style={{ marginTop: 10 }}>
+                          <div className="subsection-label">Habilidades Activas y Mejoras ({activeSkillStep.actives.length})</div>
+                          <div className="skills-grid">
+                            {activeSkillStep.actives.map((node) => (
+                              <div key={node.id} className="skill-card" style={{ flexDirection: 'column', gap: 8 }}>
+                                <div style={{ display: 'flex', gap: 11 }}>
+                                  {node.iconUrl ? (
+                                    <img src={node.iconUrl} alt={node.name} className="skill-icon" loading="lazy" decoding="async" />
+                                  ) : (
+                                    <div className="skill-icon" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                      <Swords size={16} color="#e0a94c" />
+                                    </div>
+                                  )}
+                                  <div style={{ minWidth: 0, flex: 1 }}>
+                                    <div className="skill-name">
+                                      {node.name}
+                                      <span className="rank-badge">
+                                        {node.ranks}{node.maxRanks ? `/${node.maxRanks}` : ''}
+                                      </span>
+                                    </div>
+                                    {node.category && <div className="skill-cat">{node.category}</div>}
+                                    {node.description && <div className="skill-desc">{node.description}</div>}
                                   </div>
-                                ))}
+                                </div>
+                                {node.upgrades && node.upgrades.length > 0 && (
+                                  <div className="upgrade-list">
+                                    {node.upgrades.map((up) => (
+                                      <div key={up.id} className="upgrade-chip">
+                                        <span className="upgrade-name">
+                                          ✦ {up.name}{up.ranks > 1 ? ` (${up.ranks})` : ''}
+                                        </span>
+                                        {up.description && <span className="upgrade-desc">{up.description}</span>}
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
                               </div>
-                            )}
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                        </div>
+                      )}
 
-                  {activeSkillStep.passives.length > 0 && (
-                    <div style={{ marginTop: 16 }}>
-                      <div className="subsection-label">Habilidades Pasivas ({activeSkillStep.passives.length})</div>
-                      <div className="skills-grid">
-                        {activeSkillStep.passives.map((node) => (
-                          <div key={node.id} className="skill-card">
-                            {node.iconUrl ? (
-                              <img src={node.iconUrl} alt={node.name} className="skill-icon" loading="lazy" decoding="async" />
-                            ) : (
-                              <div className="skill-icon" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                <Sparkles size={16} color="#38bdf8" />
+                      {activeSkillStep.passives.length > 0 && (
+                        <div style={{ marginTop: 16 }}>
+                          <div className="subsection-label">Habilidades Pasivas ({activeSkillStep.passives.length})</div>
+                          <div className="skills-grid">
+                            {activeSkillStep.passives.map((node) => (
+                              <div key={node.id} className="skill-card">
+                                {node.iconUrl ? (
+                                  <img src={node.iconUrl} alt={node.name} className="skill-icon" loading="lazy" decoding="async" />
+                                ) : (
+                                  <div className="skill-icon" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                    <Sparkles size={16} color="#38bdf8" />
+                                  </div>
+                                )}
+                                <div style={{ minWidth: 0 }}>
+                                  <div className="skill-name">
+                                    {node.name}
+                                    <span className="rank-badge passive">
+                                      {node.ranks}{node.maxRanks ? `/${node.maxRanks}` : ''}
+                                    </span>
+                                  </div>
+                                  {node.description && <div className="skill-desc">{node.description}</div>}
+                                </div>
                               </div>
-                            )}
-                            <div style={{ minWidth: 0 }}>
-                              <div className="skill-name">
-                                {node.name}
-                                <span className="rank-badge passive">
-                                  {node.ranks}{node.maxRanks ? `/${node.maxRanks}` : ''}
-                                </span>
-                              </div>
-                              {node.description && <div className="skill-desc">{node.description}</div>}
-                            </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                    </div>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               )}
@@ -624,7 +674,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
             <>
               {activeParagonStep ? (
                 <div className="section-card">
-                  <div className="section-header-row">
+                  <div className="section-header-row" style={{ marginBottom: 12 }}>
                     <div>
                       <div className="section-title" style={{ marginBottom: 4 }}>
                         <Hexagon size={16} /> Tableros de Paragón — {activeVariant.name}
@@ -639,9 +689,9 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                         </span>
                       </div>
                     </div>
-                    {paragonSteps.length > 1 && (
-                      <div className="step-pills">
-                        {paragonSteps.map((st, idx) => (
+                    <div className="step-pills">
+                      {paragonSteps.length > 1 &&
+                        paragonSteps.map((st, idx) => (
                           <button
                             key={`${st.name}-${idx}`}
                             className={`step-pill ${paragonStepIdx === idx ? 'active' : ''}`}
@@ -650,80 +700,128 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                             {st.name}
                           </button>
                         ))}
-                      </div>
-                    )}
+                      <button
+                        className={`step-pill ${paragonView === 'interactive' ? 'active' : ''}`}
+                        onClick={() => setParagonView('interactive')}
+                      >
+                        <Network size={12} /> Tablero interactivo
+                      </button>
+                      <button
+                        className={`step-pill ${paragonView === 'cards' ? 'active' : ''}`}
+                        onClick={() => setParagonView('cards')}
+                      >
+                        <LayoutGrid size={12} /> Resumen por tablero
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="paragon-boards-grid">
-                    {activeParagonStep.boards.map((board) => (
-                      <div key={`${board.id}-${board.order}`} className="paragon-board-card">
-                        <div className="paragon-board-top">
-                          <div>
-                            <div className="paragon-board-order">Tablero #{board.order} · {board.pointsSpent} pts</div>
-                            <div className="paragon-board-name">{board.name}</div>
-                          </div>
-                        </div>
+                  {paragonView === 'interactive' ? (
+                    <>
+                      <InteractiveParagonBoard boards={activeParagonStep.boards} />
 
-                        <div className="paragon-board-body">
-                          <ParagonMiniMap board={board} />
-
-                          <div className="paragon-board-info">
+                      {/* Compact Glyph & Legendary summary bar underneath */}
+                      <div className="paragon-summary-strip">
+                        {activeParagonStep.boards.map((board) => (
+                          <div key={`sum-${board.id}-${board.order}`} className="paragon-summary-chip">
+                            <div className="paragon-board-order">
+                              #{board.order} {board.name} · {board.pointsSpent} pts
+                            </div>
                             {board.glyph && (
-                              <div className="paragon-glyph-box">
-                                <div className="paragon-glyph-head">
-                                  {board.glyph.iconUrl && (
-                                    <img
-                                      src={board.glyph.iconUrl}
-                                      alt={board.glyph.name}
-                                      className="paragon-glyph-icon"
-                                      loading="lazy"
-                                      decoding="async"
-                                    />
-                                  )}
-                                  <div>
+                              <div className="paragon-glyph-head" style={{ marginTop: 4 }}>
+                                {board.glyph.iconUrl && (
+                                  <img
+                                    src={board.glyph.iconUrl}
+                                    alt={board.glyph.name}
+                                    className="paragon-glyph-icon"
+                                    loading="lazy"
+                                    decoding="async"
+                                  />
+                                )}
+                                <div className="paragon-glyph-name">
+                                  {board.glyph.name}
+                                  <span className="rank-badge">Niv. {board.glyph.level}</span>
+                                </div>
+                              </div>
+                            )}
+                            {board.legendaryNode?.allocated && (
+                              <div style={{ fontSize: 11.5, color: '#fdba74', fontWeight: 700, marginTop: 4 }}>
+                                ★ {board.legendaryNode.name}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="paragon-boards-grid">
+                      {activeParagonStep.boards.map((board) => (
+                        <div key={`${board.id}-${board.order}`} className="paragon-board-card">
+                          <div className="paragon-board-top">
+                            <div>
+                              <div className="paragon-board-order">Tablero #{board.order} · {board.pointsSpent} pts</div>
+                              <div className="paragon-board-name">{board.name}</div>
+                            </div>
+                          </div>
+
+                          <div className="paragon-board-body">
+                            <ParagonMiniMap board={board} />
+
+                            <div className="paragon-board-info">
+                              {board.glyph && (
+                                <div className="paragon-glyph-box">
+                                  <div className="paragon-glyph-head">
+                                    {board.glyph.iconUrl && (
+                                      <img
+                                        src={board.glyph.iconUrl}
+                                        alt={board.glyph.name}
+                                        className="paragon-glyph-icon"
+                                        loading="lazy"
+                                        decoding="async"
+                                      />
+                                    )}
                                     <div className="paragon-glyph-name">
                                       Glifo: {board.glyph.name}
                                       <span className="rank-badge">Niv. {board.glyph.level}</span>
                                     </div>
                                   </div>
-                                </div>
-                                {board.glyph.effects.length > 0 && (
-                                  <ul className="paragon-effects-list">
-                                    {board.glyph.effects.slice(0, 3).map((eff, eIdx) => (
-                                      <li key={eIdx}>{eff}</li>
-                                    ))}
-                                  </ul>
-                                )}
-                              </div>
-                            )}
-
-                            {board.legendaryNode && (
-                              <div className={`paragon-leg-box ${board.legendaryNode.allocated ? 'allocated' : ''}`}>
-                                <div className="paragon-leg-name">
-                                  ★ Nodo Legendario: {board.legendaryNode.name}
-                                  {!board.legendaryNode.allocated && (
-                                    <span style={{ fontSize: 11, color: '#706980', marginLeft: 6 }}>(No asignado)</span>
+                                  {board.glyph.effects.length > 0 && (
+                                    <ul className="paragon-effects-list">
+                                      {board.glyph.effects.slice(0, 3).map((eff, eIdx) => (
+                                        <li key={eIdx}>{eff}</li>
+                                      ))}
+                                    </ul>
                                   )}
                                 </div>
-                                {board.legendaryNode.description && (
-                                  <div className="paragon-leg-desc">{board.legendaryNode.description}</div>
-                                )}
-                              </div>
-                            )}
+                              )}
 
-                            {board.rareNodes.length > 0 && (
-                              <div className="paragon-rares-row">
-                                <span style={{ fontSize: 11, color: '#a8a2b5', fontWeight: 700 }}>Nodos raros:</span>
-                                {board.rareNodes.map((rn) => (
-                                  <span key={rn} className="paragon-rare-chip">{rn}</span>
-                                ))}
-                              </div>
-                            )}
+                              {board.legendaryNode && (
+                                <div className={`paragon-leg-box ${board.legendaryNode.allocated ? 'allocated' : ''}`}>
+                                  <div className="paragon-leg-name">
+                                    ★ Nodo Legendario: {board.legendaryNode.name}
+                                    {!board.legendaryNode.allocated && (
+                                      <span style={{ fontSize: 11, color: '#706980', marginLeft: 6 }}>(No asignado)</span>
+                                    )}
+                                  </div>
+                                  {board.legendaryNode.description && (
+                                    <div className="paragon-leg-desc">{board.legendaryNode.description}</div>
+                                  )}
+                                </div>
+                              )}
+
+                              {board.rareNodes.length > 0 && (
+                                <div className="paragon-rares-row">
+                                  <span style={{ fontSize: 11, color: '#a8a2b5', fontWeight: 700 }}>Nodos raros:</span>
+                                  {board.rareNodes.map((rn) => (
+                                    <span key={rn} className="paragon-rare-chip">{rn}</span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="section-card">
@@ -743,73 +841,95 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
             </>
           )}
 
-          {section === 'mercenary_season' && (
+          {section === 'mercenary' && (
             <>
               {hasMercenary ? (
-                <div className="section-card">
-                  <div className="section-title">
-                    <Users size={16} /> Mercenarios — {activeVariant.name}
-                  </div>
-                  <div className="merc-grid">
-                    {activeVariant.mercenary.primary && (
-                      <div className="merc-panel">
-                        <div className="merc-role-label">MERCENARIO CONTRATADO</div>
-                        <div className="merc-name">{activeVariant.mercenary.primary}</div>
-                        {activeVariant.mercenary.primaryTree && activeVariant.mercenary.primaryTree.length > 0 ? (
-                          <div className="merc-skills-list">
-                            {activeVariant.mercenary.primaryTree.map((sk, idx) => (
-                              <div key={`${sk.id}-${idx}`} className="skill-card">
-                                {sk.iconUrl && (
-                                  <img src={sk.iconUrl} alt={sk.name} className="skill-icon" loading="lazy" decoding="async" />
-                                )}
-                                <div style={{ minWidth: 0 }}>
-                                  <div className="skill-name">{sk.name}</div>
-                                  {sk.category && <div className="skill-cat">{sk.category}</div>}
-                                  {sk.description && <div className="skill-desc">{sk.description}</div>}
-                                </div>
-                              </div>
-                            ))}
+                <>
+                  {activeVariant.mercenary.primary && (
+                    <div className="section-card">
+                      <div className="section-header-row" style={{ marginBottom: 12 }}>
+                        <div>
+                          <div className="merc-role-label">MERCENARIO CONTRATADO</div>
+                          <div className="section-title" style={{ marginBottom: 0 }}>
+                            <Users size={16} /> {activeVariant.mercenary.primary}
                           </div>
-                        ) : (
-                          <div style={{ fontSize: 12.5, color: '#706980', marginTop: 8 }}>
-                            Sin árbol específico asignado en esta variante.
+                        </div>
+                        {activeVariant.mercenary.primaryGraph && (
+                          <div className="step-pills">
+                            <button
+                              className={`step-pill ${mercView === 'interactive' ? 'active' : ''}`}
+                              onClick={() => setMercView('interactive')}
+                            >
+                              <Network size={12} /> Árbol interactivo
+                            </button>
+                            <button
+                              className={`step-pill ${mercView === 'list' ? 'active' : ''}`}
+                              onClick={() => setMercView('list')}
+                            >
+                              <LayoutGrid size={12} /> Lista
+                            </button>
                           </div>
                         )}
                       </div>
-                    )}
 
-                    {activeVariant.mercenary.reinforcement && (
-                      <div className="merc-panel">
-                        <div className="merc-role-label">REFUERZO</div>
-                        <div className="merc-name">{activeVariant.mercenary.reinforcement}</div>
-                        {activeVariant.mercenary.reinforcementTrigger && (
-                          <div className="meta-badge gold" style={{ marginTop: 8 }}>
-                            Activación: <strong>{activeVariant.mercenary.reinforcementTrigger}</strong>
-                          </div>
-                        )}
-                        {activeVariant.mercenary.reinforcementSkill && (
-                          <div className="skill-card" style={{ marginTop: 10 }}>
-                            {activeVariant.mercenary.reinforcementSkill.iconUrl && (
-                              <img
-                                src={activeVariant.mercenary.reinforcementSkill.iconUrl}
-                                alt={activeVariant.mercenary.reinforcementSkill.name}
-                                className="skill-icon"
-                                loading="lazy"
-                                decoding="async"
-                              />
-                            )}
-                            <div style={{ minWidth: 0 }}>
-                              <div className="skill-name">{activeVariant.mercenary.reinforcementSkill.name}</div>
-                              {activeVariant.mercenary.reinforcementSkill.description && (
-                                <div className="skill-desc">{activeVariant.mercenary.reinforcementSkill.description}</div>
+                      {mercView === 'interactive' && activeVariant.mercenary.primaryGraph ? (
+                        <InteractiveNodeTree graph={activeVariant.mercenary.primaryGraph} height={440} />
+                      ) : activeVariant.mercenary.primaryTree && activeVariant.mercenary.primaryTree.length > 0 ? (
+                        <div className="skills-grid">
+                          {activeVariant.mercenary.primaryTree.map((sk, idx) => (
+                            <div key={`${sk.id}-${idx}`} className="skill-card">
+                              {sk.iconUrl && (
+                                <img src={sk.iconUrl} alt={sk.name} className="skill-icon" loading="lazy" decoding="async" />
                               )}
+                              <div style={{ minWidth: 0 }}>
+                                <div className="skill-name">{sk.name}</div>
+                                {sk.category && <div className="skill-cat">{sk.category}</div>}
+                                {sk.description && <div className="skill-desc">{sk.description}</div>}
+                              </div>
                             </div>
-                          </div>
-                        )}
+                          ))}
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: 12.5, color: '#706980' }}>
+                          Sin árbol específico asignado en esta variante.
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {activeVariant.mercenary.reinforcement && (
+                    <div className="section-card">
+                      <div className="merc-role-label">MERCENARIO DE REFUERZO</div>
+                      <div className="section-title" style={{ marginBottom: 8 }}>
+                        <Sparkles size={16} /> {activeVariant.mercenary.reinforcement}
                       </div>
-                    )}
-                  </div>
-                </div>
+                      {activeVariant.mercenary.reinforcementTrigger && (
+                        <div className="meta-badge gold" style={{ marginBottom: 12 }}>
+                          Condición de activación: <strong>{activeVariant.mercenary.reinforcementTrigger}</strong>
+                        </div>
+                      )}
+                      {activeVariant.mercenary.reinforcementSkill && (
+                        <div className="skill-card" style={{ maxWidth: 680 }}>
+                          {activeVariant.mercenary.reinforcementSkill.iconUrl && (
+                            <img
+                              src={activeVariant.mercenary.reinforcementSkill.iconUrl}
+                              alt={activeVariant.mercenary.reinforcementSkill.name}
+                              className="skill-icon"
+                              loading="lazy"
+                              decoding="async"
+                            />
+                          )}
+                          <div style={{ minWidth: 0 }}>
+                            <div className="skill-name">{activeVariant.mercenary.reinforcementSkill.name}</div>
+                            {activeVariant.mercenary.reinforcementSkill.description && (
+                              <div className="skill-desc">{activeVariant.mercenary.reinforcementSkill.description}</div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
               ) : (
                 <div className="section-card">
                   <div className="section-title"><Users size={16} /> Mercenarios</div>
@@ -818,11 +938,82 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                   </div>
                 </div>
               )}
+            </>
+          )}
+
+          {section === 'warplans_season' && (
+            <>
+              {warPlans.length > 0 && activeWarPlan && (
+                <div className="section-card">
+                  <div className="section-header-row" style={{ marginBottom: 12 }}>
+                    <div className="section-title" style={{ marginBottom: 0 }}>
+                      <Flame size={16} /> Planes de Guerra — {activeWarPlan.title} ({activeWarPlan.totalPoints} pts)
+                    </div>
+                    <div className="step-pills">
+                      <button
+                        className={`step-pill ${warPlanView === 'interactive' ? 'active' : ''}`}
+                        onClick={() => setWarPlanView('interactive')}
+                      >
+                        <Network size={12} /> Árbol interactivo
+                      </button>
+                      <button
+                        className={`step-pill ${warPlanView === 'list' ? 'active' : ''}`}
+                        onClick={() => setWarPlanView('list')}
+                      >
+                        <LayoutGrid size={12} /> Lista
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* War Plan Category Selector */}
+                  <div className="warplan-tabs">
+                    {warPlans.map((wp, idx) => (
+                      <button
+                        key={wp.id}
+                        className={`warplan-pill ${warPlanIdx === idx ? 'active' : ''}`}
+                        onClick={() => setWarPlanIdx(idx)}
+                      >
+                        {wp.iconUrl && (
+                          <img src={wp.iconUrl} alt={wp.title} className="warplan-pill-icon" loading="lazy" decoding="async" />
+                        )}
+                        <span>{wp.title}</span>
+                        <span className="chip-count">({wp.totalPoints})</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {warPlanView === 'interactive' ? (
+                    <InteractiveNodeTree graph={activeWarPlan} height={470} />
+                  ) : (
+                    <div className="skills-grid" style={{ marginTop: 12 }}>
+                      {activeWarPlan.nodes
+                        .filter((n) => n.ranks > 0 && n.kind !== 'root')
+                        .sort((a, b) => b.ranks - a.ranks)
+                        .map((node) => (
+                          <div key={node.key} className="skill-card">
+                            {node.iconUrl && (
+                              <img src={node.iconUrl} alt={node.name} className="skill-icon" loading="lazy" decoding="async" />
+                            )}
+                            <div style={{ minWidth: 0 }}>
+                              <div className="skill-name">
+                                {node.name}
+                                <span className="rank-badge">
+                                  {node.maxRanks ? `${node.ranks}/${node.maxRanks}` : `×${node.ranks}`}
+                                </span>
+                              </div>
+                              {node.description && <div className="skill-desc">{node.description}</div>}
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {activeVariant.seasonalMechanics && activeVariant.seasonalMechanics.length > 0 && (
                 <div className="section-card">
                   <div className="section-title">
-                    <Flame size={16} /> Mecánicas de Temporada y Planes de Guerra ({activeVariant.seasonalMechanics.length})
+                    <Sparkles size={16} /> Mecánicas de Temporada ({activeVariant.seasonalMechanics.length})
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                     {activeVariant.seasonalMechanics.map((grp) => (
@@ -869,14 +1060,6 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                     </div>
                   ))}
                 </>
-              )}
-
-              {!hasSeasonal && !hasMercenary && (
-                <div className="section-card">
-                  <div style={{ fontSize: 13, color: '#706980' }}>
-                    Esta guía no define mecánicas de temporada adicionales en el planner.
-                  </div>
-                </div>
               )}
             </>
           )}
