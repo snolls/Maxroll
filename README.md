@@ -94,7 +94,7 @@ Las traducciones **no son estáticas**: si mañana Maxroll añade una guía nuev
 
 1. **Glosario oficial Blizzard (>15.000 términos)**: descargado automáticamente de `data.enus.json` ↔ `data.eses.json` (refrescado cada 12h), cubriendo habilidades, aspectos, únicos, míticos, runas, glifos, tableros Paragón y conjuntos.
 2. **Protección de términos reales**: antes de traducir prosa, cada nombre oficial del juego se protege con marcadores inmutables para evitar traducciones literales (`Shield Charge` → *Carga con escudo*, `Overpower` → *Arrollamiento*, `The Pit` → *El Foso*, `Echo of Varshan` → *Eco de Varshan*).
-3. **Motor resiliente con failover automático**: traduce por lotes con **Google Translate** y, si detecta límite de cuota (`HTTP 429`), cambia automáticamente a **MyMemory API** sin interrumpir al usuario.
+3. **Motor resiliente en 3 niveles (Bing Neural → Google Translate → MyMemory)**: utiliza **Microsoft Bing Neural Translator** como motor primario (alta cuota y sesión de 1 hora, sin cortes por 429 ni límite diario de 5.000 caracteres), con failover automático a **Google Translate** y **MyMemory**.
 4. **Caché local inteligente**: cada párrafo traducido se guarda por hash en disco para cargas instantáneas en aperturas posteriores.
 
 ---
@@ -121,7 +121,7 @@ flowchart LR
     UI["React 19 + Vite UI\n(Renderer Sandboxed)"] <-->|"contextBridge\nwindow.d4Api"| IPC["Electron Main Process\n(IPC Validated)"]
     IPC --> SCRAPER["MaxrollScraper\n(Tierlists · Builds · Jefes · Hub)"]
     SCRAPER --> RESOLVER["D4GameDatabase\n(Fórmulas Blizzard + Glosario EN↔ES)"]
-    SCRAPER --> TRANS["D4Translator\n(Google Translate ⇄ MyMemory)"]
+    SCRAPER --> TRANS["D4Translator\n(Bing Neural ⇄ Google ⇄ MyMemory)"]
     SCRAPER --> CACHE["DiskCache\n(%APPDATA%/d4-maxroll-cache)"]
     IPC --> UPDATER["AppUpdaterManager\n(electron-updater · GitHub Releases)"]
 ```

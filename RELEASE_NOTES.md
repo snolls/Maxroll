@@ -1,15 +1,8 @@
-## 🔥 Novedades de Sanctuary Codex v1.0.2
+## 🌐 Novedades de Sanctuary Codex v1.0.3
 
-### 💿 Instalador asistido completo para Windows
-- **Asistente paso a paso en español**:
-  1. Pantalla de **Bienvenida**.
-  2. Elección de **modo de instalación** (usuario actual o todos los usuarios).
-  3. Selección libre de **carpeta de instalación**.
-  4. Pantalla interactiva de **Opciones** para marcar o desmarcar **acceso directo en el Escritorio** y **acceso directo en el Menú Inicio**.
-  5. **Barra de progreso** de instalación en tiempo real.
-  6. Pantalla final con opción de **Ejecutar Sanctuary Codex al terminar**.
-- Compatible con el **auto-actualizador integrado** (`v1.0.1` → `v1.0.2` detectada automáticamente al abrir la app).
-
-### ✨ Incluye todo lo de v1.0.1
-- **Tier Lists en vivo**, **Guías de Builds completas**, **Jefes de Guarida & Target Farming**, **Noticias & Recursos D4** y **traducción dinámica ES/EN** con glosario oficial de Blizzard + failover automático Google Translate → MyMemory.
-- **Seguridad endurecida**: Electron 45 con `sandbox: true`, CSP estricto en producción y validación estricta de IPC/URLs.
+### ✨ Traducción neuronal automática en 3 niveles (sin cortes por 429)
+- **Nuevo motor primario: Microsoft Bing Neural Translator (`ttranslatev3`)**: alta cuota gratuita, sesión cacheada de 1 hora y paralelismo por bloques, eliminando los cortes cuando Google devuelve `HTTP 429` o MyMemory agota su cuota diaria de 5.000 caracteres.
+- **Failover automático completo**: **Bing Neural → Google Translate → MyMemory**, 100% automático para cualquier guía, nota, FAQ o noticia nueva de Maxroll.
+- **Protección intacta de nombres reales de Diablo IV**: objetos únicos/míticos, aspectos, habilidades, glifos y conjuntos conservan sus nombres oficiales en español de Blizzard (`Manto de los grises`, `Voluntad de Tibault`, `Carga con escudo`, `Cubo Horádrico`, etc.).
+- **Renovación automática de caché (`v6`/`v3`)**: al actualizar a `v1.0.3`, las guías que hubieran quedado parcialmente en inglés en `v1.0.2` se vuelven a traducir limpiamente y nunca se guarda en caché una traducción fallida.
+- **Auto-actualizador actualizado** al repositorio oficial `snolls/Sanctuary-Codex`.

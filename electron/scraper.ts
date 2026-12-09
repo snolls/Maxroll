@@ -224,10 +224,10 @@ const CLASS_DISPLAY_NAMES_EN: Record<string, string> = {
   warlock: 'Warlock',
 };
 
-const TIER_CACHE_VERSION = 'v2';
-const BUILD_CACHE_VERSION = 'v5';
-const BOSS_CACHE_VERSION = 'v2';
-const HUB_CACHE_VERSION = 'v2';
+const TIER_CACHE_VERSION = 'v3';
+const BUILD_CACHE_VERSION = 'v6';
+const BOSS_CACHE_VERSION = 'v3';
+const HUB_CACHE_VERSION = 'v3';
 
 const BOSS_LOOT_URL = 'https://maxroll.gg/d4/resources/boss-loot-table-cheat-sheet';
 const BOSSES_HUB_URL = 'https://maxroll.gg/d4/bosses';
@@ -602,7 +602,9 @@ export class MaxrollScraper {
       const changed = !cached || cached.contentHash !== contentHash;
       const changes = computeTierDiff(cached, fresh);
 
-      this.cache.writeJson('tierlists', cacheKey, fresh);
+      if (lang !== 'eses' || !this.translator.lastBatchHadFailures) {
+        this.cache.writeJson('tierlists', cacheKey, fresh);
+      }
 
       return {
         data: fresh,

@@ -155,6 +155,9 @@ export const CURATED_D4_GLOSSARY_EN_ES: Record<string, string> = {
   'Damage Reduction': 'Reducción de daño',
   'Maximum Life': 'Vida máxima',
   'Maximum Resource': 'Recurso máximo',
+  'All Stats': 'Todas las estadísticas',
+  'Skill Size': 'Tamaño de habilidad',
+  'Mythic Priority Order': 'Orden de prioridad de Míticos',
   'Armor Cap': 'Límite de armadura',
   'Block Chance': 'Probabilidad de bloqueo',
   'Hit Count As Blocking': 'Golpes cuentan como bloqueo',
@@ -277,6 +280,16 @@ interface CompiledGlossary {
   singleWordCapMap: Map<string, string>; // exact TitleCase single-word EN -> ES
 }
 
+interface BingSession {
+  ig: string;
+  iid: string;
+  key: string;
+  token: string;
+  cookies: string;
+  expiresAt: number;
+  reqSeq: number;
+}
+
 export class D4Translator {
   private cache: DiskCache;
   private memCache = new Map<string, string>();
@@ -290,6 +303,9 @@ export class D4Translator {
     singleWordCapMap: new Map(),
   };
   private glossaryVersion = '';
+  private bingSession: BingSession | null = null;
+  private bingSessionPromise: Promise<BingSession> | null = null;
+  private bingCooldownUntil = 0;
   private googleCooldownUntil = 0;
   private myMemoryCooldownUntil = 0;
   public lastBatchHadFailures = false;
@@ -541,6 +557,131 @@ export class D4Translator {
     });
   }
 
+  private async ensureBingSession(forceRefresh = false): Promise<BingSession> {
+    if (Date.now() < this.bingCooldownUntil) {
+      throw new Error('Bing Translator en pausa temporal');
+    }
+    if (!forceRefresh && this.bingSession && Date.now() < this.bingSession.expiresAt) {
+      return this.bingSession;
+    }
+    if (this.bingSessionPromise && !forceRefresh) {
+      return this.bingSessionPromise;
+    }
+
+    this.bingSessionPromise = (async () => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10_000);
+      try {
+        const res = await fetch('https://www.bing.com/translator', {
+          headers: { 'User-Agent': USER_AGENT },
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error(`Bing page HTTP ${res.status}`);
+        const anyHeaders = res.headers as any;
+        const setCookies: string[] = typeof anyHeaders.getSetCookie === 'function' ? anyHeaders.getSetCookie() : [];
+        const cookies = setCookies.map((c) => c.split(';')[0]).join('; ');
+        const html = await res.text();
+        const ig = html.match(/IG:"([^"]+)"/)?.[1];
+        const iid = html.match(/data-iid="([^"]+)"/)?.[1] || 'translator.5028';
+        const paramsM = html.match(/params_AbusePreventionHelper\s*=\s*\[(\d+),"([^"]+)",(\d+)\]/);
+        if (!ig || !paramsM) {
+          throw new Error('No se encontraron tokens de sesión de Bing Translator');
+        }
+        const [, key, token, ttlStr] = paramsM;
+        const ttlMs = Math.max(5 * 60 * 1000, Math.min(45 * 60 * 1000, parseInt(ttlStr, 10) - 60_000));
+        const session: BingSession = {
+          ig,
+          iid,
+          key,
+          token,
+          cookies,
+          expiresAt: Date.now() + ttlMs,
+          reqSeq: 0,
+        };
+        this.bingSession = session;
+        return session;
+      } finally {
+        clearTimeout(timer);
+      }
+    })();
+
+    try {
+      return await this.bingSessionPromise;
+    } finally {
+      this.bingSessionPromise = null;
+    }
+  }
+
+  private async fetchBingTranslateEs(text: string, retried = false): Promise<string> {
+    if (Date.now() < this.bingCooldownUntil) {
+      throw new Error('Bing Translator en pausa temporal');
+    }
+    const sess = await this.ensureBingSession(retried);
+    sess.reqSeq += 1;
+    const url = `https://www.bing.com/ttranslatev3?isVertical=1&&IG=${encodeURIComponent(sess.ig)}&IID=${encodeURIComponent(sess.iid)}.${sess.reqSeq}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10_000);
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'User-Agent': USER_AGENT,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Cookie: sess.cookies,
+          Origin: 'https://www.bing.com',
+          Referer: 'https://www.bing.com/translator',
+        },
+        body: `&fromLang=en&text=${encodeURIComponent(text)}&to=es&token=${encodeURIComponent(sess.token)}&key=${encodeURIComponent(sess.key)}&tryFetchingGenderDebiasedTranslations=false`,
+        signal: controller.signal,
+      });
+      if (res.status === 429) {
+        this.bingCooldownUntil = Date.now() + 3 * 60 * 1000;
+        throw new Error('Bing Translator HTTP 429');
+      }
+      if (!res.ok) {
+        throw new Error(`Bing Translator HTTP ${res.status}`);
+      }
+      const json = (await res.json()) as any;
+      // Bing returns { statusCode: 205 } when session token expired -> refresh once
+      if (json && typeof json === 'object' && !Array.isArray(json) && json.statusCode) {
+        if (!retried) {
+          this.bingSession = null;
+          return this.fetchBingTranslateEs(text, true);
+        }
+        this.bingCooldownUntil = Date.now() + 2 * 60 * 1000;
+        throw new Error(`Bing Translator statusCode ${json.statusCode}`);
+      }
+      const out = json?.[0]?.translations?.[0]?.text;
+      if (typeof out !== 'string' || !out.trim()) {
+        throw new Error('Respuesta vacía de Bing Translator');
+      }
+      return out;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async translateViaBing(masked: string): Promise<string> {
+    // Bing ttranslatev3 allows 1000 chars per request; translate split parts in parallel (groups of 4)
+    const parts = this.splitForMaxLen(masked, 900);
+    const out: string[] = new Array(parts.length);
+    const PART_CONCURRENCY = 4;
+
+    for (let i = 0; i < parts.length; i += PART_CONCURRENCY) {
+      await Promise.all(
+        parts.slice(i, i + PART_CONCURRENCY).map(async (part, offset) => {
+          const idx = i + offset;
+          if (!part.trim() || !/[A-Za-z]{2,}/.test(part.replace(/\[\[D4_\d+\]\]/g, ''))) {
+            out[idx] = part;
+            return;
+          }
+          out[idx] = await this.fetchBingTranslateEs(part);
+        })
+      );
+    }
+    return out.join('\n');
+  }
+
   private async fetchGoogleTranslateEs(text: string): Promise<string> {
     if (Date.now() < this.googleCooldownUntil) {
       throw new Error('Google Translate en pausa por límite 429');
@@ -664,16 +805,24 @@ export class D4Translator {
   }
 
   /**
-   * Translate a single masked string with automatic provider failover:
-   * 1. Google Translate (fast, multi-paragraph POST)
-   * 2. MyMemory API (automatic failover whenever Google rate-limits with 429)
+   * Translate a single masked string with automatic 3-tier provider failover:
+   * 1. Microsoft Bing Neural Translator (free, high-quota, 1h cached token)
+   * 2. Google Translate gtx (fast multi-paragraph POST when not rate-limited)
+   * 3. MyMemory API (final fallback)
    */
   private async translateMaskedWithFailover(masked: string): Promise<string> {
+    if (Date.now() >= this.bingCooldownUntil) {
+      try {
+        return await this.translateViaBing(masked);
+      } catch {
+        // Fall through to Google
+      }
+    }
     if (Date.now() >= this.googleCooldownUntil) {
       try {
         return await this.translateLongGoogle(masked);
       } catch {
-        // Fall through to MyMemory immediately
+        // Fall through to MyMemory
       }
     }
     return await this.translateViaMyMemory(masked);
@@ -757,8 +906,8 @@ export class D4Translator {
       }
     };
 
-    // If Google is available, pack into polite 2200-char chunks (concurrency 2 to avoid 429 bursts)
-    const MAX_CHUNK_CHARS = 2200;
+    // Pack short strings into <= 860-char chunks so Bing Neural (1000-char limit) and Google both handle them in 1 request
+    const MAX_CHUNK_CHARS = 860;
     const chunks: typeof pending[] = [];
     let currentChunk: typeof pending = [];
     let currentLen = 0;
@@ -773,56 +922,69 @@ export class D4Translator {
         chunks.push([item]);
         continue;
       }
-      if (currentLen + item.masked.length + 24 > MAX_CHUNK_CHARS && currentChunk.length > 0) {
+      if (currentLen + item.masked.length + 20 > MAX_CHUNK_CHARS && currentChunk.length > 0) {
         chunks.push(currentChunk);
         currentChunk = [];
         currentLen = 0;
       }
       currentChunk.push(item);
-      currentLen += item.masked.length + 24;
+      currentLen += item.masked.length + 20;
     }
     if (currentChunk.length > 0) chunks.push(currentChunk);
 
+    const tryJoinedBatch = async (
+      chunk: typeof pending,
+      providerFn: (joinedText: string) => Promise<string>
+    ): Promise<boolean> => {
+      const sepToken = (n: number) => `[[S_${n}]]`;
+      const joined = chunk.map((it, idx) => `${sepToken(idx)}\n${it.masked}`).join('\n');
+      try {
+        const translatedJoined = await providerFn(joined);
+        const parts = new Map<number, string>();
+        const markerRe = /\[\[\s*S[_\s-]*(\d+)\s*\]\]/gi;
+        const matches = [...translatedJoined.matchAll(markerRe)];
+
+        if (matches.length === chunk.length) {
+          for (let mIdx = 0; mIdx < matches.length; mIdx++) {
+            const m = matches[mIdx];
+            const segNum = parseInt(m[1], 10);
+            const start = (m.index ?? 0) + m[0].length;
+            const end =
+              mIdx + 1 < matches.length
+                ? (matches[mIdx + 1].index ?? translatedJoined.length)
+                : translatedJoined.length;
+            parts.set(segNum, translatedJoined.slice(start, end).trim());
+          }
+        }
+
+        if (parts.size === chunk.length) {
+          for (let idx = 0; idx < chunk.length; idx++) {
+            const item = chunk[idx];
+            const rawPart = parts.get(idx) || item.masked;
+            assign(item, this.restoreTerms(rawPart, item.tokens), true);
+          }
+          return true;
+        }
+      } catch {
+        // Provider failed, caller tries next provider or per-item failover
+      }
+      return false;
+    };
+
     const runChunk = async (chunk: typeof pending) => {
-      // Try batched Google Translate only if Google isn't in 429 cooldown
-      if (chunk.length > 1 && Date.now() >= this.googleCooldownUntil) {
-        const sepToken = (n: number) => `[[S_${n}]]`;
-        const joined = chunk.map((it, idx) => `${sepToken(idx)}\n${it.masked}`).join('\n');
-
-        try {
-          const translatedJoined = await this.fetchGoogleTranslateEs(joined);
-          const parts = new Map<number, string>();
-          const markerRe = /\[\[\s*S[_\s-]*(\d+)\s*\]\]/gi;
-          const matches = [...translatedJoined.matchAll(markerRe)];
-
-          if (matches.length === chunk.length) {
-            for (let mIdx = 0; mIdx < matches.length; mIdx++) {
-              const m = matches[mIdx];
-              const segNum = parseInt(m[1], 10);
-              const start = (m.index ?? 0) + m[0].length;
-              const end =
-                mIdx + 1 < matches.length
-                  ? (matches[mIdx + 1].index ?? translatedJoined.length)
-                  : translatedJoined.length;
-              parts.set(segNum, translatedJoined.slice(start, end).trim());
-            }
-          }
-
-          if (parts.size === chunk.length) {
-            for (let idx = 0; idx < chunk.length; idx++) {
-              const item = chunk[idx];
-              const rawPart = parts.get(idx) || item.masked;
-              assign(item, this.restoreTerms(rawPart, item.tokens), true);
-            }
-            return;
-          }
-        } catch {
-          // Immediately fail over below without spamming Google
+      if (chunk.length > 1) {
+        if (Date.now() >= this.bingCooldownUntil) {
+          const okBing = await tryJoinedBatch(chunk, (j) => this.fetchBingTranslateEs(j));
+          if (okBing) return;
+        }
+        if (Date.now() >= this.googleCooldownUntil) {
+          const okGoogle = await tryJoinedBatch(chunk, (j) => this.fetchGoogleTranslateEs(j));
+          if (okGoogle) return;
         }
       }
 
-      // Per-item translation with automatic Google -> MyMemory failover (bounded concurrency = 3)
-      const ITEM_CONCURRENCY = 3;
+      // Per-item translation with automatic 3-tier failover (Bing -> Google -> MyMemory)
+      const ITEM_CONCURRENCY = 4;
       for (let i = 0; i < chunk.length; i += ITEM_CONCURRENCY) {
         await Promise.all(
           chunk.slice(i, i + ITEM_CONCURRENCY).map(async (item) => {
@@ -837,7 +999,7 @@ export class D4Translator {
       }
     };
 
-    const CHUNK_CONCURRENCY = 2;
+    const CHUNK_CONCURRENCY = 4;
     for (let i = 0; i < chunks.length; i += CHUNK_CONCURRENCY) {
       await Promise.all(chunks.slice(i, i + CHUNK_CONCURRENCY).map(runChunk));
     }
