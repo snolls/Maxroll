@@ -1796,6 +1796,43 @@ input {
   gap: 10px;
 }
 
+.interactive-board-shell.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  padding: 14px 18px 16px;
+  background: #09080d;
+  gap: 12px;
+}
+
+.interactive-board-shell.is-fullscreen .interactive-canvas-viewport {
+  flex: 1;
+  height: auto !important;
+  min-height: 0;
+}
+
+.fullscreen-board-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--gold-bright);
+  padding-right: 10px;
+  margin-right: 4px;
+  border-right: 1px solid var(--border-subtle);
+}
+
+.interactive-toolbar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fullscreen-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .interactive-toolbar {
   display: flex;
   align-items: center;
@@ -2044,7 +2081,26 @@ input {
 }
 
 .d4orig-tree-viewport {
-  background-color: #0b090e;
+  background-color: #0e0c12;
+}
+
+.d4orig-tree-viewport.skill-canvas {
+  background-color: #100e12;
+  background-image:
+    radial-gradient(ellipse at center, rgba(16, 13, 20, 0.18), rgba(7, 6, 10, 0.82)),
+    url('https://assets-ng.maxroll.gg/d4-tools/static/media/gothic-bg.69e54381.webp');
+  background-size: 100% 100%, 512px auto;
+  background-repeat: no-repeat, repeat;
+  background-position: center, center;
+}
+
+.d4orig-tree-viewport.skill-canvas::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.85);
 }
 
 .d4orig-tree-viewport.gothic-canvas {
@@ -2062,6 +2118,28 @@ input {
   background-size: 100% 100%;
   background-position: center;
   background-repeat: no-repeat;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    transparent 18.5%,
+    rgba(0, 0, 0, 0.85) 22%,
+    #000 26%,
+    #000 74%,
+    rgba(0, 0, 0, 0.85) 78%,
+    transparent 81.5%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    transparent 18.5%,
+    rgba(0, 0, 0, 0.85) 22%,
+    #000 26%,
+    #000 74%,
+    rgba(0, 0, 0, 0.85) 78%,
+    transparent 81.5%,
+    transparent 100%
+  );
   pointer-events: none;
   z-index: 0;
 }

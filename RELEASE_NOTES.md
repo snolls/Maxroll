@@ -1,6 +1,5 @@
-## 🔄 Novedades de Sanctuary Codex v1.0.16
+## 🖥️ Novedades de Sanctuary Codex v1.0.17
 
-### ⏱️ Comprobación periódica de actualizaciones y memoria exacta de ventana y vista
-- **Detección automática periódica**: la aplicación comprueba cada 30 minutos si hay nuevas versiones disponibles en segundo plano (sin interrumpir descargas activas ni volver a mostrar avisos ya pospuestos para la misma versión).
-- **Misma pantalla, posición y tamaño tras actualizar**: al reiniciar tras una actualización o al volver a abrir la app, la ventana se abre exactamente en el mismo monitor, posición, tamaño y estado (maximizada o pantalla completa) donde la dejaste.
-- **Restauración de tu vista exacta**: se conservan las pestañas de builds abiertas, la pestaña activa, la variante de progresión y la subsección seleccionada (Paragón, Equipo, Habilidades, Mercenarios o Planes de Guerra).
+### 📐 Árbol de Habilidades a ancho completo sin franjas negras y Pantalla Completa en todos los tableros
+- **Botón «Pantalla completa» en todos los tableros interactivos**: ahora puedes expandir a pantalla completa (y salir con `Esc`) el **Árbol de Habilidades**, los **Tableros de Paragón**, los **Mercenarios** y los **Planes de Guerra**, manteniendo zoom, arrastre y tooltips flotantes al pasar el ratón.
+- **Diseño a ancho completo sin deformaciones en el Árbol de Habilidades**: se eliminaron las franjas negras laterales y el tope de zoom que encogían el panel en monitores panorámicos/2K; el fondo gótico de Diablo IV se integra de borde a borde conservando intactas las proporciones originales de los nodos y el relieve de clase.

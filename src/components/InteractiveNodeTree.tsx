@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ZoomIn, ZoomOut, Maximize2, Filter } from 'lucide-react';
+import { ZoomIn, ZoomOut, Maximize2, Minimize2, Filter, Expand } from 'lucide-react';
 import { ResolvedTreeGraph, ResolvedTreeGraphNode } from '../types/maxroll';
 
 interface InteractiveNodeTreeProps {
   graph: ResolvedTreeGraph;
   height?: number;
   defaultAllocatedOnly?: boolean;
+  title?: string;
 }
 
 interface HoveredTreeNode {
@@ -192,9 +193,11 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
   graph,
   height = 560,
   defaultAllocatedOnly = false,
+  title,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [allocatedOnly, setAllocatedOnly] = useState(defaultAllocatedOnly);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [transform, setTransform] = useState({ x: 0, y: 0, scale: 0.45 });
   const [dragging, setDragging] = useState(false);
   const dragOriginRef = useRef({ mx: 0, my: 0, tx: 0, ty: 0 });
@@ -305,7 +308,7 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
     const pad = 28;
     const scaleX = (rect.width - pad * 2) / Math.max(1, box.width);
     const scaleY = (rect.height - pad * 2) / Math.max(1, box.height);
-    const scale = Math.max(0.18, Math.min(0.95, Math.min(scaleX, scaleY)));
+    const scale = Math.max(0.18, Math.min(1.25, Math.min(scaleX, scaleY)));
     const cx = box.minX + box.width / 2;
     const cy = box.minY + box.height / 2;
     setTransform({
@@ -315,19 +318,24 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
     });
   }, []);
 
-  // For the tall 2560x5120 Skill Tree, open zoomed nicely by WIDTH and anchored at the TOP (like Maxroll!)
+  // For the tall 2560x5120 Skill Tree, scale uniformly to fill full viewport width (no distortion) anchored at TOP
   const fitSkillTop = useCallback(() => {
     const el = containerRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const treeSpanW = Math.max(1200, Math.min(1850, bounds.width));
-    const scale = Math.max(0.45, Math.min(0.82, (rect.width - 48) / treeSpanW));
+    if (rect.width < 100 || rect.height < 100) return;
+    // The carved skill tree artwork + nodes span ~1540px centered on the 2560px canvas
+    const effectiveArtW = Math.max(1440, Math.min(1640, bounds.width - 140));
+    const widthScale = (rect.width - 20) / effectiveArtW;
+    // Keep at least one full cluster (~560px) comfortably visible vertically so icons aren't clipped
+    const verticalCap = Math.max(1.0, (rect.height - 20) / 560);
+    const scale = Math.max(0.5, Math.min(1.65, Math.min(widthScale, verticalCap)));
     const cx = bounds.minX + bounds.width / 2;
     const topY = bounds.minY;
     setTransform({
       scale,
       x: rect.width / 2 - cx * scale,
-      y: 26 - topY * scale,
+      y: 22 - topY * scale,
     });
   }, [bounds]);
 
@@ -340,7 +348,21 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
       }
     });
     return () => cancelAnimationFrame(raf);
-  }, [fitBox, fitSkillTop, bounds, graph.id, theme, allocatedOnly]);
+  }, [fitBox, fitSkillTop, bounds, graph.id, theme, allocatedOnly, isFullscreen]);
+
+  // Close fullscreen on Escape key
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsFullscreen(false);
+        setHovered(null);
+        setPinned(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isFullscreen]);
 
   // Native non-passive wheel listener so zooming NEVER scrolls the main app page!
   useEffect(() => {
@@ -354,7 +376,7 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
       const my = e.clientY - rect.top;
       const factor = e.deltaY < 0 ? 1.15 : 0.87;
       setTransform((prev) => {
-        const nextScale = Math.max(0.15, Math.min(1.6, prev.scale * factor));
+        const nextScale = Math.max(0.15, Math.min(2.0, prev.scale * factor));
         const ratio = nextScale / prev.scale;
         return {
           scale: nextScale,
@@ -365,7 +387,7 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, []);
+  }, [isFullscreen]);
 
   const handleMouseDown = (e: React.MouseEvent) => {
     if (e.button !== 0) return;
@@ -394,7 +416,7 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
     const cx = rect.width / 2;
     const cy = rect.height / 2;
     setTransform((prev) => {
-      const nextScale = Math.max(0.15, Math.min(1.6, prev.scale * mult));
+      const nextScale = Math.max(0.15, Math.min(2.0, prev.scale * mult));
       const ratio = nextScale / prev.scale;
       return {
         scale: nextScale,
@@ -422,10 +444,19 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
     return { left, top };
   }, [activeTooltip]);
 
-  return (
-    <div className="interactive-board-shell">
+  const toggleFullscreen = () => {
+    setHovered(null);
+    setPinned(null);
+    setIsFullscreen((v) => !v);
+  };
+
+  const boardShell = (
+    <div className={`interactive-board-shell ${isFullscreen ? 'is-fullscreen' : ''}`}>
       <div className="interactive-toolbar">
         <div className="interactive-focus-pills">
+          {isFullscreen && (
+            <span className="fullscreen-board-title">{title || graph.title || 'Tablero Interactivo'}</span>
+          )}
           <button
             className={`step-pill ${allocatedOnly ? 'active' : ''}`}
             onClick={() => setAllocatedOnly((v) => !v)}
@@ -433,20 +464,38 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
             <Filter size={12} /> {allocatedOnly ? 'Mostrando solo asignados' : 'Ver solo asignados'}
           </button>
           <button className="step-pill" onClick={() => (theme === 'skill' ? fitSkillTop() : fitBox(allocatedBounds))}>
-            {theme === 'skill' ? 'Ir al inicio (arriba)' : 'Centrar asignados'}
+            {theme === 'skill' ? 'Ajustar al ancho (arriba)' : 'Centrar asignados'}
           </button>
           <button className="step-pill" onClick={() => fitBox(bounds)}>
             <Maximize2 size={12} /> Ver árbol completo
           </button>
         </div>
 
-        <div className="interactive-zoom-controls">
-          <button className="btn btn-ghost" style={{ padding: '4px 8px' }} onClick={() => zoomStep(0.8)} title="Alejar">
-            <ZoomOut size={14} />
-          </button>
-          <span className="zoom-readout">{Math.round(transform.scale * 100)}%</span>
-          <button className="btn btn-ghost" style={{ padding: '4px 8px' }} onClick={() => zoomStep(1.25)} title="Acercar">
-            <ZoomIn size={14} />
+        <div className="interactive-toolbar-right">
+          <div className="interactive-zoom-controls">
+            <button className="btn btn-ghost" style={{ padding: '4px 8px' }} onClick={() => zoomStep(0.8)} title="Alejar">
+              <ZoomOut size={14} />
+            </button>
+            <span className="zoom-readout">{Math.round(transform.scale * 100)}%</span>
+            <button className="btn btn-ghost" style={{ padding: '4px 8px' }} onClick={() => zoomStep(1.25)} title="Acercar">
+              <ZoomIn size={14} />
+            </button>
+          </div>
+
+          <button
+            className={`step-pill fullscreen-toggle-btn ${isFullscreen ? 'active' : ''}`}
+            onClick={toggleFullscreen}
+            title={isFullscreen ? 'Salir de pantalla completa (Esc)' : 'Ver a pantalla completa'}
+          >
+            {isFullscreen ? (
+              <>
+                <Minimize2 size={13} /> Salir (Esc)
+              </>
+            ) : (
+              <>
+                <Expand size={13} /> Pantalla completa
+              </>
+            )}
           </button>
         </div>
       </div>
@@ -454,7 +503,7 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
       <div
         ref={containerRef}
         className={`interactive-canvas-viewport d4orig-tree-viewport ${theme === 'skill' ? 'skill-canvas' : 'gothic-canvas'} ${dragging ? 'dragging' : ''}`}
-        style={{ height }}
+        style={isFullscreen ? undefined : { height }}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
@@ -479,8 +528,15 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
 
         <div className="canvas-hint">
           Arrastra para mover · Rueda para zoom · Pasa el cursor sobre cualquier nodo para ver su descripción
+          {isFullscreen ? ' · Pulsa Esc para salir' : ''}
         </div>
       </div>
+    </div>
+  );
+
+  return (
+    <>
+      {isFullscreen ? createPortal(boardShell, document.body) : boardShell}
 
       {activeTooltip &&
         tooltipStyle &&
@@ -522,6 +578,6 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
           </div>,
           document.body
         )}
-    </div>
+    </>
   );
 };

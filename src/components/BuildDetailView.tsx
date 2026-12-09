@@ -600,7 +600,11 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                   </div>
 
                   {skillView === 'interactive' && activeSkillStep.graph ? (
-                    <InteractiveNodeTree graph={activeSkillStep.graph} height={650} />
+                    <InteractiveNodeTree
+                      graph={activeSkillStep.graph}
+                      height={680}
+                      title={`Árbol de Habilidades · ${activeVariant.name}`}
+                    />
                   ) : (
                     <>
                       {activeSkillStep.actives.length > 0 && (
@@ -810,7 +814,10 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
 
                   {paragonView === 'interactive' ? (
                     <>
-                      <InteractiveParagonBoard boards={activeParagonStep.boards} />
+                      <InteractiveParagonBoard
+                        boards={activeParagonStep.boards}
+                        title={`Tableros de Paragón · ${activeVariant.name}`}
+                      />
 
                       {/* Compact Glyph & Legendary summary bar underneath */}
                       <div className="paragon-summary-strip">
@@ -966,7 +973,11 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                       </div>
 
                       {mercView === 'interactive' && activeVariant.mercenary.primaryGraph ? (
-                        <InteractiveNodeTree graph={activeVariant.mercenary.primaryGraph} height={500} />
+                        <InteractiveNodeTree
+                          graph={activeVariant.mercenary.primaryGraph}
+                          height={540}
+                          title={`Mercenario · ${activeVariant.mercenary.primary || 'Principal'}`}
+                        />
                       ) : activeVariant.mercenary.primaryTree && activeVariant.mercenary.primaryTree.length > 0 ? (
                         <div className="skills-grid">
                           {activeVariant.mercenary.primaryTree.map((sk, idx) => (
@@ -1076,7 +1087,11 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                   </div>
 
                   {warPlanView === 'interactive' ? (
-                    <InteractiveNodeTree graph={activeWarPlan} height={520} />
+                    <InteractiveNodeTree
+                      graph={activeWarPlan}
+                      height={540}
+                      title={`Plan de Guerra · ${activeWarPlan.title}`}
+                    />
                   ) : (
                     <div className="skills-grid" style={{ marginTop: 12 }}>
                       {activeWarPlan.nodes

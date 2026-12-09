@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ZoomIn, ZoomOut, Maximize2, Crosshair } from 'lucide-react';
+import { ZoomIn, ZoomOut, Maximize2, Minimize2, Crosshair, Expand } from 'lucide-react';
 import { ResolvedParagonBoard, ResolvedParagonBoardCell } from '../types/maxroll';
 
 interface InteractiveParagonBoardProps {
   boards: ResolvedParagonBoard[];
+  title?: string;
 }
 
 interface HoveredNodeInfo {
@@ -154,8 +155,9 @@ const ParagonBoardsScene: React.FC<{
   );
 });
 
-export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = ({ boards }) => {
+export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = ({ boards, title }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [transform, setTransform] = useState({ x: 0, y: 0, scale: 0.25 });
   const [dragging, setDragging] = useState(false);
   const dragOriginRef = useRef({ mx: 0, my: 0, tx: 0, ty: 0 });
@@ -233,7 +235,7 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
     const pad = 28;
     const scaleX = (rect.width - pad * 2) / Math.max(1, bounds.width);
     const scaleY = (rect.height - pad * 2) / Math.max(1, bounds.height);
-    const scale = Math.max(0.12, Math.min(0.85, Math.min(scaleX, scaleY)));
+    const scale = Math.max(0.12, Math.min(1.15, Math.min(scaleX, scaleY)));
     const cx = bounds.minX + bounds.width / 2;
     const cy = bounds.minY + bounds.height / 2;
     setTransform({
@@ -253,7 +255,7 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
       const pad = 34;
       const scaleX = (rect.width - pad * 2) / (target.sizePx + 60);
       const scaleY = (rect.height - pad * 2) / (target.sizePx + 100);
-      const scale = Math.max(0.24, Math.min(0.95, Math.min(scaleX, scaleY)));
+      const scale = Math.max(0.24, Math.min(1.25, Math.min(scaleX, scaleY)));
       const cx = target.originX + target.sizePx / 2;
       const cy = target.originY + target.sizePx / 2;
       setTransform({
@@ -267,9 +269,29 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
   );
 
   useEffect(() => {
-    const raf = requestAnimationFrame(() => fitAll());
+    const raf = requestAnimationFrame(() => {
+      if (focusedOrder !== null) {
+        focusBoard(focusedOrder);
+      } else {
+        fitAll();
+      }
+    });
     return () => cancelAnimationFrame(raf);
-  }, [fitAll]);
+  }, [fitAll, isFullscreen]);
+
+  // Close fullscreen on Escape key
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsFullscreen(false);
+        setHovered(null);
+        setPinned(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isFullscreen]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -282,7 +304,7 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
       const my = e.clientY - rect.top;
       const factor = e.deltaY < 0 ? 1.15 : 0.87;
       setTransform((prev) => {
-        const nextScale = Math.max(0.1, Math.min(1.5, prev.scale * factor));
+        const nextScale = Math.max(0.1, Math.min(1.8, prev.scale * factor));
         const ratio = nextScale / prev.scale;
         return {
           scale: nextScale,
@@ -293,7 +315,7 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, []);
+  }, [isFullscreen]);
 
   const handleMouseDown = (e: React.MouseEvent) => {
     if (e.button !== 0) return;
@@ -322,7 +344,7 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
     const cx = rect.width / 2;
     const cy = rect.height / 2;
     setTransform((prev) => {
-      const nextScale = Math.max(0.1, Math.min(1.5, prev.scale * mult));
+      const nextScale = Math.max(0.1, Math.min(1.8, prev.scale * mult));
       const ratio = nextScale / prev.scale;
       return {
         scale: nextScale,
@@ -350,10 +372,19 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
     return { left, top };
   }, [activeTooltip]);
 
-  return (
-    <div className="interactive-board-shell">
+  const toggleFullscreen = () => {
+    setHovered(null);
+    setPinned(null);
+    setIsFullscreen((v) => !v);
+  };
+
+  const boardShell = (
+    <div className={`interactive-board-shell ${isFullscreen ? 'is-fullscreen' : ''}`}>
       <div className="interactive-toolbar">
         <div className="interactive-focus-pills">
+          {isFullscreen && (
+            <span className="fullscreen-board-title">{title || 'Tableros de Paragón'}</span>
+          )}
           <button
             className={`step-pill ${focusedOrder === null ? 'active' : ''}`}
             onClick={fitAll}
@@ -371,13 +402,31 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
           ))}
         </div>
 
-        <div className="interactive-zoom-controls">
-          <button className="btn btn-ghost" style={{ padding: '4px 8px' }} onClick={() => zoomStep(0.8)} title="Alejar">
-            <ZoomOut size={14} />
-          </button>
-          <span className="zoom-readout">{Math.round(transform.scale * 100)}%</span>
-          <button className="btn btn-ghost" style={{ padding: '4px 8px' }} onClick={() => zoomStep(1.25)} title="Acercar">
-            <ZoomIn size={14} />
+        <div className="interactive-toolbar-right">
+          <div className="interactive-zoom-controls">
+            <button className="btn btn-ghost" style={{ padding: '4px 8px' }} onClick={() => zoomStep(0.8)} title="Alejar">
+              <ZoomOut size={14} />
+            </button>
+            <span className="zoom-readout">{Math.round(transform.scale * 100)}%</span>
+            <button className="btn btn-ghost" style={{ padding: '4px 8px' }} onClick={() => zoomStep(1.25)} title="Acercar">
+              <ZoomIn size={14} />
+            </button>
+          </div>
+
+          <button
+            className={`step-pill fullscreen-toggle-btn ${isFullscreen ? 'active' : ''}`}
+            onClick={toggleFullscreen}
+            title={isFullscreen ? 'Salir de pantalla completa (Esc)' : 'Ver a pantalla completa'}
+          >
+            {isFullscreen ? (
+              <>
+                <Minimize2 size={13} /> Salir (Esc)
+              </>
+            ) : (
+              <>
+                <Expand size={13} /> Pantalla completa
+              </>
+            )}
           </button>
         </div>
       </div>
@@ -405,8 +454,15 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
 
         <div className="canvas-hint">
           Arrastra para mover · Rueda del ratón para zoom · Pasa el cursor sobre cualquier nodo
+          {isFullscreen ? ' · Pulsa Esc para salir' : ''}
         </div>
       </div>
+    </div>
+  );
+
+  return (
+    <>
+      {isFullscreen ? createPortal(boardShell, document.body) : boardShell}
 
       {activeTooltip &&
         tooltipStyle &&
@@ -450,6 +506,6 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
           </div>,
           document.body
         )}
-    </div>
+    </>
   );
 };
