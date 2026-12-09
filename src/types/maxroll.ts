@@ -1,0 +1,293 @@
+export type TierCategoryKey =
+  | 'endgame'
+  | 'leveling'
+  | 'push'
+  | 'speedfarming'
+  | 'bossing';
+
+export type GameLanguage = 'eses' | 'enus';
+
+export type TrendIndicator = 'isUp2' | 'isUp1' | 'isDown1' | 'isDown2' | 'isNew' | 'none';
+
+export interface TierCategoryMeta {
+  key: TierCategoryKey;
+  label: string;
+  shortLabel: string;
+  slug: string;
+  url: string;
+  description: string;
+}
+
+export interface TierDefinition {
+  name: string;
+  subtitle: string;
+}
+
+export interface TierBuildItem {
+  id: string;
+  name: string;
+  enName?: string;
+  tier: string;
+  classSlug: string;
+  className: string;
+  iconUrl: string;
+  link: string;
+  slug: string;
+  trend: TrendIndicator;
+  isNew: boolean;
+  isBoss: boolean;
+  isGift: boolean;
+}
+
+export interface ChangelogEntry {
+  date: string;
+  title?: string;
+  text: string;
+}
+
+export interface TierListData {
+  category: TierCategoryKey;
+  title: string;
+  url: string;
+  modifiedIso: string;
+  introText: string;
+  tiers: TierDefinition[];
+  items: TierBuildItem[];
+  changelog: ChangelogEntry[];
+  contentHash: string;
+  fetchedAt: number;
+  lastCheckedAt: number;
+}
+
+export interface TierDiffChange {
+  buildName: string;
+  classSlug: string;
+  type: 'added' | 'removed' | 'tier_changed' | 'trend_changed';
+  from?: string;
+  to?: string;
+}
+
+export interface SyncCheckResult<T> {
+  data: T;
+  updated: boolean;
+  fromCache: boolean;
+  checkedAt: number;
+  changes: TierDiffChange[];
+  error?: string;
+}
+
+export interface ResolvedSkill {
+  id: string;
+  name: string;
+  iconUrl: string | null;
+  category: string;
+  description: string;
+  ranks?: number;
+}
+
+export interface ResolvedAffix {
+  nid: number;
+  key: string;
+  name: string;
+  text: string;
+  isGreater?: boolean;
+  priority?: number;
+}
+
+export interface ResolvedAspect {
+  nid: number;
+  key: string;
+  name: string;
+  description: string;
+  iconUrl: string | null;
+}
+
+export interface ResolvedSocketItem {
+  id: string;
+  name: string;
+  kind: 'rune' | 'gem' | 'other';
+  description: string;
+  iconUrl: string | null;
+}
+
+export interface ResolvedGearItem {
+  slotId: string;
+  slotName: string;
+  itemId: string;
+  itemNid?: number;
+  name: string;
+  baseType: string;
+  setName?: string;
+  rarity: 'mythic' | 'unique' | 'set' | 'legendary' | 'rare';
+  power: number;
+  iconUrl: string | null;
+  aspect: ResolvedAspect | null;
+  explicits: ResolvedAffix[];
+  tempered: ResolvedAffix[];
+  sockets: ResolvedSocketItem[];
+  farmSources?: string[];
+}
+
+export interface ResolvedStatPriority {
+  name: string;
+  count: number;
+  slots: string[];
+}
+
+export interface BuildVariantData {
+  name: string;
+  level: number;
+  skillBar: ResolvedSkill[];
+  enchants: ResolvedSkill[];
+  gear: ResolvedGearItem[];
+  talisman: ResolvedGearItem[];
+  aspectsSummary: { slotName: string; aspect: ResolvedAspect }[];
+  statPriorities: ResolvedStatPriority[];
+  mercenary: {
+    primary?: string;
+    reinforcement?: string;
+  };
+  notes: {
+    equipment: string;
+    skills: string;
+    paragon: string;
+    general: string;
+  };
+  faqs: { title: string; answer: string }[];
+}
+
+export interface BuildDetailData {
+  slug: string;
+  url: string;
+  title: string;
+  author: string;
+  classSlug: string;
+  className: string;
+  season: string;
+  modifiedIso: string;
+  plannerUrl: string | null;
+  introText: string;
+  summaryText: string;
+  variants: BuildVariantData[];
+  fallbackSections: { heading: string; text: string }[];
+  changelog: ChangelogEntry[];
+  contentHash: string;
+  fetchedAt: number;
+  lastCheckedAt: number;
+  language: GameLanguage;
+}
+
+export interface BossLootItem {
+  nid: number;
+  key: string;
+  name: string;
+  enName: string;
+  baseType: string;
+  rarity: 'mythic' | 'unique' | 'set' | 'legendary' | 'rare';
+  iconUrl: string | null;
+  classes: string[];
+  uniquePower: string;
+  classGroup: string;
+}
+
+export interface BossLootEntry {
+  id: string;
+  name: string;
+  enName?: string;
+  category: 'lair_boss' | 'mythics' | 'non_boss' | 'seasonal';
+  summonKey: string;
+  elementType: string;
+  locationText: string;
+  mapImageUrl: string | null;
+  guideUrl: string | null;
+  items: BossLootItem[];
+}
+
+export interface BossGuideCard {
+  id: string;
+  groupTitle: string;
+  title: string;
+  url: string;
+  imageUrl: string | null;
+  excerpt: string;
+  lastEditDate: string;
+}
+
+export interface BossLootTableData {
+  title: string;
+  url: string;
+  modifiedIso: string;
+  bosses: BossLootEntry[];
+  guides: BossGuideCard[];
+  language: GameLanguage;
+  contentHash: string;
+  fetchedAt: number;
+  lastCheckedAt: number;
+}
+
+export interface D4NewsArticle {
+  id: string;
+  title: string;
+  excerpt: string;
+  author: string;
+  dateFormatted: string;
+  imageUrl: string | null;
+  url: string;
+  tags: string[];
+}
+
+export interface D4HubData {
+  featuredNews: D4NewsArticle[];
+  seasonalNews: D4NewsArticle[];
+  fetchedAt: number;
+  lastCheckedAt: number;
+  contentHash: string;
+}
+
+export interface AppPreferences {
+  language: GameLanguage;
+  favorites: string[];
+  autoCheckOnTabChange: boolean;
+}
+
+export interface AppUpdateState {
+  status: 'idle' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error';
+  currentVersion: string;
+  availableVersion?: string;
+  releaseNotes?: string;
+  releaseUrl?: string;
+  progress?: number;
+  bytesPerSecond?: number;
+  transferred?: number;
+  total?: number;
+  error?: string;
+  manual?: boolean;
+  isPackaged: boolean;
+}
+
+export interface D4DesktopApi {
+  getCategories: () => Promise<TierCategoryMeta[]>;
+  getTierListCached: (category: TierCategoryKey, lang?: GameLanguage) => Promise<TierListData | null>;
+  syncTierList: (category: TierCategoryKey, lang?: GameLanguage, force?: boolean) => Promise<SyncCheckResult<TierListData>>;
+  getBuildCached: (url: string, lang: GameLanguage) => Promise<BuildDetailData | null>;
+  syncBuildDetail: (url: string, lang: GameLanguage, force?: boolean) => Promise<SyncCheckResult<BuildDetailData>>;
+  getBossLootCached: (lang: GameLanguage) => Promise<BossLootTableData | null>;
+  syncBossLoot: (lang: GameLanguage, force?: boolean) => Promise<SyncCheckResult<BossLootTableData>>;
+  getD4HubCached: (lang?: GameLanguage) => Promise<D4HubData | null>;
+  syncD4Hub: (lang?: GameLanguage, force?: boolean) => Promise<SyncCheckResult<D4HubData>>;
+  getPreferences: () => Promise<AppPreferences>;
+  savePreferences: (patch: Partial<AppPreferences>) => Promise<AppPreferences>;
+  openExternal: (url: string) => Promise<void>;
+  clearCache: () => Promise<void>;
+  getUpdateState: () => Promise<AppUpdateState>;
+  checkForUpdates: (manual?: boolean) => Promise<AppUpdateState>;
+  downloadUpdate: () => Promise<void>;
+  installUpdate: () => Promise<void>;
+  onUpdateState: (cb: (state: AppUpdateState) => void) => () => void;
+}
+
+declare global {
+  interface Window {
+    d4Api: D4DesktopApi;
+  }
+}

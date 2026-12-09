@@ -1,0 +1,292 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Search,
+  ExternalLink,
+  Calendar,
+  Layers,
+  History,
+  Star,
+  TrendingUp,
+  Sparkles,
+  TrendingDown,
+  X,
+  Loader2,
+} from 'lucide-react';
+import { TierBuildItem, TierCategoryMeta, TierListData } from '../types/maxroll';
+import { BuildCard, CLASS_COLORS } from './BuildCard';
+
+interface TierListViewProps {
+  meta: TierCategoryMeta;
+  data: TierListData | null;
+  loading: boolean;
+  favorites: string[];
+  onSelectBuild: (item: TierBuildItem) => void;
+  onToggleFavorite: (slug: string) => void;
+  onOpenExternal: (url: string) => void;
+}
+
+const DEFAULT_TIERS = ['S', 'A', 'B', 'C', 'D', 'F'];
+
+export const TierListView: React.FC<TierListViewProps> = ({
+  meta,
+  data,
+  loading,
+  favorites,
+  onSelectBuild,
+  onToggleFavorite,
+  onOpenExternal,
+}) => {
+  const [search, setSearch] = useState('');
+  const [selectedClass, setSelectedClass] = useState<string>('all');
+  const [trendFilter, setTrendFilter] = useState<'all' | 'up' | 'new' | 'down' | 'fav'>('all');
+  const [showChangelog, setShowChangelog] = useState(false);
+
+  const favSet = useMemo(() => new Set(favorites), [favorites]);
+
+  const classOptions = useMemo(() => {
+    if (!data) return [];
+    const map = new Map<string, { slug: string; name: string; count: number }>();
+    for (const item of data.items) {
+      const cur = map.get(item.classSlug) || {
+        slug: item.classSlug,
+        name: item.className,
+        count: 0,
+      };
+      cur.count += 1;
+      map.set(item.classSlug, cur);
+    }
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [data]);
+
+  const filteredItems = useMemo(() => {
+    if (!data) return [];
+    const q = search.trim().toLowerCase();
+    return data.items.filter((item) => {
+      if (selectedClass !== 'all' && item.classSlug !== selectedClass) return false;
+      if (trendFilter === 'fav' && !favSet.has(item.slug || item.id)) return false;
+      if (trendFilter === 'new' && !(item.isNew || item.trend === 'isNew')) return false;
+      if (trendFilter === 'up' && item.trend !== 'isUp1' && item.trend !== 'isUp2') return false;
+      if (trendFilter === 'down' && item.trend !== 'isDown1' && item.trend !== 'isDown2') return false;
+      if (q) {
+        const hay = `${item.name} ${item.enName || ''} ${item.className} ${item.classSlug}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [data, search, selectedClass, trendFilter, favSet]);
+
+  const tierOrder = useMemo(() => {
+    if (!data || data.tiers.length === 0) return DEFAULT_TIERS;
+    const names = data.tiers.map((t) => t.name).filter(Boolean);
+    return names.length > 0 ? names : DEFAULT_TIERS;
+  }, [data]);
+
+  const groupedByTier = useMemo(() => {
+    const groups = new Map<string, TierBuildItem[]>();
+    for (const t of tierOrder) groups.set(t, []);
+    for (const item of filteredItems) {
+      const t = item.tier || 'C';
+      if (!groups.has(t)) groups.set(t, []);
+      groups.get(t)!.push(item);
+    }
+    return groups;
+  }, [filteredItems, tierOrder]);
+
+  if (!data && loading) {
+    return (
+      <div className="center-state">
+        <Loader2 size={32} className="spin" color="#e0a94c" />
+        <div style={{ fontSize: 15, fontWeight: 700, color: '#f3f1f6' }}>
+          Cargando {meta.label} desde Maxroll.gg...
+        </div>
+        <div style={{ fontSize: 12.5 }}>Extrayendo builds, tiers y tendencias en vivo</div>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="center-state">
+        <div style={{ fontSize: 15, fontWeight: 700 }}>No hay datos disponibles aún</div>
+        <div style={{ fontSize: 12.5 }}>Pulsa "Actualizar" para sincronizar con Maxroll.gg</div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="tier-header-card">
+        <div className="tier-header-top">
+          <div>
+            <h1 className="tier-title">{data.title}</h1>
+            <div className="tier-meta-row">
+              <span className="tier-meta-item">
+                <Calendar size={13} color="#e0a94c" />
+                Actualizado en Maxroll: <strong>{data.modifiedIso || 'Reciente'}</strong>
+              </span>
+              <span className="tier-meta-item">
+                <Layers size={13} color="#e0a94c" />
+                <strong>{filteredItems.length}</strong> / {data.items.length} builds
+              </span>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: 8 }}>
+            {data.changelog.length > 0 && (
+              <button className="btn" onClick={() => setShowChangelog(true)}>
+                <History size={14} /> Changelog
+              </button>
+            )}
+            <button className="btn" onClick={() => onOpenExternal(data.url)}>
+              <ExternalLink size={14} /> Ver en Maxroll
+            </button>
+          </div>
+        </div>
+
+        <p className="tier-intro">{meta.description}</p>
+      </div>
+
+      <div className="filters-bar">
+        <div className="filters-row">
+          <div className="search-box">
+            <Search size={14} />
+            <input
+              type="text"
+              className="search-input"
+              placeholder="Buscar build o clase (ej: Ball Lightning, Paladin...)"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+
+          <button
+            className={`class-chip ${trendFilter === 'all' ? 'active' : ''}`}
+            onClick={() => setTrendFilter('all')}
+          >
+            Todas
+          </button>
+          <button
+            className={`class-chip ${trendFilter === 'fav' ? 'active' : ''}`}
+            onClick={() => setTrendFilter(trendFilter === 'fav' ? 'all' : 'fav')}
+          >
+            <Star size={12} /> Favoritas
+          </button>
+          <button
+            className={`class-chip ${trendFilter === 'up' ? 'active' : ''}`}
+            onClick={() => setTrendFilter(trendFilter === 'up' ? 'all' : 'up')}
+          >
+            <TrendingUp size={12} color="#4ade80" /> Subiendo
+          </button>
+          <button
+            className={`class-chip ${trendFilter === 'new' ? 'active' : ''}`}
+            onClick={() => setTrendFilter(trendFilter === 'new' ? 'all' : 'new')}
+          >
+            <Sparkles size={12} color="#f5c76b" /> Nuevas
+          </button>
+          <button
+            className={`class-chip ${trendFilter === 'down' ? 'active' : ''}`}
+            onClick={() => setTrendFilter(trendFilter === 'down' ? 'all' : 'down')}
+          >
+            <TrendingDown size={12} color="#f87171" /> Bajando
+          </button>
+        </div>
+
+        <div className="filters-row">
+          <button
+            className={`class-chip ${selectedClass === 'all' ? 'active' : ''}`}
+            onClick={() => setSelectedClass('all')}
+          >
+            Todas las clases <span className="chip-count">({data.items.length})</span>
+          </button>
+
+          {classOptions.map((cls) => (
+            <button
+              key={cls.slug}
+              className={`class-chip ${selectedClass === cls.slug ? 'active' : ''}`}
+              onClick={() => setSelectedClass(selectedClass === cls.slug ? 'all' : cls.slug)}
+            >
+              <span
+                className="class-dot"
+                style={{ backgroundColor: CLASS_COLORS[cls.slug] || '#94a3b8' }}
+              />
+              {cls.name} <span className="chip-count">({cls.count})</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="tier-list-stack">
+        {[...groupedByTier.entries()].map(([tierName, items]) => {
+          if (items.length === 0 && (search || selectedClass !== 'all' || trendFilter !== 'all')) {
+            return null;
+          }
+          const tierClass = ['S', 'A', 'B', 'C', 'D', 'F'].includes(tierName)
+            ? `tier-${tierName}`
+            : 'tier-F';
+          return (
+            <div key={tierName} className="tier-row">
+              <div className={`tier-badge-col ${tierClass}`}>
+                <span>{tierName}</span>
+                <span className="tier-count-label">{items.length}</span>
+              </div>
+              <div className="tier-builds-grid">
+                {items.length === 0 ? (
+                  <div style={{ color: '#706980', fontSize: 12.5, padding: '12px 4px' }}>
+                    Sin builds en este tier
+                  </div>
+                ) : (
+                  items.map((item) => (
+                    <BuildCard
+                      key={item.id}
+                      item={item}
+                      isFavorite={favSet.has(item.slug || item.id)}
+                      onSelect={onSelectBuild}
+                      onToggleFavorite={onToggleFavorite}
+                    />
+                  ))
+                )}
+              </div>
+            </div>
+          );
+        })}
+
+        {filteredItems.length === 0 && (
+          <div className="center-state">
+            <div style={{ fontSize: 15, fontWeight: 700 }}>No hay builds que coincidan con el filtro</div>
+            <button
+              className="btn"
+              onClick={() => {
+                setSearch('');
+                setSelectedClass('all');
+                setTrendFilter('all');
+              }}
+            >
+              Limpiar filtros
+            </button>
+          </div>
+        )}
+      </div>
+
+      {showChangelog && (
+        <div className="modal-backdrop" onClick={() => setShowChangelog(false)}>
+          <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div style={{ fontWeight: 800, fontSize: 16 }}>Historial de cambios · {data.title}</div>
+              <button className="btn btn-ghost" style={{ padding: 4 }} onClick={() => setShowChangelog(false)}>
+                <X size={16} />
+              </button>
+            </div>
+            <div className="modal-body">
+              {data.changelog.map((c, idx) => (
+                <div key={idx} className="changelog-entry">
+                  <div className="changelog-date">{c.date || c.title || 'Actualización'}</div>
+                  <div className="prose-block">{c.text}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
