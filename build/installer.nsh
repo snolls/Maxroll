@@ -54,38 +54,29 @@
   !macroend
 
   !macro customInstall
+    # Only manage shortcut creation/removal on interactive fresh installs;
+    # NEVER delete or recreate shortcuts on auto-updates so the user's desktop icon position is preserved!
     ${IfNot} ${Silent}
       ${IfNot} ${isUpdated}
-        ${If} $OptDesktop != ${BST_CHECKED}
-          Delete "$newDesktopLink"
-        ${Else}
-          Delete "$newDesktopLink"
-          CreateShortCut "$newDesktopLink" "$appExe" "" "$INSTDIR\resources\icon.ico" 0
-        ${EndIf}
-        ${If} $OptStartMenu != ${BST_CHECKED}
-          Delete "$newStartMenuLink"
-          StrCpy $launchLink "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
-        ${Else}
-          Delete "$newStartMenuLink"
-          CreateShortCut "$newStartMenuLink" "$appExe" "" "$INSTDIR\resources\icon.ico" 0
+        ${If} $keepShortcuts == "false"
+          ${If} $OptDesktop != ${BST_CHECKED}
+            Delete "$newDesktopLink"
+          ${Else}
+            Delete "$newDesktopLink"
+            CreateShortCut "$newDesktopLink" "$appExe" "" "$INSTDIR\resources\icon.ico" 0
+            WinShell::SetLnkAUMI "$newDesktopLink" "${APP_ID}"
+          ${EndIf}
+          ${If} $OptStartMenu != ${BST_CHECKED}
+            Delete "$newStartMenuLink"
+            StrCpy $launchLink "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+          ${Else}
+            Delete "$newStartMenuLink"
+            CreateShortCut "$newStartMenuLink" "$appExe" "" "$INSTDIR\resources\icon.ico" 0
+            WinShell::SetLnkAUMI "$newStartMenuLink" "${APP_ID}"
+          ${EndIf}
+          System::Call 'shell32.dll::SHChangeNotify(i 0x8000000, i 0, i 0, i 0)'
         ${EndIf}
       ${EndIf}
     ${EndIf}
-
-    # On silent auto-updates, also refresh existing shortcuts to point to the latest official icon
-    ${If} ${isUpdated}
-    ${OrIf} ${Silent}
-      ${If} ${FileExists} "$newDesktopLink"
-        Delete "$newDesktopLink"
-        CreateShortCut "$newDesktopLink" "$appExe" "" "$INSTDIR\resources\icon.ico" 0
-      ${EndIf}
-      ${If} ${FileExists} "$newStartMenuLink"
-        Delete "$newStartMenuLink"
-        CreateShortCut "$newStartMenuLink" "$appExe" "" "$INSTDIR\resources\icon.ico" 0
-      ${EndIf}
-    ${EndIf}
-
-    # Force Windows Explorer & Taskbar to immediately refresh cached shortcut icons
-    System::Call 'shell32.dll::SHChangeNotify(i 0x8000000, i 0, i 0, i 0)'
   !macroend
 !endif
