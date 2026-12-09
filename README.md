@@ -1,132 +1,176 @@
-# Sanctuary Codex — Diablo 4 Builds, Tier Lists & Target Farming
+<p align="center">
+  <img src="docs/images/hero-banner.jpg" alt="Sanctuary Codex — Diablo IV Builds, Tier Lists & Target Farming" width="100%" />
+</p>
 
-Aplicación de escritorio para Windows (Electron + React + TypeScript) que replica y enriquece en tiempo real las Tier Lists, Guías de Builds, Tablas de Jefes de Guarida y Noticias de **Diablo IV** desde **Maxroll.gg**, con traducción oficial al español, caché local inteligente y actualizaciones automáticas mediante **GitHub Releases**.
+<h1 align="center">Sanctuary Codex</h1>
 
----
+<p align="center">
+  <strong>Compañero de escritorio para Diablo IV: Tier Lists en vivo, Guías de Builds, Target Farming de Jefes de Guarida y traducción oficial al español.</strong>
+</p>
 
-## Características principales
+<p align="center">
+  <a href="https://github.com/snolls/Maxroll/releases/latest">
+    <img src="https://img.shields.io/github/v/release/snolls/Maxroll?style=for-the-badge&color=e0a94c&labelColor=191622&label=Última%20Versión" alt="Última Versión" />
+  </a>
+  <a href="https://github.com/snolls/Maxroll/releases/latest">
+    <img src="https://img.shields.io/badge/Windows-x64%20Instalador-b91c1c?style=for-the-badge&logo=windows&logoColor=white&labelColor=191622" alt="Windows x64" />
+  </a>
+  <img src="https://img.shields.io/badge/Electron-45-47848F?style=for-the-badge&logo=electron&logoColor=white&labelColor=191622" alt="Electron 45" />
+  <img src="https://img.shields.io/badge/React-19%20%2B%20TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white&labelColor=191622" alt="React 19 + TypeScript" />
+  <img src="https://img.shields.io/badge/Auto--Update-GitHub%20Releases-22c55e?style=for-the-badge&logo=github&logoColor=white&labelColor=191622" alt="Auto-Updater" />
+</p>
 
-- **Tier Lists sincronizadas en vivo**: Endgame General, Leveling 1–60, Pit & Tower Push, Speedfarming y Bossing con detección automática de cambios (subidas, bajadas, nuevas builds y favoritos).
-- **Guías de Builds completas**:
-  - Variantes de progresión (`Inicial`, `Juego medio`, `Endgame`, `Push`, etc.).
-  - Barra de habilidades, encantamientos/mecánicas de clase, mercenarios y notas de equipamiento, habilidades y Paragón.
-  - Equipamiento principal y Talismán (Sellos y Dijes) con aspectos, afijos normales/superiores, templados, gemas/runas y prioridad de estadísticas.
-  - Motor de resolución de datos Blizzard (`data.min.json` + `data.eses.json` / `data.enus.json`): evalúa fórmulas numéricas reales (`Affix_Value`, `Affix_Flat_Value`, multiplicadores, condicionales `{if:...}`), resuelve parámetros por tipo (daño, recursos, habilidades, etiquetas vía hash DJB2) y elimina etiquetas de género (`[ms]`, `[fs]`, etc.).
-- **Traducción inteligente al Español (ES / EN)**:
-  - Selector instantáneo **ES / EN** en la barra superior.
-  - Construye un glosario oficial bilingüe con >15.000 términos reales del juego (habilidades, aspectos, únicos, míticos, glifos, tableros Paragón y conjuntos) más terminología oficial en español (Blizzard / DiabloNext).
-  - Cualquier texto nuevo en inglés (guías, notas, FAQs, changelogs, noticias) se traduce automáticamente mediante Google Translate protegiendo los nombres oficiales del juego y guardando caché local en disco.
-- **Jefes de Guarida & Target Farming**:
-  - Tabla en vivo de todos los Jefes de Guarida, llaves de invocación, elementos, ubicaciones y drops de Únicos/Míticos.
-  - Buscador bilingüe ES/EN, filtros por clase y por jefe, y subpestaña con guías de jefes.
-  - Botón directo **`Farmear en: <Jefe>`** en las piezas Únicas y Míticas dentro de cada build.
-- **Noticias & Recursos D4**:
-  - Noticias destacadas y de temporada en vivo desde `maxroll.gg/d4`.
-  - Accesos rápidos a las secciones clave de **Maxroll D4** y **DiabloNext (ES)**.
-- **Instalador Windows + Auto-actualización por GitHub Releases**:
-  - Instalador NSIS tradicional (`Sanctuary-Codex-Setup-<versión>.exe`) con selección de carpeta y accesos directos en Escritorio y Menú Inicio.
-  - Comprobación automática al abrir la app (y botón manual `vX.Y.Z` en la barra superior): si detecta una versión nueva en **GitHub Releases**, pregunta al usuario si desea descargarla, muestra barra de progreso en tiempo real y reinicia para instalar la actualización.
-
----
-
-## Instalación (Usuarios Windows)
-
-1. Ve a la pestaña **[Releases](https://github.com/snolls/Maxroll/releases/latest)** de este repositorio.
-2. Descarga el archivo **`Sanctuary-Codex-Setup-<versión>.exe`**.
-3. Ejecuta el instalador y elige la carpeta de destino (crea acceso directo en el Escritorio y Menú Inicio).
-4. Al abrir la app, comprobará automáticamente futuras versiones en GitHub Releases y te preguntará antes de descargar e instalar cualquier actualización.
-
-> **Nota sobre Windows SmartScreen:** Al ser una aplicación comunitaria sin certificado comercial de firma de código, Windows puede mostrar un aviso la primera vez; pulsa **Más información → Ejecutar de todas formas**.
+<p align="center">
+  <a href="#-instalación-rápida-windows">Descarga e Instalación</a> ·
+  <a href="#-vista-previa">Capturas</a> ·
+  <a href="#-características">Características</a> ·
+  <a href="#-traducción-dinámica-con-glosario-oficial-d4">Traductor ES/EN</a> ·
+  <a href="#-seguridad-y-auto-actualización">Seguridad y Updates</a> ·
+  <a href="#-desarrollo-local">Desarrollo</a>
+</p>
 
 ---
 
-## Desarrollo local
+## ✨ ¿Por qué Sanctuary Codex?
+
+Consultar guías de **Diablo IV** en el navegador implica pestañas pesadas, anuncios, textos exclusivamente en inglés y cruzar manualmente tablas de Jefes de Guarida. **Sanctuary Codex** reúne toda esa información en una app nativa rápida, oscura y sin distracciones:
+
+| Módulo | Qué ofrece |
+| :--- | :--- |
+| **🏆 Tier Lists en vivo** | **Endgame General**, **Leveling 1–60**, **Pit & Tower Push**, **Speedfarming** y **Bossing**, sincronizados al cambiar de pestaña con aviso de cambios (subidas, bajadas y builds nuevas). |
+| **⚔️ Guías de Builds completas** | Progresión por fases (*Inicial → Juego medio → Endgame → Push*), barra de habilidades, equipo y Talismán con aspectos, afijos superiores, templados, runas/gemas, notas, FAQs y prioridad de estadísticas. |
+| **💀 Jefes & Target Farming** | Tabla completa de Jefes de Guarida con llaves de invocación, elementos, ubicación, guías y buscador bilingüe ES/EN. Cada Único o Mítico dentro de una build incluye botón **`Farmear en: <Jefe>`**. |
+| **🌐 Traducción dinámica ES / EN** | Selector instantáneo **ES / EN**. Combina >15.000 términos oficiales de Blizzard (habilidades, aspectos, únicos, glifos y conjuntos) con traducción en vivo para cualquier texto nuevo escrito en Maxroll. |
+| **📰 Noticias & Recursos D4** | Noticias destacadas y de temporada de `maxroll.gg/d4` junto a accesos rápidos a herramientas clave de **Maxroll** y **DiabloNext (ES)**. |
+| **🔄 Instalador + Auto-Updater** | Instalador Windows NSIS con detección automática de nuevos **GitHub Releases**: te pregunta antes de descargar, muestra progreso en tiempo real y reinicia para actualizar. |
+
+---
+
+## 📸 Vista Previa
+
+### 🏆 Tier Lists en Vivo con Filtros y Tendencias
+Filtra por clase, favoritos, tendencia (*Subiendo*, *Nuevas*, *Bajando*) o busca tanto en español como en inglés.
+
+<p align="center">
+  <img src="docs/images/screenshot-tierlist.png" alt="Tier List Endgame en Sanctuary Codex" width="100%" />
+</p>
+
+### 🛡️ Detalle de Build: Equipamiento, Aspectos, Templados y Talismán
+Fórmulas numéricas reales de Blizzard resueltas, nombres oficiales en español, gemas/runas y enlace directo de farmeo en cada Único/Mítico.
+
+<p align="center">
+  <img src="docs/images/screenshot-build-gear.png" alt="Equipamiento y Talismán en Sanctuary Codex" width="100%" />
+</p>
+
+### 💀 Jefes de Guarida & Target Farming
+Encuentra al instante qué jefe suelta cualquier Único o Mítico, qué llave necesita para invocarse y su poder único completo.
+
+<p align="center">
+  <img src="docs/images/screenshot-boss-farming.png" alt="Jefes de Guarida y Target Farming" width="100%" />
+</p>
+
+### 📰 Noticias de Temporada & Recursos de Comunidad
+Mantente al día con notas de parche, hotfixes y accesos directos a Maxroll D4 y DiabloNext en español.
+
+<p align="center">
+  <img src="docs/images/screenshot-hub-resources.png" alt="Noticias y Recursos de Diablo 4" width="100%" />
+</p>
+
+---
+
+## 🚀 Instalación rápida (Windows)
+
+1. Abre la página de **[Último Release en GitHub](https://github.com/snolls/Maxroll/releases/latest)**.
+2. Descarga el instalador **`Sanctuary-Codex-Setup-<versión>.exe`**.
+3. Ejecútalo, elige la carpeta de instalación (opcional) y listo: crea accesos directos en el **Escritorio** y **Menú Inicio**.
+
+> **Aviso de Windows SmartScreen:** Al ser un proyecto comunitario gratuito sin certificado comercial de firma de código, Windows puede mostrar una pantalla azul la primera vez. Haz clic en **Más información → Ejecutar de todas formas**.
+
+---
+
+## 🌐 Traducción dinámica con Glosario Oficial D4
+
+Las traducciones **no son estáticas**: si mañana Maxroll añade una guía nueva o edita una nota en inglés, Sanctuary Codex la traduce al vuelo respetando los nombres reales del juego en español:
+
+1. **Glosario oficial Blizzard (>15.000 términos)**: descargado automáticamente de `data.enus.json` ↔ `data.eses.json` (refrescado cada 12h), cubriendo habilidades, aspectos, únicos, míticos, runas, glifos, tableros Paragón y conjuntos.
+2. **Protección de términos reales**: antes de traducir prosa, cada nombre oficial del juego se protege con marcadores inmutables para evitar traducciones literales (`Shield Charge` → *Carga con escudo*, `Overpower` → *Arrollamiento*, `The Pit` → *El Foso*, `Echo of Varshan` → *Eco de Varshan*).
+3. **Motor resiliente con failover automático**: traduce por lotes con **Google Translate** y, si detecta límite de cuota (`HTTP 429`), cambia automáticamente a **MyMemory API** sin interrumpir al usuario.
+4. **Caché local inteligente**: cada párrafo traducido se guarda por hash en disco para cargas instantáneas en aperturas posteriores.
+
+---
+
+## 🔒 Seguridad y Auto-Actualización
+
+### Actualizaciones automáticas por GitHub Releases
+- Al iniciar la app (y manualmente pulsando el botón de versión **`vX.Y.Z`** arriba a la derecha), consulta los **GitHub Releases** de este repositorio.
+- **Nunca actualiza sin tu permiso** (`autoDownload = false`): si hay versión nueva, muestra las novedades y te pregunta si deseas descargarla.
+- Descarga oficial con barra de progreso en vivo, verificación SHA-512 (`latest.yml`) y reinicio limpio conservando tus favoritos y preferencias.
+
+### Endurecimiento Electron
+- Proceso renderer con **`sandbox: true`**, **`contextIsolation: true`**, **`nodeIntegration: false`** y **`webSecurity: true`**.
+- Bloqueo total de popups (`setWindowOpenHandler`), navegaciones inesperadas (`will-navigate`), `webview` y permisos de hardware/navegador.
+- **Content-Security-Policy (CSP)** estricto en producción.
+- Validación estricta de todas las llamadas IPC (`new URL()` con whitelist de dominios HTTPS, protección anti-SSRF, anti path-traversal en caché y timeouts de red).
+
+---
+
+## 🏗️ Arquitectura
+
+```mermaid
+flowchart LR
+    UI["React 19 + Vite UI\n(Renderer Sandboxed)"] <-->|"contextBridge\nwindow.d4Api"| IPC["Electron Main Process\n(IPC Validated)"]
+    IPC --> SCRAPER["MaxrollScraper\n(Tierlists · Builds · Jefes · Hub)"]
+    SCRAPER --> RESOLVER["D4GameDatabase\n(Fórmulas Blizzard + Glosario EN↔ES)"]
+    SCRAPER --> TRANS["D4Translator\n(Google Translate ⇄ MyMemory)"]
+    SCRAPER --> CACHE["DiskCache\n(%APPDATA%/d4-maxroll-cache)"]
+    IPC --> UPDATER["AppUpdaterManager\n(electron-updater · GitHub Releases)"]
+```
+
+---
+
+## 🛠️ Desarrollo local
 
 ### Requisitos
-- **Node.js 20+** (incluye `npm`)
-- Windows 10/11 (para generar el instalador `.exe`)
+- **Node.js 20+** y `npm`
+- **Windows 10/11** (para empaquetar el instalador NSIS)
 
-### Comandos
+### Comandos principales
 
 ```bash
-# 1. Instalar dependencias
+# Instalar dependencias
 npm install
 
-# 2. Modo desarrollo (Vite + Electron)
+# Ejecutar en desarrollo (Vite + Electron)
 npm run dev
 
-# 3. Verificación de tipos TypeScript
+# Comprobar tipos TypeScript
 npm run typecheck
 
-# 4. Compilar frontend + proceso principal Electron
+# Compilar frontend y proceso principal
 npm run build
 
-# 5. Ejecutar versión compilada en local
-npm start
-```
-
-También puedes iniciar la aplicación compilada directamente con `Iniciar-App.bat`.
-
----
-
-## Generar Instalador y Publicar Releases
-
-### Compilar instalador local (sin subir)
-```bash
+# Generar instalador local en release/
 npm run dist
 ```
-Genera en la carpeta `release/`:
-- `Sanctuary-Codex-Setup-<versión>.exe` (instalador Windows x64)
-- `Sanctuary-Codex-Setup-<versión>.exe.blockmap` (actualizaciones diferenciales)
-- `latest.yml` (manifiesto leído por `electron-updater` para detectar nuevas versiones)
 
-### Publicar nueva versión con auto-actualización
-1. Sube la versión en `package.json` (ej. `"version": "1.0.1"`).
-2. Haz commit y crea un tag `v1.0.1`:
+### Publicar una nueva versión (Release con Auto-Update)
+
+1. Actualiza `"version"` en `package.json` (por ejemplo, `1.0.2`) y documenta los cambios en `RELEASE_NOTES.md`.
+2. Haz commit y crea el tag correspondiente:
    ```bash
-   git tag v1.0.1
-   git push origin main --tags
+   git add -A
+   git commit -m "chore: release v1.0.2"
+   git tag -a v1.0.2 -m "Sanctuary Codex v1.0.2"
+   git push origin main --follow-tags
    ```
-3. El workflow de GitHub Actions (`.github/workflows/release.yml`) compilará y publicará automáticamente el instalador `.exe`, `.blockmap` y `latest.yml` en **GitHub Releases**.
-4. Los usuarios con versiones anteriores recibirán automáticamente el aviso de actualización al abrir **Sanctuary Codex**.
+3. GitHub Actions (`.github/workflows/release.yml`) compilará y publicará automáticamente el Release público con `Sanctuary-Codex-Setup-1.0.2.exe`, `.blockmap`, `latest.yml` y las notas formateadas.
 
 ---
 
-## Arquitectura del proyecto
+## 📜 Créditos y Aviso Legal
 
-```text
-├── build/
-│   └── icon.png                 # Icono 256x256 para instalador y ventana
-├── electron/
-│   ├── main.ts                  # Ventana principal Electron e IPC handlers
-│   ├── preload.ts               # Puente seguro contextBridge (window.d4Api)
-│   ├── cache.ts                 # Caché JSON en disco (userData/d4-maxroll-cache)
-│   ├── d4Resolver.ts            # Motor de datos Blizzard D4, fórmulas y glosario EN↔ES
-│   ├── translator.ts            # Traductor por lotes con protección de glosario oficial
-│   ├── scraper.ts               # Scrapers en vivo de Maxroll (Tierlists, Builds, Jefes, Hub)
-│   └── updater.ts               # Auto-updater vía GitHub Releases (electron-updater)
-├── src/
-│   ├── App.tsx                  # Shell principal, pestañas, idioma y flujo de updates
-│   ├── components/
-│   │   ├── TierListView.tsx     # Vista de Tier Lists con filtros y changelog
-│   │   ├── BuildCard.tsx        # Tarjeta individual de build
-│   │   ├── BuildDetailView.tsx  # Vista de guía (habilidades, equipo, aspectos, notas)
-│   │   ├── BossLootView.tsx     # Jefes de Guarida, Target Farming y guías
-│   │   ├── HubResourcesView.tsx # Noticias en vivo y recursos Maxroll / DiabloNext
-│   │   ├── SyncBanner.tsx       # Indicador de sincronización y notificaciones
-│   │   └── UpdateModal.tsx      # Diálogo interactivo de actualización de la app
-│   ├── styles/globals.css       # Tema oscuro Diablo IV
-│   └── types/maxroll.ts         # Tipos TypeScript compartidos
-└── .github/workflows/
-    └── release.yml              # CI/CD automático para GitHub Releases en tags v*
-```
+- **Guías, Tier Lists y Tablas de Jefes**: [Maxroll.gg (Diablo IV)](https://maxroll.gg/d4)
+- **Datos oficiales del juego e iconos**: Blizzard Entertainment / CDN de herramientas D4 de Maxroll
+- **Terminología y recursos en español**: [DiabloNext](https://www.diablonext.com/diablo-iv/)
 
----
-
-## Fuentes de datos y créditos
-
-- **Datos de builds, tier lists y tablas de jefes**: [Maxroll.gg (Diablo IV)](https://maxroll.gg/d4)
-- **Localización oficial de objetos, habilidades y aspectos**: Blizzard Entertainment / CDN de datos de juego de Maxroll
-- **Recursos y terminología en español**: [DiabloNext](https://www.diablonext.com/diablo-iv/)
-
-Proyecto no oficial creado con fines informativos para la comunidad de Diablo IV.
+*Sanctuary Codex es un proyecto comunitario no oficial y no está afiliado ni respaldado por Blizzard Entertainment ni Maxroll.gg.*

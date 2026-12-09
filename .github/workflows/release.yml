@@ -15,6 +15,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -30,7 +32,68 @@ jobs:
           npm run typecheck
           npm run build
 
-      - name: Build & publish Windows NSIS installer to GitHub Releases
+      - name: Build Windows NSIS installer and auto-update metadata
+        run: npx electron-builder --win --publish never
+
+      - name: Generate Release Notes with SHA-512 checksum
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if (-not $tag.StartsWith("v")) {
+            $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+            $tag = "v$($pkg.version)"
+          }
+          "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
+
+          $yml = Get-Content "release/latest.yml" -Raw
+          $exeMatch = [regex]::Match($yml, "path:\s*(.+)")
+          $shaMatch = [regex]::Match($yml, "sha512:\s*(.+)")
+          $sizeMatch = [regex]::Match($yml, "size:\s*(\d+)")
+          $exeName = if ($exeMatch.Success) { $exeMatch.Groups[1].Value.Trim() } else { "Sanctuary-Codex-Setup.exe" }
+          $sha512 = if ($shaMatch.Success) { $shaMatch.Groups[1].Value.Trim() } else { "Ver latest.yml" }
+          $sizeMb = if ($sizeMatch.Success) { [math]::Round([double]$sizeMatch.Groups[1].Value / 1MB, 1) } else { 0 }
+
+          $baseNotes = if (Test-Path "RELEASE_NOTES.md") { Get-Content "RELEASE_NOTES.md" -Raw } else { "Nueva versión de Sanctuary Codex." }
+
+          $body = @"
+          $baseNotes
+
+          ---
+
+          ### 📦 Instalación (Windows x64)
+          1. Descarga **``$exeName``** ($sizeMb MB) en la sección **Assets** de abajo.
+          2. Ejecuta el instalador (si Windows SmartScreen avisa, pulsa **Más información → Ejecutar de todas formas**).
+          3. Si ya tienes una versión instalada, la propia app detectará **$tag** automáticamente y te preguntará para actualizar.
+
+          ### 🔐 Integridad (SHA-512)
+          - Archivo: ``$exeName``
+          - SHA-512: ``$sha512``
+          "@
+
+          Set-Content -Path "release/GENERATED_NOTES.md" -Value $body -Encoding UTF8
+
+      - name: Publish public GitHub Release
+        shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder --win --publish always
+        run: |
+          $tag = $env:RELEASE_TAG
+          $assets = @(
+            (Get-Item "release/Sanctuary-Codex-Setup-*.exe").FullName,
+            (Get-Item "release/Sanctuary-Codex-Setup-*.exe.blockmap").FullName,
+            (Get-Item "release/latest.yml").FullName
+          )
+
+          # Delete existing release for same tag if re-running, then create clean published release
+          $ErrorActionPreference = 'Continue'
+          gh release view $tag *>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release delete $tag --yes
+          }
+          $ErrorActionPreference = 'Stop'
+
+          gh release create $tag @assets `
+            --title "Sanctuary Codex $tag" `
+            --notes-file "release/GENERATED_NOTES.md" `
+            --latest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
