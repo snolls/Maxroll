@@ -2569,6 +2569,27 @@ input {
 .d4orig-tree-node.d4orig-root-v2 .d4orig-tree-icon {
   inset: 54px;
 }
+.d4orig-root-label {
+  position: absolute;
+  inset: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 10px;
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #f6e7c8;
+  text-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.98),
+    0 0 12px rgba(0, 0, 0, 0.95),
+    0 0 2px #000;
+  pointer-events: none;
+  word-break: break-word;
+}
 
 .d4orig-tree-node.d4orig-joint {
   width: 24px;

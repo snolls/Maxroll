@@ -38,7 +38,7 @@ interface RawStringsData {
   attributeDescriptions?: Record<string, string>;
   itemTypes?: Record<string, any>;
   skillCategories?: Record<string, string[]>;
-  skillTags?: Record<string, { name?: string; desc?: string }>;
+  skillTags?: Record<string, { name?: string; desc?: string; nodeTip?: string }>;
   itemRequirements?: Record<string, { name?: string; text?: string }>;
   itemSets?: Record<string, { name?: string }>;
   paragonGlyphs?: Record<string, { name?: string; desc?: string }>;
@@ -336,6 +336,7 @@ function slimCoreGameData(raw: RawGameData): RawGameData {
     if (firstIcon) entry.icons = [firstIcon];
     if (typeof v.category === 'number') entry.category = v.category;
     if (typeof v.class === 'number') entry.class = v.class;
+    if (typeof v.primaryTag === 'string') entry.primaryTag = v.primaryTag;
     if (v.cooldown !== undefined) entry.cooldown = v.cooldown;
     if (v.combatEffectChance !== undefined) entry.combatEffectChance = v.combatEffectChance;
     if (Array.isArray(v.cost) && v.cost.length > 0) {
@@ -531,9 +532,13 @@ function slimStringsData(raw: RawStringsData): RawStringsData {
     slimItems[k] = entry;
   }
 
-  const slimSkillTags: Record<string, { name?: string }> = {};
+  const slimSkillTags: Record<string, { name?: string; nodeTip?: string }> = {};
   for (const [k, v] of Object.entries(raw.skillTags || {})) {
-    if (v?.name) slimSkillTags[k] = { name: v.name };
+    if (v?.name) {
+      const tagEntry: { name?: string; nodeTip?: string } = { name: v.name };
+      if (typeof v.nodeTip === 'string' && v.nodeTip) tagEntry.nodeTip = v.nodeTip;
+      slimSkillTags[k] = tagEntry;
+    }
   }
 
   return {
@@ -1447,7 +1452,7 @@ export class D4GameDatabase {
   }
 
   private async loadCoreData(forceRefresh: boolean): Promise<void> {
-    const cacheKey = 'data_min_slim_v6';
+    const cacheKey = 'data_min_slim_v7';
     const age = Date.now() - this.cache.getMtimeMs('gamedb', cacheKey);
     const cached = this.cache.readJson<RawGameData>('gamedb', cacheKey);
 
@@ -1475,7 +1480,7 @@ export class D4GameDatabase {
   }
 
   private async loadStrings(lang: GameLanguage, forceRefresh: boolean): Promise<void> {
-    const cacheKey = `strings_slim_v2_${lang}`;
+    const cacheKey = `strings_slim_v3_${lang}`;
     const age = Date.now() - this.cache.getMtimeMs('gamedb', cacheKey);
     const cached = this.cache.readJson<RawStringsData>('gamedb', cacheKey);
 
@@ -2318,6 +2323,48 @@ export class D4GameDatabase {
 
     const theme = meta.theme || 'skill';
 
+    // Build adjacency map for skill trees so each cluster root (root === 1) resolves
+    // its official Blizzard cluster name & description from connected skills' primaryTag
+    const adjByNodeKey = new Map<string, string[]>();
+    if (theme === 'skill' && Array.isArray(tree.connections)) {
+      for (const conn of tree.connections) {
+        const a = String(conn.a);
+        const b = String(conn.b);
+        if (!adjByNodeKey.has(a)) adjByNodeKey.set(a, []);
+        if (!adjByNodeKey.has(b)) adjByNodeKey.set(b, []);
+        adjByNodeKey.get(a)!.push(b);
+        adjByNodeKey.get(b)!.push(a);
+      }
+    }
+
+    const resolveSkillClusterLabel = (rootNodeKey: string): { name: string; desc: string } | null => {
+      const neighbors = adjByNodeKey.get(rootNodeKey);
+      if (!neighbors || neighbors.length === 0) return null;
+      const tagCounts = new Map<string, number>();
+      for (const nbKey of neighbors) {
+        const nb = tree.graphNodes[nbKey];
+        const rew = nb?.rewardId ? rewards[nb.rewardId] : null;
+        const sk = rew?.power ? this.rawData?.skills?.[rew.power] : null;
+        if (typeof sk?.primaryTag === 'string' && sk.primaryTag) {
+          tagCounts.set(sk.primaryTag, (tagCounts.get(sk.primaryTag) || 0) + 1);
+        }
+      }
+      let bestTag: string | null = null;
+      let bestCount = 0;
+      for (const [tag, cnt] of tagCounts.entries()) {
+        if (cnt > bestCount) {
+          bestCount = cnt;
+          bestTag = tag;
+        }
+      }
+      if (!bestTag) return null;
+      const tagStr = strings?.skillTags?.[bestTag];
+      if (!tagStr?.name) return null;
+      const name = cleanGenderTags(tagStr.name);
+      const desc = tagStr.nodeTip ? cleanBlizzardMarkup(tagStr.nodeTip, { lang }) : '';
+      return { name, desc };
+    };
+
     for (const [nKey, gNode] of Object.entries(tree.graphNodes) as [string, any][]) {
       const ranks = countByNodeId.get(gNode.id) || 0;
       const rootType: number = typeof gNode.root === 'number' ? gNode.root : 0;
@@ -2333,6 +2380,8 @@ export class D4GameDatabase {
               : theme === 'skill'
                 ? 'root-v2'
                 : 'root';
+        const clusterInfo =
+          rootType === 1 && theme === 'skill' ? resolveSkillClusterLabel(nKey) : null;
         graphNodes.push({
           key: nKey,
           id: gNode.id,
@@ -2340,8 +2389,8 @@ export class D4GameDatabase {
           y: gNode.y,
           kind: 'root',
           nodeStyle,
-          name: rootType === 2 ? '' : meta.title,
-          description: rootType === 2 ? '' : meta.subtitle || '',
+          name: rootType === 2 ? '' : clusterInfo?.name || meta.title,
+          description: rootType === 2 ? '' : clusterInfo?.desc || meta.subtitle || '',
           ranks: rootType === 1 ? 1 : 0,
           iconUrl: rootType === 2 ? null : meta.rootIconUrl || meta.iconUrl || null,
         });

@@ -172,6 +172,10 @@ const TreeGraphScene: React.FC<{
               ) : null
             )}
 
+            {!isJoint && node.nodeStyle === 'root-v2' && node.name && (
+              <div className="d4orig-root-label">{node.name}</div>
+            )}
+
             {!isJoint && node.ranks > 0 && node.kind !== 'root' && (
               <div className="d4orig-tree-rank">
                 {node.maxRanks ? `${node.ranks}/${node.maxRanks}` : `${node.ranks}`}
