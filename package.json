@@ -3,10 +3,10 @@
   "version": "1.0.2",
   "description": "Sanctuary Codex — App de escritorio para Diablo 4 con Tier Lists, Builds, Target Farming de Jefes, traducción oficial ES y auto-actualización vía GitHub Releases",
   "author": "snolls",
-  "homepage": "https://github.com/snolls/Maxroll",
+  "homepage": "https://github.com/snolls/Sanctuary-Codex",
   "repository": {
     "type": "git",
-    "url": "https://github.com/snolls/Maxroll.git"
+    "url": "https://github.com/snolls/Sanctuary-Codex.git"
   },
   "main": "dist-electron/main.js",
   "scripts": {
@@ -36,7 +36,7 @@
       {
         "provider": "github",
         "owner": "snolls",
-        "repo": "Maxroll",
+        "repo": "Sanctuary-Codex",
         "releaseType": "release"
       }
     ],

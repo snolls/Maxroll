@@ -17,7 +17,7 @@ export interface AppUpdateState {
 }
 
 const GITHUB_OWNER = 'snolls';
-const GITHUB_REPO = 'Maxroll';
+const GITHUB_REPO = 'Sanctuary-Codex';
 const RELEASES_API = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
 const RELEASES_PAGE = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
 

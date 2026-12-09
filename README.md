@@ -9,10 +9,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/snolls/Maxroll/releases/latest">
-    <img src="https://img.shields.io/github/v/release/snolls/Maxroll?style=for-the-badge&color=e0a94c&labelColor=191622&label=Última%20Versión" alt="Última Versión" />
+  <a href="https://github.com/snolls/Sanctuary-Codex/releases/latest">
+    <img src="https://img.shields.io/github/v/release/snolls/Sanctuary-Codex?style=for-the-badge&color=e0a94c&labelColor=191622&label=Última%20Versión" alt="Última Versión" />
   </a>
-  <a href="https://github.com/snolls/Maxroll/releases/latest">
+  <a href="https://github.com/snolls/Sanctuary-Codex/releases/latest">
     <img src="https://img.shields.io/badge/Windows-x64%20Instalador-b91c1c?style=for-the-badge&logo=windows&logoColor=white&labelColor=191622" alt="Windows x64" />
   </a>
   <img src="https://img.shields.io/badge/Electron-45-47848F?style=for-the-badge&logo=electron&logoColor=white&labelColor=191622" alt="Electron 45" />
@@ -80,7 +80,7 @@ Mantente al día con notas de parche, hotfixes y accesos directos a Maxroll D4 y
 
 ## 🚀 Instalación rápida (Windows)
 
-1. Abre la página de **[Último Release en GitHub](https://github.com/snolls/Maxroll/releases/latest)**.
+1. Abre la página de **[Último Release en GitHub](https://github.com/snolls/Sanctuary-Codex/releases/latest)**.
 2. Descarga el instalador **`Sanctuary-Codex-Setup-<versión>.exe`**.
 3. Ejecútalo, elige la carpeta de instalación (opcional) y listo: crea accesos directos en el **Escritorio** y **Menú Inicio**.
 
