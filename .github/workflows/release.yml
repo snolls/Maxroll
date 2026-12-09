@@ -35,7 +35,7 @@ jobs:
       - name: Build Windows NSIS installer and auto-update metadata
         run: npx electron-builder --win --publish never
 
-      - name: Generate Release Notes with SHA-512 checksum
+      - name: Generate Release Notes
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
@@ -47,10 +47,8 @@ jobs:
 
           $yml = Get-Content "release/latest.yml" -Raw
           $exeMatch = [regex]::Match($yml, "path:\s*(.+)")
-          $shaMatch = [regex]::Match($yml, "sha512:\s*(.+)")
           $sizeMatch = [regex]::Match($yml, "size:\s*(\d+)")
           $exeName = if ($exeMatch.Success) { $exeMatch.Groups[1].Value.Trim() } else { "Sanctuary-Codex-Setup.exe" }
-          $sha512 = if ($shaMatch.Success) { $shaMatch.Groups[1].Value.Trim() } else { "Ver latest.yml" }
           $sizeMb = if ($sizeMatch.Success) { [math]::Round([double]$sizeMatch.Groups[1].Value / 1MB, 1) } else { 0 }
 
           $baseNotes = if (Test-Path "RELEASE_NOTES.md") { Get-Content "RELEASE_NOTES.md" -Raw } else { "Nueva versión de Sanctuary Codex." }
@@ -62,12 +60,8 @@ jobs:
 
           ### 📦 Instalación (Windows x64)
           1. Descarga **``$exeName``** ($sizeMb MB) en la sección **Assets** de abajo.
-          2. Ejecuta el instalador (si Windows SmartScreen avisa, pulsa **Más información → Ejecutar de todas formas**).
-          3. Si ya tienes una versión instalada, la propia app detectará **$tag** automáticamente y te preguntará para actualizar.
-
-          ### 🔐 Integridad (SHA-512)
-          - Archivo: ``$exeName``
-          - SHA-512: ``$sha512``
+          2. Ejecuta el asistente de instalación y elige ubicación y accesos directos.
+          3. Si ya tienes una versión instalada, la app detectará **$tag** automáticamente y te preguntará para actualizar.
           "@
 
           Set-Content -Path "release/GENERATED_NOTES.md" -Value $body -Encoding UTF8
