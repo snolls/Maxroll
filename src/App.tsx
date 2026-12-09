@@ -34,9 +34,11 @@ import {
   addPendingBuildGearToTasks,
   clearCompletedFarmingTasks,
   loadFarmingTrackerState,
+  migrateBuildLegacyStatuses,
   removeFarmingTask,
   resetBuildVariantTracking,
   saveFarmingTrackerState,
+  setBossItemStatusByNid,
   setGearItemStatus,
   setTaskStatus,
   toggleBossLootTask,
@@ -177,6 +179,7 @@ export const App: React.FC = () => {
       if (!updated?.slug) return;
       const key = `${updated.slug}_${updated.language}`;
       setBuildDataMap((prev) => ({ ...prev, [key]: updated }));
+      setFarmingTracker((prev) => migrateBuildLegacyStatuses(prev, updated));
     });
     return () => unsub();
   }, []);
@@ -311,6 +314,7 @@ export const App: React.FC = () => {
       const cached = await window.d4Api.getBuildCached(buildTab.url, lang);
       if (cached && seq === syncSeqRef.current) {
         setBuildDataMap((prev) => ({ ...prev, [cacheMapKey]: cached }));
+        setFarmingTracker((prev) => migrateBuildLegacyStatuses(prev, cached));
         setLastCheckedAt(cached.lastCheckedAt || cached.fetchedAt);
       }
 
@@ -325,6 +329,7 @@ export const App: React.FC = () => {
         if (seq !== syncSeqRef.current) return;
 
         setBuildDataMap((prev) => ({ ...prev, [cacheMapKey]: res.data }));
+        setFarmingTracker((prev) => migrateBuildLegacyStatuses(prev, res.data));
         setLastCheckedAt(res.checkedAt);
 
         if (res.error) {
@@ -609,6 +614,10 @@ export const App: React.FC = () => {
 
   const handleToggleBossLootTask = useCallback((boss: BossLootEntry, item: BossLootItem) => {
     setFarmingTracker((prev) => toggleBossLootTask(prev, boss, item, prefsRef.current.language).next);
+  }, []);
+
+  const handleSetBossItemStatus = useCallback((itemNid: number, status: FarmItemStatus) => {
+    setFarmingTracker((prev) => setBossItemStatusByNid(prev, itemNid, status));
   }, []);
 
   const handleSetTaskStatus = useCallback((taskId: string, status: FarmItemStatus) => {
@@ -1010,7 +1019,7 @@ export const App: React.FC = () => {
             farmingTracker={farmingTracker}
             lang={lang}
             onToggleBossTask={handleToggleBossLootTask}
-            onSetTaskStatus={handleSetTaskStatus}
+            onSetBossItemStatus={handleSetBossItemStatus}
             onOpenExternal={(url) => window.d4Api.openExternal(url)}
           />
         )}

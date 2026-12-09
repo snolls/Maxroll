@@ -23,7 +23,17 @@ const VALID_CATEGORIES = new Set<FarmTaskCategory>([
   'custom',
 ]);
 
-/** Legacy per-variant slot key kept for backwards compatibility with earlier saved state */
+const STATUS_RANK: Record<FarmItemStatus, number> = {
+  pending: 0,
+  obtained: 1,
+  maxed: 2,
+};
+
+function higherStatus(a: FarmItemStatus, b: FarmItemStatus): FarmItemStatus {
+  return STATUS_RANK[b] > STATUS_RANK[a] ? b : a;
+}
+
+/** Legacy per-variant slot key kept for migration/backwards compatibility */
 export function makeGearKey(slug: string, variantIdx: number, slotId: string): string {
   return `${slug}::${variantIdx}::${slotId}`;
 }
@@ -55,8 +65,37 @@ export function makeBuildItemKey(slug: string, item: ResolvedGearItem): string {
   return `bitem::${slug}::slot:${item.slotId}::${aspPart}`;
 }
 
+/** Global unique/mythic status key by Blizzard itemNid (syncs Boss Loot, Farming Checklist & builds) */
+export function makeUniqueNidKey(itemNid: number): string {
+  return `unid::${itemNid}`;
+}
+
+export function extractNidFromKey(key: string): number | null {
+  const m = /(?:^unid::|::nid:)(\d+)$/.exec(key);
+  return m ? Number(m[1]) : null;
+}
+
 export function makeBuildVariantKey(slug: string, variantIdx: number): string {
   return `${slug}::${variantIdx}`;
+}
+
+export function getUniqueStatusByNid(
+  state: FarmingTrackerState,
+  itemNid: number
+): FarmItemStatus {
+  let best: FarmItemStatus = state.gearStatuses[makeUniqueNidKey(itemNid)] || 'pending';
+  const suffix = `::nid:${itemNid}`;
+  for (const [k, st] of Object.entries(state.gearStatuses)) {
+    if (k.endsWith(suffix)) {
+      best = higherStatus(best, st);
+    }
+  }
+  for (const t of state.tasks) {
+    if (t.itemNid === itemNid) {
+      best = higherStatus(best, t.status);
+    }
+  }
+  return best;
 }
 
 export function getGearItemStatus(
@@ -68,6 +107,17 @@ export function getGearItemStatus(
   const itemKey = makeBuildItemKey(slug, item);
   const direct = state.gearStatuses[itemKey];
   if (direct) return direct;
+
+  // Check if this unique/mythic was already marked in Boss Loot / Farming List by itemNid
+  if (
+    item.itemNid !== undefined &&
+    (item.rarity === 'mythic' || item.rarity === 'unique' || item.rarity === 'set')
+  ) {
+    const byNid = state.gearStatuses[makeUniqueNidKey(item.itemNid)];
+    if (byNid) return byNid;
+  }
+
+  // Fallback for legacy per-variant key before migration completes
   const legacyKey = makeGearKey(slug, variantIdx, item.slotId);
   return state.gearStatuses[legacyKey] || 'pending';
 }
@@ -85,8 +135,132 @@ export function isGearItemInFarmList(
       t.id === `gear::${itemKey}` ||
       t.id === `gear::${legacyKey}` ||
       t.buildRef?.itemKey === itemKey ||
-      t.buildRef?.gearKey === legacyKey
+      t.buildRef?.gearKey === legacyKey ||
+      (item.itemNid !== undefined && t.id === `boss::${item.itemNid}`)
   );
+}
+
+/**
+ * Automatically migrates any legacy per-variant gear keys (`slug::variantIdx::slotId`)
+ * and legacy build tasks into shared `bitem::slug::...` keys so previously marked items
+ * immediately show up across Starter, Midgame, Endgame, Push, Boss Loot & Farming Checklist.
+ * Returns the exact same state reference when nothing needs migration.
+ */
+export function migrateBuildLegacyStatuses(
+  state: FarmingTrackerState,
+  build: BuildDetailData
+): FarmingTrackerState {
+  if (!build?.slug || !Array.isArray(build.variants) || build.variants.length === 0) {
+    return state;
+  }
+
+  let changed = false;
+  const nextGearStatuses = { ...state.gearStatuses };
+  const nextTrackedBuilds = { ...state.trackedBuilds };
+  const legacyToItemKey = new Map<string, { itemKey: string; itemNid?: number; isUniqueLike: boolean }>();
+
+  for (let vIdx = 0; vIdx < build.variants.length; vIdx++) {
+    const variant = build.variants[vIdx];
+    const allItems = [...variant.gear, ...variant.talisman];
+    const vItemKeys: string[] = [];
+
+    for (const item of allItems) {
+      const itemKey = makeBuildItemKey(build.slug, item);
+      vItemKeys.push(itemKey);
+      const legacyKey = makeGearKey(build.slug, vIdx, item.slotId);
+      const isUniqueLike =
+        item.rarity === 'mythic' || item.rarity === 'unique' || item.rarity === 'set';
+
+      legacyToItemKey.set(legacyKey, { itemKey, itemNid: item.itemNid, isUniqueLike });
+
+      const legacyStatus = nextGearStatuses[legacyKey];
+      if (legacyStatus) {
+        const merged = higherStatus(nextGearStatuses[itemKey] || 'pending', legacyStatus);
+        nextGearStatuses[itemKey] = merged;
+        if (isUniqueLike && item.itemNid !== undefined) {
+          const nidKey = makeUniqueNidKey(item.itemNid);
+          nextGearStatuses[nidKey] = higherStatus(nextGearStatuses[nidKey] || 'pending', merged);
+        }
+        delete nextGearStatuses[legacyKey];
+        changed = true;
+      } else if (isUniqueLike && item.itemNid !== undefined) {
+        // Also mirror existing build unique status into unid::<nid> so Boss Loot shows it immediately
+        const curBuildSt = nextGearStatuses[itemKey];
+        const nidKey = makeUniqueNidKey(item.itemNid);
+        const curNidSt = nextGearStatuses[nidKey];
+        if (curBuildSt && !curNidSt) {
+          nextGearStatuses[nidKey] = curBuildSt;
+          changed = true;
+        }
+      }
+    }
+
+    // Ensure trackedBuilds metadata has up-to-date itemKeys for accurate cross-variant progress bars
+    const vKey = makeBuildVariantKey(build.slug, vIdx);
+    const existingMeta = nextTrackedBuilds[vKey];
+    if (existingMeta) {
+      const prevLen = existingMeta.itemKeys?.length || 0;
+      const sameKeys =
+        prevLen === vItemKeys.length &&
+        vItemKeys.every((k, idx) => existingMeta.itemKeys![idx] === k);
+      if (!sameKeys || existingMeta.totalSlots !== allItems.length) {
+        nextTrackedBuilds[vKey] = {
+          ...existingMeta,
+          totalSlots: allItems.length,
+          itemKeys: vItemKeys,
+        };
+        changed = true;
+      }
+    }
+  }
+
+  // Upgrade any existing tasks for this build that still lack itemKey or hold stale status
+  const seenItemTaskIds = new Set<string>();
+  const nextTasks: FarmingTask[] = [];
+  for (const task of state.tasks) {
+    let t = task;
+    if (t.buildRef && t.buildRef.slug === build.slug) {
+      const mapped = legacyToItemKey.get(t.buildRef.gearKey);
+      if (mapped && !t.buildRef.itemKey) {
+        const syncedStatus = higherStatus(t.status, nextGearStatuses[mapped.itemKey] || 'pending');
+        if (syncedStatus !== 'pending' && nextGearStatuses[mapped.itemKey] !== syncedStatus) {
+          nextGearStatuses[mapped.itemKey] = syncedStatus;
+        }
+        t = {
+          ...t,
+          id: `gear::${mapped.itemKey}`,
+          status: syncedStatus,
+          itemNid: t.itemNid ?? mapped.itemNid,
+          buildRef: {
+            ...t.buildRef,
+            itemKey: mapped.itemKey,
+          },
+        };
+        changed = true;
+      } else if (t.buildRef.itemKey) {
+        const liveStatus = nextGearStatuses[t.buildRef.itemKey];
+        if (liveStatus && liveStatus !== t.status) {
+          t = { ...t, status: liveStatus };
+          changed = true;
+        }
+      }
+
+      if (seenItemTaskIds.has(t.id)) {
+        changed = true;
+        continue; // Deduplicate tasks that pointed to the same item across two variants
+      }
+      seenItemTaskIds.add(t.id);
+    }
+    nextTasks.push(t);
+  }
+
+  if (!changed) return state;
+
+  return {
+    tasks: nextTasks,
+    gearStatuses: nextGearStatuses,
+    trackedBuilds: nextTrackedBuilds,
+  };
 }
 
 export function loadFarmingTrackerState(): FarmingTrackerState {
@@ -180,7 +354,11 @@ export function getBuildVariantCounts(
 
   if (itemKeys && itemKeys.length > 0) {
     for (const k of itemKeys) {
-      const st = state.gearStatuses[k] || 'pending';
+      const nid = extractNidFromKey(k);
+      const st =
+        state.gearStatuses[k] ||
+        (nid !== null ? state.gearStatuses[makeUniqueNidKey(nid)] : undefined) ||
+        'pending';
       if (st === 'maxed') {
         maxed += 1;
         obtained += 1;
@@ -214,7 +392,6 @@ export function setGearItemStatus(
 ): FarmingTrackerState {
   const now = Date.now();
   const nextGearStatuses = { ...state.gearStatuses };
-  // Clear legacy per-slot key so shared itemKey is the single source of truth
   if (legacyGearKey && legacyGearKey !== itemKey) {
     delete nextGearStatuses[legacyGearKey];
   }
@@ -222,6 +399,17 @@ export function setGearItemStatus(
     delete nextGearStatuses[itemKey];
   } else {
     nextGearStatuses[itemKey] = status;
+  }
+
+  // Sync unique/mythic itemNid status across Boss Loot & Farming Checklist tasks
+  const nid = extractNidFromKey(itemKey);
+  if (nid !== null) {
+    const nidKey = makeUniqueNidKey(nid);
+    if (status === 'pending') {
+      delete nextGearStatuses[nidKey];
+    } else {
+      nextGearStatuses[nidKey] = status;
+    }
   }
 
   const nextTrackedBuilds = { ...state.trackedBuilds };
@@ -234,11 +422,12 @@ export function setGearItemStatus(
   }
 
   const nextTasks = state.tasks.map((task) => {
-    if (
+    const matchesBuildItem =
       task.buildRef?.itemKey === itemKey ||
       task.buildRef?.gearKey === legacyGearKey ||
-      task.buildRef?.gearKey === itemKey
-    ) {
+      task.buildRef?.gearKey === itemKey;
+    const matchesBossNid = nid !== null && task.id === `boss::${nid}`;
+    if (matchesBuildItem || matchesBossNid) {
       return { ...task, status, updatedAt: now };
     }
     return task;
@@ -251,6 +440,39 @@ export function setGearItemStatus(
   };
 }
 
+export function setBossItemStatusByNid(
+  state: FarmingTrackerState,
+  itemNid: number,
+  status: FarmItemStatus
+): FarmingTrackerState {
+  const now = Date.now();
+  const nextGearStatuses = { ...state.gearStatuses };
+  const nidKey = makeUniqueNidKey(itemNid);
+  const suffix = `::nid:${itemNid}`;
+
+  if (status === 'pending') {
+    delete nextGearStatuses[nidKey];
+    for (const k of Object.keys(nextGearStatuses)) {
+      if (k.endsWith(suffix)) delete nextGearStatuses[k];
+    }
+  } else {
+    nextGearStatuses[nidKey] = status;
+    for (const k of Object.keys(nextGearStatuses)) {
+      if (k.endsWith(suffix)) nextGearStatuses[k] = status;
+    }
+  }
+
+  const nextTasks = state.tasks.map((task) =>
+    task.itemNid === itemNid ? { ...task, status, updatedAt: now } : task
+  );
+
+  return {
+    ...state,
+    tasks: nextTasks,
+    gearStatuses: nextGearStatuses,
+  };
+}
+
 export function setTaskStatus(
   state: FarmingTrackerState,
   taskId: string,
@@ -259,12 +481,14 @@ export function setTaskStatus(
   const now = Date.now();
   let linkedItemKey: string | null = null;
   let linkedGearKey: string | null = null;
+  let linkedItemNid: number | null = null;
   let linkedBuildRef: FarmingTask['buildRef'] | undefined;
 
   const nextTasks = state.tasks.map((task) => {
     if (task.id === taskId) {
       linkedItemKey = task.buildRef?.itemKey || null;
       linkedGearKey = task.buildRef?.gearKey || null;
+      linkedItemNid = task.itemNid ?? (linkedItemKey ? extractNidFromKey(linkedItemKey) : null);
       linkedBuildRef = task.buildRef;
       return { ...task, status, updatedAt: now };
     }
@@ -272,18 +496,36 @@ export function setTaskStatus(
   });
 
   const primaryKey = linkedItemKey || linkedGearKey;
-  if (!primaryKey) {
+  if (!primaryKey && linkedItemNid === null) {
     return { ...state, tasks: nextTasks };
   }
 
   const nextGearStatuses = { ...state.gearStatuses };
-  if (linkedItemKey && linkedGearKey && linkedGearKey !== linkedItemKey) {
-    delete nextGearStatuses[linkedGearKey];
+  if (primaryKey) {
+    if (linkedItemKey && linkedGearKey && linkedGearKey !== linkedItemKey) {
+      delete nextGearStatuses[linkedGearKey];
+    }
+    if (status === 'pending') {
+      delete nextGearStatuses[primaryKey];
+    } else {
+      nextGearStatuses[primaryKey] = status;
+    }
   }
-  if (status === 'pending') {
-    delete nextGearStatuses[primaryKey];
-  } else {
-    nextGearStatuses[primaryKey] = status;
+
+  if (linkedItemNid !== null) {
+    const nidKey = makeUniqueNidKey(linkedItemNid);
+    const suffix = `::nid:${linkedItemNid}`;
+    if (status === 'pending') {
+      delete nextGearStatuses[nidKey];
+      for (const k of Object.keys(nextGearStatuses)) {
+        if (k.endsWith(suffix)) delete nextGearStatuses[k];
+      }
+    } else {
+      nextGearStatuses[nidKey] = status;
+      for (const k of Object.keys(nextGearStatuses)) {
+        if (k.endsWith(suffix)) nextGearStatuses[k] = status;
+      }
+    }
   }
 
   const nextTrackedBuilds = { ...state.trackedBuilds };
@@ -306,11 +548,12 @@ export function setTaskStatus(
     }
   }
 
-  // Sync any other tasks referencing the same itemKey or gearKey
+  // Sync any other tasks referencing the same itemKey, gearKey, or itemNid
   const syncedTasks = nextTasks.map((t) => {
     const sameItem = linkedItemKey && t.buildRef?.itemKey === linkedItemKey;
     const sameGear = linkedGearKey && t.buildRef?.gearKey === linkedGearKey;
-    return sameItem || sameGear ? { ...t, status, updatedAt: now } : t;
+    const sameNid = linkedItemNid !== null && t.itemNid === linkedItemNid;
+    return sameItem || sameGear || sameNid ? { ...t, status, updatedAt: now } : t;
   });
 
   return {
@@ -532,11 +775,13 @@ export function toggleBossLootTask(
   const sourceParts = [boss.name];
   if (boss.summonKey) sourceParts.push(`${lang === 'enus' ? 'Key' : 'Llave'}: ${boss.summonKey}`);
 
+  const currentStatus = getUniqueStatusByNid(state, item.nid);
+
   const newTask: FarmingTask = {
     id: taskId,
     title: item.name,
     category: 'boss',
-    status: 'pending',
+    status: currentStatus,
     source: sourceParts.join(' · '),
     notes: item.baseType || undefined,
     iconUrl: item.iconUrl,

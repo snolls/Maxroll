@@ -1,5 +1,5 @@
-## 🔄 Novedades de Sanctuary Codex v1.0.27
+## 🔄 Novedades de Sanctuary Codex v1.0.28
 
-### ✅ Estado Obtenido / Maxeado compartido entre variantes de Progresión
-- **Sincronización automática entre Inicial, Juego medio, Endgame y Push**: al marcar una pieza de equipo como **Obtenido** o **Maxeado** (o añadirla a la **Lista de Farmeo**), todas las variantes de progresión de la build que compartan el mismo objeto (mismo Único/Mítico/Conjunto, o misma ranura + Aspecto en Legendarios) heredan automáticamente su estado sin tener que marcarlo de nuevo.
-- **Sin duplicados en la Lista de Farmeo**: enviar piezas pendientes desde varias variantes de la misma build evita duplicar objetos ya presentes en tu lista.
+### ✅ Migración automática y sincronización global de objetos ya marcados
+- **Migración inmediata del progreso anterior**: los objetos que ya tenías marcados en versiones anteriores (*Inicial*, *Juego medio*, *Endgame*, *Push*) se migran automáticamente al abrir la build y aparecen reflejados al instante en todas las variantes, sin tener que volver a marcarlos.
+- **Sincronización directa con Jefes & Target Farming y Lista de Farmeo**: los Únicos y Míticos marcados como **Obtenido** o **Maxeado** se reflejan automáticamente entre todas las variantes de tus builds, la tabla de **Jefes & Target Farming** y tu **Lista de Farmeo**.

@@ -25,6 +25,7 @@ import {
 } from '../types/maxroll';
 import { CLASS_COLORS } from './BuildCard';
 import { CLASS_LABELS_BY_LANG, tr } from '../i18n/ui';
+import { getUniqueStatusByNid } from '../utils/farmingTracker';
 
 interface BossLootViewProps {
   data: BossLootTableData | null;
@@ -33,7 +34,7 @@ interface BossLootViewProps {
   farmingTracker: FarmingTrackerState;
   lang: GameLanguage;
   onToggleBossTask: (boss: BossLootEntry, item: BossLootItem) => void;
-  onSetTaskStatus: (taskId: string, status: FarmItemStatus) => void;
+  onSetBossItemStatus: (itemNid: number, status: FarmItemStatus) => void;
   onOpenExternal: (url: string) => void;
 }
 
@@ -53,7 +54,7 @@ export const BossLootView: React.FC<BossLootViewProps> = ({
   farmingTracker,
   lang,
   onToggleBossTask,
-  onSetTaskStatus,
+  onSetBossItemStatus,
   onOpenExternal,
 }) => {
   const [search, setSearch] = useState(initialSearch || '');
@@ -107,18 +108,10 @@ export const BossLootView: React.FC<BossLootViewProps> = ({
     return filteredBosses.reduce((acc, b) => acc + b.items.length, 0);
   }, [filteredBosses]);
 
-  const bossTaskByNid = useMemo(() => {
-    const map = new Map<number, { id: string; status: FarmItemStatus }>();
-    for (const t of farmingTracker.tasks) {
-      if (t.itemNid !== undefined) {
-        const existing = map.get(t.itemNid);
-        if (!existing || t.id === `boss::${t.itemNid}`) {
-          map.set(t.itemNid, { id: t.id, status: t.status });
-        }
-      }
-    }
-    return map;
-  }, [farmingTracker.tasks]);
+  const directBossTaskIds = useMemo(
+    () => new Set(farmingTracker.tasks.map((t) => t.id)),
+    [farmingTracker.tasks]
+  );
 
   if (!data && loading) {
     return (
@@ -330,39 +323,34 @@ export const BossLootView: React.FC<BossLootViewProps> = ({
                   <div className="loot-grid">
                     {boss.items.map((item) => {
                       const bossTaskId = `boss::${item.nid}`;
-                      const linkedTask = bossTaskByNid.get(item.nid);
-                      const directInList = farmingTracker.tasks.some((t) => t.id === bossTaskId);
-                      const status: FarmItemStatus = linkedTask?.status || 'pending';
+                      const directInList = directBossTaskIds.has(bossTaskId);
+                      const status: FarmItemStatus = getUniqueStatusByNid(farmingTracker, item.nid);
                       return (
                         <div key={`${boss.id}-${item.nid}`} className={`gear-card rarity-${item.rarity} farm-status-${status}`}>
                           <div className="gear-tracker-bar">
                             <div className="gear-tracker-status-group">
-                              {linkedTask && (
-                                <>
-                                  <button
-                                    type="button"
-                                    className={`gear-st-btn obtained ${status === 'obtained' ? 'active' : ''}`}
-                                    onClick={() =>
-                                      onSetTaskStatus(linkedTask.id, status === 'obtained' ? 'pending' : 'obtained')
-                                    }
-                                    title={tr(lang, 'Marcar como obtenido', 'Mark as obtained')}
-                                  >
-                                    <Check size={12} />
-                                    <span>{tr(lang, 'Obtenido', 'Obtained')}</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className={`gear-st-btn maxed ${status === 'maxed' ? 'active' : ''}`}
-                                    onClick={() =>
-                                      onSetTaskStatus(linkedTask.id, status === 'maxed' ? 'pending' : 'maxed')
-                                    }
-                                    title={tr(lang, 'Marcar como obtenido y maxeado', 'Mark as obtained & maxed')}
-                                  >
-                                    <Crown size={12} />
-                                    <span>{tr(lang, 'Maxeado', 'Maxed')}</span>
-                                  </button>
-                                </>
-                              )}
+                              <button
+                                type="button"
+                                className={`gear-st-btn obtained ${status === 'obtained' ? 'active' : ''}`}
+                                onClick={() =>
+                                  onSetBossItemStatus(item.nid, status === 'obtained' ? 'pending' : 'obtained')
+                                }
+                                title={tr(lang, 'Marcar como obtenido (sincronizado con builds y farmeo)', 'Mark as obtained (synced with builds & checklist)')}
+                              >
+                                <Check size={12} />
+                                <span>{tr(lang, 'Obtenido', 'Obtained')}</span>
+                              </button>
+                              <button
+                                type="button"
+                                className={`gear-st-btn maxed ${status === 'maxed' ? 'active' : ''}`}
+                                onClick={() =>
+                                  onSetBossItemStatus(item.nid, status === 'maxed' ? 'pending' : 'maxed')
+                                }
+                                title={tr(lang, 'Marcar como obtenido y maxeado (sincronizado con builds y farmeo)', 'Mark as obtained & maxed (synced with builds & checklist)')}
+                              >
+                                <Crown size={12} />
+                                <span>{tr(lang, 'Maxeado', 'Maxed')}</span>
+                              </button>
                             </div>
                             <button
                               type="button"
