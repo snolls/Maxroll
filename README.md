@@ -17,16 +17,20 @@
   </a>
   <img src="https://img.shields.io/badge/Idioma-ES%20%2F%20EN-3178C6?style=for-the-badge&labelColor=191622" alt="Español e Inglés" />
   <img src="https://img.shields.io/badge/Actualizaciones-Automáticas-22c55e?style=for-the-badge&logo=github&logoColor=white&labelColor=191622" alt="Actualizaciones automáticas" />
+  <a href="LICENSE">
+    <img src="https://img.shields.io/github/license/snolls/Sanctuary-Codex?style=for-the-badge&color=a855f7&labelColor=191622&label=Licencia" alt="Licencia MIT" />
+  </a>
 </p>
 
 <p align="center">
-  <a href="#-instalación-rápida-windows">Descarga e Instalación</a> ·
+  <a href="#-instalación-rápida-windows">Instalación</a> ·
   <a href="#-vista-previa">Capturas</a> ·
   <a href="#-características-principales">Características</a> ·
-  <a href="#-tableros-interactivos-y-pantalla-completa">Tableros Interactivos</a> ·
-  <a href="#-traducción-dinámica-es--en">Idioma ES/EN</a> ·
-  <a href="#-actualizaciones-automáticas">Actualizaciones</a> ·
-  <a href="#-desarrollo-local">Desarrollo</a>
+  <a href="#-tableros-interactivos-y-pantalla-completa">Tableros</a> ·
+  <a href="#-política-de-privacidad">Privacidad</a> ·
+  <a href="#-referencias">Referencias</a> ·
+  <a href="#-agradecimientos">Agradecimientos</a> ·
+  <a href="#-licencia-y-copyright">Licencia</a>
 </p>
 
 ---
@@ -145,10 +149,51 @@ npm run dist
 
 ---
 
-## 📜 Créditos y Aviso Legal
+## 🔒 Política de Privacidad
 
-- **Guías, Tier Lists y Tablas de Jefes**: [Maxroll.gg (Diablo IV)](https://maxroll.gg/d4)
-- **Datos oficiales del juego e iconos**: Blizzard Entertainment / Maxroll
-- **Recursos en español**: [DiabloNext](https://www.diablonext.com/diablo-iv/)
+**Sanctuary Codex** no requiere cuentas, no muestra anuncios y **no recopila, rastrea ni vende ningún dato personal**:
 
-*Sanctuary Codex es un proyecto comunitario no oficial y no está afiliado ni respaldado por Blizzard Entertainment ni Maxroll.gg.*
+- **Almacenamiento 100 % local**: tus favoritos, idioma preferido, posición de ventana, pestañas abiertas y caché se guardan únicamente en tu equipo.
+- **Sin telemetría ni rastreadores**: cero analíticas de terceros y cero seguimiento de uso.
+- **Consultas de solo lectura**: la aplicación solo se conecta a fuentes públicas de contenido de Diablo IV, traducción automática y GitHub Releases para buscar actualizaciones.
+
+Consulta el documento completo en **[PRIVACY.md](PRIVACY.md)**.
+
+---
+
+## 📚 Referencias
+
+### Fuentes de contenido y datos del juego
+- **[Maxroll.gg — Diablo IV](https://maxroll.gg/d4)**: Tier Lists, Guías de Builds, Tableros de Paragón, Árboles de Habilidades, Mercenarios, Planes de Guerra, Tablas de Jefes y noticias.
+- **[DiabloNext — Diablo IV (ES)](https://www.diablonext.com/diablo-iv/)**: Recursos, noticias y guías en español para la comunidad hispanohablante.
+- **[Blizzard Entertainment — Diablo IV](https://diablo4.blizzard.com/)**: Datos oficiales, terminología en español y arte del juego.
+
+### Tecnologías y librerías Open Source
+- **[Electron](https://www.electronjs.org/)** (Licencia MIT) — Entorno de escritorio multiplataforma.
+- **[React](https://react.dev/)** (Licencia MIT) — Interfaz de usuario reactiva.
+- **[TypeScript](https://www.typescriptlang.org/)** (Licencia Apache-2.0) — Tipado estático.
+- **[Vite](https://vite.dev/)** (Licencia MIT) — Empaquetador de desarrollo y producción.
+- **[Lucide Icons](https://lucide.dev/)** (Licencia ISC) — Iconografía de la interfaz.
+- **[electron-builder](https://www.electron.build/) & [electron-updater](https://www.electron.build/auto-update)** (Licencia MIT) — Empaquetado Windows y auto-actualización.
+
+---
+
+## 🙏 Agradecimientos
+
+- A los **creadores de guías y colaboradores de Maxroll.gg**, cuyo trabajo continuo mantiene actualizadas las builds, tier lists y tablas de farmeo cada temporada.
+- A **DiabloNext** y a toda la **comunidad hispanohablante de Diablo IV** por impulsar contenido y referencias de calidad en español.
+- A los mantenedores de los proyectos de **código abierto** que hacen posible construir aplicaciones de escritorio rápidas y gratuitas.
+- A todos los jugadores y usuarios que prueban **Sanctuary Codex**, proponen mejoras y ayudan a pulir cada versión.
+
+---
+
+## ⚖️ Licencia y Copyright
+
+- **Copyright © 2026 snolls**. Todos los derechos reservados conforme a los términos de la licencia.
+- El código fuente de **Sanctuary Codex** se distribuye bajo la **[Licencia MIT](LICENSE)**: eres libre de usar, copiar, modificar y redistribuir el software manteniendo el aviso de copyright y la licencia original.
+- Las dependencias de terceros incluidas conservan sus respectivas licencias open-source (**MIT**, **ISC** y **Apache-2.0**).
+
+### Aviso Legal y Marcas Registradas
+> **Diablo®**, **Diablo IV®**, sus logotipos, ilustraciones, iconos, habilidades, objetos y marcas relacionadas son marcas comerciales o marcas registradas de **Blizzard Entertainment, Inc.**  
+> **Maxroll.gg** y sus guías editoriales pertenecen a sus respectivos autores y propietarios.  
+> **Sanctuary Codex** es un proyecto comunitario independiente, gratuito y sin ánimo de lucro; **no está afiliado, patrocinado ni respaldado** por Blizzard Entertainment, Inc. ni por Maxroll.gg.
