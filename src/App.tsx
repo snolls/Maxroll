@@ -531,11 +531,12 @@ export const App: React.FC = () => {
 
   const handleSetGearStatus = useCallback(
     (
-      gearKey: string,
+      itemKey: string,
+      legacyGearKey: string,
       status: FarmItemStatus,
       buildMeta: Omit<TrackedBuildVariantMeta, 'updatedAt'>
     ) => {
-      setFarmingTracker((prev) => setGearItemStatus(prev, gearKey, status, buildMeta));
+      setFarmingTracker((prev) => setGearItemStatus(prev, itemKey, legacyGearKey, status, buildMeta));
     },
     []
   );
@@ -545,7 +546,7 @@ export const App: React.FC = () => {
       build: BuildDetailData,
       variantIdx: number,
       variantName: string,
-      totalSlots: number,
+      allVariantItems: ResolvedGearItem[],
       item: ResolvedGearItem
     ) => {
       setFarmingTracker((prev) => {
@@ -554,7 +555,7 @@ export const App: React.FC = () => {
           build,
           variantIdx,
           variantName,
-          totalSlots,
+          allVariantItems,
           item,
           prefsRef.current.language
         );

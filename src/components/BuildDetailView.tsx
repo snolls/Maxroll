@@ -36,7 +36,12 @@ import {
 import { CLASS_COLORS } from './BuildCard';
 import { InteractiveParagonBoard } from './InteractiveParagonBoard';
 import { InteractiveNodeTree } from './InteractiveNodeTree';
-import { makeGearKey } from '../utils/farmingTracker';
+import {
+  getGearItemStatus,
+  isGearItemInFarmList,
+  makeBuildItemKey,
+  makeGearKey,
+} from '../utils/farmingTracker';
 import { getClassLabel, tr } from '../i18n/ui';
 
 interface BuildDetailViewProps {
@@ -51,7 +56,8 @@ interface BuildDetailViewProps {
   onOpenExternal: (url: string) => void;
   onFindFarmSource?: (itemName: string) => void;
   onSetGearStatus: (
-    gearKey: string,
+    itemKey: string,
+    legacyGearKey: string,
     status: FarmItemStatus,
     buildMeta: Omit<TrackedBuildVariantMeta, 'updatedAt'>
   ) => void;
@@ -59,7 +65,7 @@ interface BuildDetailViewProps {
     build: BuildDetailData,
     variantIdx: number,
     variantName: string,
-    totalSlots: number,
+    allVariantItems: ResolvedGearItem[],
     item: ResolvedGearItem
   ) => void;
   onAddPendingBuildGear: (
@@ -734,21 +740,16 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
     : [];
   const totalVariantSlots = allVariantGear.length;
 
-  const taskIdSet = new Set(farmingTracker.tasks.map((t) => t.id));
-  const getItemStatus = (slotId: string): FarmItemStatus => {
-    const key = makeGearKey(data.slug, variantIdx, slotId);
-    return farmingTracker.gearStatuses[key] || 'pending';
-  };
-  const isItemInFarmList = (slotId: string): boolean => {
-    const key = makeGearKey(data.slug, variantIdx, slotId);
-    return taskIdSet.has(`gear::${key}`);
-  };
+  const getItemStatus = (item: ResolvedGearItem): FarmItemStatus =>
+    getGearItemStatus(farmingTracker, data.slug, variantIdx, item);
+  const isItemInFarmList = (item: ResolvedGearItem): boolean =>
+    isGearItemInFarmList(farmingTracker, data.slug, variantIdx, item);
 
   let gearObtainedCount = 0;
   let gearMaxedCount = 0;
   let gearPendingCount = 0;
   for (const item of allVariantGear) {
-    const st = getItemStatus(item.slotId);
+    const st = getItemStatus(item);
     if (st === 'maxed') {
       gearMaxedCount += 1;
       gearObtainedCount += 1;
@@ -772,12 +773,13 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
         variantIdx,
         variantName: activeVariant.name,
         totalSlots: totalVariantSlots,
+        itemKeys: allVariantGear.map((g) => makeBuildItemKey(data.slug, g)),
       }
     : null;
 
   const filterGearItems = (items: ResolvedGearItem[]) => {
     if (gearStatusFilter === 'all') return items;
-    return items.filter((item) => getItemStatus(item.slotId) === gearStatusFilter);
+    return items.filter((item) => getItemStatus(item) === gearStatusFilter);
   };
   const filteredMainGear = activeVariant ? filterGearItems(activeVariant.gear) : [];
   const filteredTalisman = activeVariant ? filterGearItems(activeVariant.talisman) : [];
@@ -1294,17 +1296,20 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                 ) : gearView === 'cards' ? (
                   <div className="gear-grid">
                     {filteredMainGear.map((item) => {
-                      const gKey = makeGearKey(data.slug, variantIdx, item.slotId);
+                      const itemKey = makeBuildItemKey(data.slug, item);
+                      const legacyKey = makeGearKey(data.slug, variantIdx, item.slotId);
                       return (
                         <GearItemCard
                           key={item.slotId}
                           item={item}
-                          farmStatus={getItemStatus(item.slotId)}
-                          inFarmList={isItemInFarmList(item.slotId)}
+                          farmStatus={getItemStatus(item)}
+                          inFarmList={isItemInFarmList(item)}
                           lang={lang}
-                          onSetStatus={(st) => buildVariantMeta && onSetGearStatus(gKey, st, buildVariantMeta)}
+                          onSetStatus={(st) =>
+                            buildVariantMeta && onSetGearStatus(itemKey, legacyKey, st, buildVariantMeta)
+                          }
                           onToggleFarmList={() =>
-                            onToggleBuildGearTask(data, variantIdx, activeVariant.name, totalVariantSlots, item)
+                            onToggleBuildGearTask(data, variantIdx, activeVariant.name, allVariantGear, item)
                           }
                           onFindFarmSource={onFindFarmSource}
                         />
@@ -1314,17 +1319,20 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                 ) : (
                   <div className="stat-priority-grid">
                     {filteredMainGear.map((item) => {
-                      const gKey = makeGearKey(data.slug, variantIdx, item.slotId);
+                      const itemKey = makeBuildItemKey(data.slug, item);
+                      const legacyKey = makeGearKey(data.slug, variantIdx, item.slotId);
                       return (
                         <GearPriorityCard
                           key={`prio-${item.slotId}`}
                           item={item}
-                          farmStatus={getItemStatus(item.slotId)}
-                          inFarmList={isItemInFarmList(item.slotId)}
+                          farmStatus={getItemStatus(item)}
+                          inFarmList={isItemInFarmList(item)}
                           lang={lang}
-                          onSetStatus={(st) => buildVariantMeta && onSetGearStatus(gKey, st, buildVariantMeta)}
+                          onSetStatus={(st) =>
+                            buildVariantMeta && onSetGearStatus(itemKey, legacyKey, st, buildVariantMeta)
+                          }
                           onToggleFarmList={() =>
-                            onToggleBuildGearTask(data, variantIdx, activeVariant.name, totalVariantSlots, item)
+                            onToggleBuildGearTask(data, variantIdx, activeVariant.name, allVariantGear, item)
                           }
                         />
                       );
@@ -1340,17 +1348,20 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                   </div>
                   <div className="gear-grid">
                     {filteredTalisman.map((item) => {
-                      const gKey = makeGearKey(data.slug, variantIdx, item.slotId);
+                      const itemKey = makeBuildItemKey(data.slug, item);
+                      const legacyKey = makeGearKey(data.slug, variantIdx, item.slotId);
                       return (
                         <GearItemCard
                           key={item.slotId}
                           item={item}
-                          farmStatus={getItemStatus(item.slotId)}
-                          inFarmList={isItemInFarmList(item.slotId)}
+                          farmStatus={getItemStatus(item)}
+                          inFarmList={isItemInFarmList(item)}
                           lang={lang}
-                          onSetStatus={(st) => buildVariantMeta && onSetGearStatus(gKey, st, buildVariantMeta)}
+                          onSetStatus={(st) =>
+                            buildVariantMeta && onSetGearStatus(itemKey, legacyKey, st, buildVariantMeta)
+                          }
                           onToggleFarmList={() =>
-                            onToggleBuildGearTask(data, variantIdx, activeVariant.name, totalVariantSlots, item)
+                            onToggleBuildGearTask(data, variantIdx, activeVariant.name, allVariantGear, item)
                           }
                           onFindFarmSource={onFindFarmSource}
                         />

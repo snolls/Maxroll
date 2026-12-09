@@ -1,5 +1,5 @@
-## 📊 Novedades de Sanctuary Codex v1.0.26
+## 🔄 Novedades de Sanctuary Codex v1.0.27
 
-### ✨ Corrección visual de la barra de progreso de Equipo y documentación bilingüe
-- **Barra de progreso dual visible en Equipo y Builds en seguimiento**: corregida la altura de la barra de progreso (`Obtenidos` verde + `Maxeados` dorado) en la sección **Equipo** y en las tarjetas de progreso de builds.
-- **README bilingüe ES / EN actualizado**: documentación renovada en español ([README.md](README.md)) e inglés ([README.en.md](README.en.md)) con badge de versión corregido y capturas HD actualizadas.
+### ✅ Estado Obtenido / Maxeado compartido entre variantes de Progresión
+- **Sincronización automática entre Inicial, Juego medio, Endgame y Push**: al marcar una pieza de equipo como **Obtenido** o **Maxeado** (o añadirla a la **Lista de Farmeo**), todas las variantes de progresión de la build que compartan el mismo objeto (mismo Único/Mítico/Conjunto, o misma ranura + Aspecto en Legendarios) heredan automáticamente su estado sin tener que marcarlo de nuevo.
+- **Sin duplicados en la Lista de Farmeo**: enviar piezas pendientes desde varias variantes de la misma build evita duplicar objetos ya presentes en tu lista.

@@ -410,6 +410,7 @@ export interface FarmTaskBuildRef {
   variantName: string;
   slotId: string;
   gearKey: string;
+  itemKey?: string;
 }
 
 export interface FarmingTask {
@@ -436,6 +437,7 @@ export interface TrackedBuildVariantMeta {
   variantIdx: number;
   variantName: string;
   totalSlots: number;
+  itemKeys?: string[];
   updatedAt: number;
 }
 

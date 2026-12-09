@@ -23,12 +23,70 @@ const VALID_CATEGORIES = new Set<FarmTaskCategory>([
   'custom',
 ]);
 
+/** Legacy per-variant slot key kept for backwards compatibility with earlier saved state */
 export function makeGearKey(slug: string, variantIdx: number, slotId: string): string {
   return `${slug}::${variantIdx}::${slotId}`;
 }
 
+/**
+ * Stable item identity key shared across ALL progression variants (Starter, Midgame, Endgame, Push)
+ * of the same build:
+ * - Uniques / Mythics / Sets: identified by official itemNid or itemId (same item in any variant/slot).
+ * - Legendaries / Rares: identified by slotId + official aspect nid/key (or base itemId if no aspect).
+ */
+export function makeBuildItemKey(slug: string, item: ResolvedGearItem): string {
+  if (item.rarity === 'mythic' || item.rarity === 'unique' || item.rarity === 'set') {
+    const idPart =
+      item.itemNid !== undefined
+        ? `nid:${item.itemNid}`
+        : item.itemId
+          ? `id:${item.itemId}`
+          : `name:${item.name.trim().toLowerCase()}`;
+    return `bitem::${slug}::${idPart}`;
+  }
+  const aspPart =
+    item.aspect?.nid !== undefined
+      ? `asp:${item.aspect.nid}`
+      : item.aspect?.key
+        ? `aspk:${item.aspect.key}`
+        : item.itemId
+          ? `id:${item.itemId}`
+          : `name:${item.name.trim().toLowerCase()}`;
+  return `bitem::${slug}::slot:${item.slotId}::${aspPart}`;
+}
+
 export function makeBuildVariantKey(slug: string, variantIdx: number): string {
   return `${slug}::${variantIdx}`;
+}
+
+export function getGearItemStatus(
+  state: FarmingTrackerState,
+  slug: string,
+  variantIdx: number,
+  item: ResolvedGearItem
+): FarmItemStatus {
+  const itemKey = makeBuildItemKey(slug, item);
+  const direct = state.gearStatuses[itemKey];
+  if (direct) return direct;
+  const legacyKey = makeGearKey(slug, variantIdx, item.slotId);
+  return state.gearStatuses[legacyKey] || 'pending';
+}
+
+export function isGearItemInFarmList(
+  state: FarmingTrackerState,
+  slug: string,
+  variantIdx: number,
+  item: ResolvedGearItem
+): boolean {
+  const itemKey = makeBuildItemKey(slug, item);
+  const legacyKey = makeGearKey(slug, variantIdx, item.slotId);
+  return state.tasks.some(
+    (t) =>
+      t.id === `gear::${itemKey}` ||
+      t.id === `gear::${legacyKey}` ||
+      t.buildRef?.itemKey === itemKey ||
+      t.buildRef?.gearKey === legacyKey
+  );
 }
 
 export function loadFarmingTrackerState(): FarmingTrackerState {
@@ -85,6 +143,9 @@ export function loadFarmingTrackerState(): FarmingTrackerState {
             variantIdx: meta.variantIdx,
             variantName: typeof meta.variantName === 'string' ? meta.variantName : '',
             totalSlots: typeof meta.totalSlots === 'number' ? meta.totalSlots : 0,
+            itemKeys: Array.isArray(meta.itemKeys)
+              ? meta.itemKeys.filter((x: unknown): x is string => typeof x === 'string')
+              : undefined,
             updatedAt: typeof meta.updatedAt === 'number' ? meta.updatedAt : Date.now(),
           };
         }
@@ -109,15 +170,17 @@ export function getBuildVariantCounts(
   state: FarmingTrackerState,
   slug: string,
   variantIdx: number,
-  slotIds?: string[]
+  explicitItemKeys?: string[]
 ): { obtained: number; maxed: number; total: number } {
-  const prefix = `${slug}::${variantIdx}::`;
+  const meta = state.trackedBuilds[makeBuildVariantKey(slug, variantIdx)];
+  const itemKeys = explicitItemKeys && explicitItemKeys.length > 0 ? explicitItemKeys : meta?.itemKeys;
+
   let obtained = 0;
   let maxed = 0;
 
-  if (slotIds && slotIds.length > 0) {
-    for (const slotId of slotIds) {
-      const st = state.gearStatuses[makeGearKey(slug, variantIdx, slotId)] || 'pending';
+  if (itemKeys && itemKeys.length > 0) {
+    for (const k of itemKeys) {
+      const st = state.gearStatuses[k] || 'pending';
       if (st === 'maxed') {
         maxed += 1;
         obtained += 1;
@@ -125,9 +188,11 @@ export function getBuildVariantCounts(
         obtained += 1;
       }
     }
-    return { obtained, maxed, total: slotIds.length };
+    return { obtained, maxed, total: itemKeys.length };
   }
 
+  // Fallback for legacy entries saved before itemKeys existed
+  const prefix = `${slug}::${variantIdx}::`;
   for (const [k, st] of Object.entries(state.gearStatuses)) {
     if (!k.startsWith(prefix)) continue;
     if (st === 'maxed') {
@@ -137,22 +202,26 @@ export function getBuildVariantCounts(
       obtained += 1;
     }
   }
-  const meta = state.trackedBuilds[makeBuildVariantKey(slug, variantIdx)];
   return { obtained, maxed, total: meta?.totalSlots || 0 };
 }
 
 export function setGearItemStatus(
   state: FarmingTrackerState,
-  gearKey: string,
+  itemKey: string,
+  legacyGearKey: string,
   status: FarmItemStatus,
   buildMeta?: Omit<TrackedBuildVariantMeta, 'updatedAt'>
 ): FarmingTrackerState {
   const now = Date.now();
   const nextGearStatuses = { ...state.gearStatuses };
+  // Clear legacy per-slot key so shared itemKey is the single source of truth
+  if (legacyGearKey && legacyGearKey !== itemKey) {
+    delete nextGearStatuses[legacyGearKey];
+  }
   if (status === 'pending') {
-    delete nextGearStatuses[gearKey];
+    delete nextGearStatuses[itemKey];
   } else {
-    nextGearStatuses[gearKey] = status;
+    nextGearStatuses[itemKey] = status;
   }
 
   const nextTrackedBuilds = { ...state.trackedBuilds };
@@ -165,7 +234,11 @@ export function setGearItemStatus(
   }
 
   const nextTasks = state.tasks.map((task) => {
-    if (task.buildRef?.gearKey === gearKey) {
+    if (
+      task.buildRef?.itemKey === itemKey ||
+      task.buildRef?.gearKey === legacyGearKey ||
+      task.buildRef?.gearKey === itemKey
+    ) {
       return { ...task, status, updatedAt: now };
     }
     return task;
@@ -184,11 +257,13 @@ export function setTaskStatus(
   status: FarmItemStatus
 ): FarmingTrackerState {
   const now = Date.now();
+  let linkedItemKey: string | null = null;
   let linkedGearKey: string | null = null;
   let linkedBuildRef: FarmingTask['buildRef'] | undefined;
 
   const nextTasks = state.tasks.map((task) => {
     if (task.id === taskId) {
+      linkedItemKey = task.buildRef?.itemKey || null;
       linkedGearKey = task.buildRef?.gearKey || null;
       linkedBuildRef = task.buildRef;
       return { ...task, status, updatedAt: now };
@@ -196,15 +271,19 @@ export function setTaskStatus(
     return task;
   });
 
-  if (!linkedGearKey) {
+  const primaryKey = linkedItemKey || linkedGearKey;
+  if (!primaryKey) {
     return { ...state, tasks: nextTasks };
   }
 
   const nextGearStatuses = { ...state.gearStatuses };
-  if (status === 'pending') {
+  if (linkedItemKey && linkedGearKey && linkedGearKey !== linkedItemKey) {
     delete nextGearStatuses[linkedGearKey];
+  }
+  if (status === 'pending') {
+    delete nextGearStatuses[primaryKey];
   } else {
-    nextGearStatuses[linkedGearKey] = status;
+    nextGearStatuses[primaryKey] = status;
   }
 
   const nextTrackedBuilds = { ...state.trackedBuilds };
@@ -227,10 +306,12 @@ export function setTaskStatus(
     }
   }
 
-  // Also sync any other tasks pointing to the exact same build gearKey
-  const syncedTasks = nextTasks.map((t) =>
-    t.buildRef?.gearKey === linkedGearKey ? { ...t, status, updatedAt: now } : t
-  );
+  // Sync any other tasks referencing the same itemKey or gearKey
+  const syncedTasks = nextTasks.map((t) => {
+    const sameItem = linkedItemKey && t.buildRef?.itemKey === linkedItemKey;
+    const sameGear = linkedGearKey && t.buildRef?.gearKey === linkedGearKey;
+    return sameItem || sameGear ? { ...t, status, updatedAt: now } : t;
+  });
 
   return {
     tasks: syncedTasks,
@@ -244,26 +325,33 @@ export function toggleBuildGearTask(
   build: BuildDetailData,
   variantIdx: number,
   variantName: string,
-  totalSlots: number,
+  allVariantItems: ResolvedGearItem[],
   item: ResolvedGearItem,
   lang: GameLanguage = 'eses'
 ): { next: FarmingTrackerState; added: boolean } {
-  const gearKey = makeGearKey(build.slug, variantIdx, item.slotId);
-  const taskId = `gear::${gearKey}`;
-  const exists = state.tasks.some((t) => t.id === taskId);
+  const itemKey = makeBuildItemKey(build.slug, item);
+  const legacyGearKey = makeGearKey(build.slug, variantIdx, item.slotId);
+  const taskId = `gear::${itemKey}`;
 
-  if (exists) {
+  const existingTask = state.tasks.find(
+    (t) =>
+      t.id === taskId ||
+      t.id === `gear::${legacyGearKey}` ||
+      t.buildRef?.itemKey === itemKey
+  );
+
+  if (existingTask) {
     return {
       next: {
         ...state,
-        tasks: state.tasks.filter((t) => t.id !== taskId),
+        tasks: state.tasks.filter((t) => t.id !== existingTask.id),
       },
       added: false,
     };
   }
 
   const now = Date.now();
-  const currentStatus = state.gearStatuses[gearKey] || 'pending';
+  const currentStatus = getGearItemStatus(state, build.slug, variantIdx, item);
   const mwAffixes = [...item.explicits, ...item.tempered]
     .filter((a) => (a.masterworkCrits || 0) > 0)
     .map((a) => a.name || a.text);
@@ -290,13 +378,15 @@ export function toggleBuildGearTask(
       variantIdx,
       variantName,
       slotId: item.slotId,
-      gearKey,
+      gearKey: legacyGearKey,
+      itemKey,
     },
     createdAt: now,
     updatedAt: now,
   };
 
   const vKey = makeBuildVariantKey(build.slug, variantIdx);
+  const itemKeys = allVariantItems.map((g) => makeBuildItemKey(build.slug, g));
   const nextTrackedBuilds = {
     ...state.trackedBuilds,
     [vKey]: {
@@ -306,7 +396,8 @@ export function toggleBuildGearTask(
       classSlug: build.classSlug,
       variantIdx,
       variantName,
-      totalSlots,
+      totalSlots: allVariantItems.length,
+      itemKeys,
       updatedAt: now,
     },
   };
@@ -329,16 +420,32 @@ export function addPendingBuildGearToTasks(
   items: ResolvedGearItem[],
   lang: GameLanguage = 'eses'
 ): { next: FarmingTrackerState; addedCount: number } {
-  const existingIds = new Set(state.tasks.map((t) => t.id));
+  const existingTaskKeys = new Set<string>();
+  for (const t of state.tasks) {
+    existingTaskKeys.add(t.id);
+    if (t.buildRef?.itemKey) existingTaskKeys.add(`gear::${t.buildRef.itemKey}`);
+    if (t.buildRef?.gearKey) existingTaskKeys.add(`gear::${t.buildRef.gearKey}`);
+  }
+
   const now = Date.now();
   const additions: FarmingTask[] = [];
+  const addedItemKeys = new Set<string>();
 
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
-    const gearKey = makeGearKey(build.slug, variantIdx, item.slotId);
-    const taskId = `gear::${gearKey}`;
-    const currentStatus = state.gearStatuses[gearKey] || 'pending';
-    if (currentStatus !== 'pending' || existingIds.has(taskId)) continue;
+    const itemKey = makeBuildItemKey(build.slug, item);
+    const legacyGearKey = makeGearKey(build.slug, variantIdx, item.slotId);
+    const taskId = `gear::${itemKey}`;
+    const currentStatus = getGearItemStatus(state, build.slug, variantIdx, item);
+    if (
+      currentStatus !== 'pending' ||
+      existingTaskKeys.has(taskId) ||
+      existingTaskKeys.has(`gear::${legacyGearKey}`) ||
+      addedItemKeys.has(itemKey)
+    ) {
+      continue;
+    }
+    addedItemKeys.add(itemKey);
 
     const mwAffixes = [...item.explicits, ...item.tempered]
       .filter((a) => (a.masterworkCrits || 0) > 0)
@@ -351,9 +458,9 @@ export function addPendingBuildGearToTasks(
       status: 'pending',
       source: item.farmSources && item.farmSources.length > 0 ? item.farmSources.join(' · ') : undefined,
       notes:
-      mwAffixes.length > 0
-        ? `${lang === 'enus' ? 'Masterwork' : 'Maximizar'}: ${mwAffixes.slice(0, 2).join(', ')}`
-        : undefined,
+        mwAffixes.length > 0
+          ? `${lang === 'enus' ? 'Masterwork' : 'Maximizar'}: ${mwAffixes.slice(0, 2).join(', ')}`
+          : undefined,
       iconUrl: item.iconUrl,
       rarity: item.rarity,
       slotName: item.slotName,
@@ -366,7 +473,8 @@ export function addPendingBuildGearToTasks(
         variantIdx,
         variantName,
         slotId: item.slotId,
-        gearKey,
+        gearKey: legacyGearKey,
+        itemKey,
       },
       createdAt: now - i,
       updatedAt: now,
@@ -378,6 +486,7 @@ export function addPendingBuildGearToTasks(
   }
 
   const vKey = makeBuildVariantKey(build.slug, variantIdx);
+  const itemKeys = items.map((g) => makeBuildItemKey(build.slug, g));
   return {
     next: {
       ...state,
@@ -392,6 +501,7 @@ export function addPendingBuildGearToTasks(
           variantIdx,
           variantName,
           totalSlots: items.length,
+          itemKeys,
           updatedAt: now,
         },
       },
@@ -509,17 +619,23 @@ export function resetBuildVariantTracking(
 ): FarmingTrackerState {
   const prefix = `${slug}::${variantIdx}::`;
   const vKey = makeBuildVariantKey(slug, variantIdx);
+  const meta = state.trackedBuilds[vKey];
+  const keysToClear = new Set<string>(meta?.itemKeys || []);
+
   const nextGearStatuses: Record<string, FarmItemStatus> = {};
   for (const [k, v] of Object.entries(state.gearStatuses)) {
-    if (!k.startsWith(prefix)) nextGearStatuses[k] = v;
+    if (k.startsWith(prefix) || keysToClear.has(k)) continue;
+    nextGearStatuses[k] = v;
   }
   const nextTrackedBuilds = { ...state.trackedBuilds };
   delete nextTrackedBuilds[vKey];
 
   const now = Date.now();
-  const nextTasks = state.tasks.map((t) =>
-    t.buildRef?.gearKey.startsWith(prefix) ? { ...t, status: 'pending' as FarmItemStatus, updatedAt: now } : t
-  );
+  const nextTasks = state.tasks.map((t) => {
+    const matchLegacy = t.buildRef?.gearKey.startsWith(prefix);
+    const matchItem = t.buildRef?.itemKey && keysToClear.has(t.buildRef.itemKey);
+    return matchLegacy || matchItem ? { ...t, status: 'pending' as FarmItemStatus, updatedAt: now } : t;
+  });
 
   return {
     tasks: nextTasks,
