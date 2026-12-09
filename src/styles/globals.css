@@ -1851,6 +1851,8 @@ input {
     #09080d;
   border: 1px solid rgba(224, 169, 76, 0.25);
   overflow: hidden;
+  overscroll-behavior: contain;
+  touch-action: none;
   cursor: grab;
   user-select: none;
 }
@@ -2045,8 +2047,26 @@ input {
 }
 
 .d4orig-tree-viewport {
+  background-color: #0b090e;
+}
+
+.d4orig-tree-viewport.gothic-canvas {
+  background-image:
+    radial-gradient(ellipse at center, rgba(10, 8, 15, 0.2), rgba(8, 7, 12, 0.88)),
+    url('https://assets-ng.maxroll.gg/d4-tools/static/media/gothic-bg.69e54381.webp');
   background-size: cover;
   background-position: center;
+}
+
+.d4orig-skill-backdrop-plate {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  z-index: 0;
 }
 
 .d4orig-transform-layer {
@@ -2264,6 +2284,28 @@ input {
   inset: 32px;
 }
 
+.d4orig-tree-node.d4orig-root-v2 {
+  width: 224px;
+  height: 224px;
+  background-position: 0 -764px;
+}
+.d4orig-tree-node.d4orig-root-v2.d4orig-active {
+  background-position-x: -224px;
+}
+.d4orig-tree-node.d4orig-root-v2 .d4orig-tree-icon {
+  inset: 54px;
+}
+
+.d4orig-tree-node.d4orig-joint {
+  width: 24px;
+  height: 24px;
+  background-position: -132px -460px;
+  cursor: default;
+}
+.d4orig-tree-node.d4orig-joint.d4orig-active {
+  background-position-x: -180px;
+}
+
 .d4orig-tree-node.d4orig-skill {
   width: 100px;
   height: 100px;
@@ -2274,6 +2316,18 @@ input {
 }
 .d4orig-tree-node.d4orig-skill .d4orig-tree-icon {
   inset: 26px;
+}
+
+.d4orig-tree-node.d4orig-skill-v2 {
+  width: 120px;
+  height: 120px;
+  background-position: 0 -1212px;
+}
+.d4orig-tree-node.d4orig-skill-v2.d4orig-active {
+  background-position-x: -240px;
+}
+.d4orig-tree-node.d4orig-skill-v2 .d4orig-tree-icon {
+  inset: 32px;
 }
 
 .d4orig-tree-node.d4orig-mod {
@@ -2292,6 +2346,20 @@ input {
   mask-position: -192px -252px;
 }
 
+.d4orig-tree-node.d4orig-mod-minor {
+  width: 40px;
+  height: 40px;
+  background-size: 300px auto;
+  background-position: 0 -200px;
+}
+.d4orig-tree-node.d4orig-mod-minor.d4orig-active {
+  background-position-x: -80px;
+}
+.d4orig-tree-node.d4orig-mod-minor .d4orig-tree-icon {
+  inset: 8px;
+  border-radius: 50%;
+}
+
 .d4orig-tree-node.d4orig-passive {
   width: 60px;
   height: 60px;
@@ -2302,6 +2370,18 @@ input {
 }
 .d4orig-tree-node.d4orig-passive .d4orig-tree-icon {
   inset: 12px;
+}
+
+.d4orig-tree-node.d4orig-keystone {
+  width: 100px;
+  height: 100px;
+  background-position: 0 -360px;
+}
+.d4orig-tree-node.d4orig-keystone.d4orig-active {
+  background-position-x: -200px;
+}
+.d4orig-tree-node.d4orig-keystone .d4orig-tree-icon {
+  inset: 27px;
 }
 
 /* Mercenary Node Sprites */

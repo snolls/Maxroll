@@ -14,6 +14,14 @@ interface HoveredTreeNode {
   clientY: number;
 }
 
+// Exact Maxroll/Blizzard coordinate projection onto the 2560x5120 bg-<class>.webp canvas
+const SKILL_CANVAS_W = 2560;
+const SKILL_CANVAS_H = 5120;
+const BLIZZ_SCALE_X = 0.1299629623;
+const BLIZZ_SCALE_Y = 0.2437424455;
+const BLIZZ_OFFSET_X = 1277.46;
+const BLIZZ_OFFSET_Y = 2558.42;
+
 const KIND_META: Record<ResolvedTreeGraphNode['kind'], { label: string; color: string }> = {
   root: { label: 'Núcleo', color: '#f5c76b' },
   active: { label: 'Habilidad Activa', color: '#fb923c' },
@@ -33,9 +41,14 @@ const CLASS_BG_URLS: Record<string, string> = {
 };
 
 function getTreeNodeClass(node: ResolvedTreeGraphNode, theme: 'skill' | 'mercenary' | 'warplan'): string {
-  const isActive = node.ranks > 0 || node.kind === 'root';
+  const isActive = node.ranks > 0;
   const parts = ['d4orig-tree-node'];
   if (isActive) parts.push('d4orig-active');
+
+  if (node.nodeStyle) {
+    parts.push(`d4orig-${node.nodeStyle}`);
+    return parts.join(' ');
+  }
 
   if (theme === 'mercenary') {
     if (node.kind === 'root') parts.push('d4orig-merc-root');
@@ -46,8 +59,8 @@ function getTreeNodeClass(node: ResolvedTreeGraphNode, theme: 'skill' | 'mercena
     else if (node.kind === 'upgrade') parts.push('d4orig-war-choice');
     else parts.push('d4orig-war');
   } else {
-    if (node.kind === 'root') parts.push('d4orig-root');
-    else if (node.kind === 'active') parts.push('d4orig-skill');
+    if (node.kind === 'root') parts.push('d4orig-root-v2');
+    else if (node.kind === 'active') parts.push('d4orig-skill-v2');
     else if (node.kind === 'upgrade') parts.push('d4orig-mod');
     else parts.push('d4orig-passive');
   }
@@ -58,12 +71,25 @@ const TreeGraphScene: React.FC<{
   nodes: ResolvedTreeGraphNode[];
   edges: { pathD: string; active: boolean }[];
   theme: 'skill' | 'mercenary' | 'warplan';
+  classBgUrl?: string;
   svgBounds: { minX: number; minY: number; width: number; height: number };
   onHoverNode: (info: HoveredTreeNode | null) => void;
   onPinNode: (info: HoveredTreeNode) => void;
-}> = React.memo(({ nodes, edges, theme, svgBounds, onHoverNode, onPinNode }) => {
+}> = React.memo(({ nodes, edges, theme, classBgUrl, svgBounds, onHoverNode, onPinNode }) => {
   return (
     <>
+      {/* Original 2560x5120 Blizzard Skill Tree artwork positioned INSIDE transform layer for 1:1 node alignment */}
+      {theme === 'skill' && classBgUrl && (
+        <div
+          className="d4orig-skill-backdrop-plate"
+          style={{
+            width: SKILL_CANVAS_W,
+            height: SKILL_CANVAS_H,
+            backgroundImage: `url(${classBgUrl})`,
+          }}
+        />
+      )}
+
       <svg
         className="d4orig-tree-edges-svg"
         style={{
@@ -79,11 +105,11 @@ const TreeGraphScene: React.FC<{
             key={idx}
             d={e.pathD}
             fill="none"
-            stroke={e.active ? '#c9322c' : '#3a3448'}
-            strokeWidth={e.active ? 8 : 4}
+            stroke={e.active ? '#b91c1c' : '#3a3448'}
+            strokeWidth={e.active ? 9 : 4}
             strokeLinecap="round"
             strokeLinejoin="round"
-            opacity={e.active ? 0.95 : 0.65}
+            opacity={e.active ? 0.95 : 0.58}
           />
         ))}
         {edges
@@ -93,23 +119,29 @@ const TreeGraphScene: React.FC<{
               key={`glow-${idx}`}
               d={e.pathD}
               fill="none"
-              stroke="#f59e0b"
-              strokeWidth={2.5}
+              stroke="#ef4444"
+              strokeWidth={3}
               strokeLinecap="round"
               strokeLinejoin="round"
-              opacity={0.85}
+              opacity={0.9}
             />
           ))}
       </svg>
 
       {nodes.map((node) => {
-        const isActive = node.ranks > 0 || node.kind === 'root';
-        const handleEnter = (ev: React.MouseEvent) =>
+        const isJoint = node.nodeStyle === 'joint';
+        const isActive = node.ranks > 0;
+        const handleEnter = (ev: React.MouseEvent) => {
+          if (isJoint || !node.name) return;
           onHoverNode({ node, clientX: ev.clientX, clientY: ev.clientY });
-        const handleMove = (ev: React.MouseEvent) =>
+        };
+        const handleMove = (ev: React.MouseEvent) => {
+          if (isJoint || !node.name) return;
           onHoverNode({ node, clientX: ev.clientX, clientY: ev.clientY });
+        };
         const handleLeave = () => onHoverNode(null);
         const handleClick = (ev: React.MouseEvent) => {
+          if (isJoint || !node.name) return;
           ev.stopPropagation();
           onPinNode({ node, clientX: ev.clientX, clientY: ev.clientY });
         };
@@ -124,24 +156,26 @@ const TreeGraphScene: React.FC<{
             onMouseLeave={handleLeave}
             onClick={handleClick}
           >
-            {node.iconUrl ? (
-              <div
-                className="d4orig-tree-icon"
-                style={{ backgroundImage: `url(${node.iconUrl})` }}
-              />
-            ) : (
-              <div className="d4orig-tree-icon d4orig-tree-fallback">
-                {node.name.slice(0, 3).toUpperCase()}
-              </div>
+            {!isJoint && (
+              node.iconUrl ? (
+                <div
+                  className="d4orig-tree-icon"
+                  style={{ backgroundImage: `url(${node.iconUrl})` }}
+                />
+              ) : node.kind !== 'root' ? (
+                <div className="d4orig-tree-icon d4orig-tree-fallback">
+                  {node.name.slice(0, 3).toUpperCase()}
+                </div>
+              ) : null
             )}
 
-            {node.ranks > 0 && node.kind !== 'root' && (
+            {!isJoint && node.ranks > 0 && node.kind !== 'root' && (
               <div className="d4orig-tree-rank">
                 {node.maxRanks ? `${node.ranks}/${node.maxRanks}` : `${node.ranks}`}
               </div>
             )}
 
-            {isActive && (
+            {!isJoint && isActive && theme !== 'skill' && node.name && (
               <div className="d4orig-tree-label">
                 {node.name.length > 24 ? `${node.name.slice(0, 22)}…` : node.name}
               </div>
@@ -155,7 +189,7 @@ const TreeGraphScene: React.FC<{
 
 export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
   graph,
-  height = 540,
+  height = 560,
   defaultAllocatedOnly = false,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -167,6 +201,10 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
   const [pinned, setPinned] = useState<HoveredTreeNode | null>(null);
 
   const theme: 'skill' | 'mercenary' | 'warplan' = graph.theme || 'skill';
+  const classBgUrl =
+    theme === 'skill' && graph.classSlug && CLASS_BG_URLS[graph.classSlug]
+      ? CLASS_BG_URLS[graph.classSlug]
+      : undefined;
 
   const { scaledNodes, scaledEdges, bounds, allocatedBounds, svgBounds } = useMemo(() => {
     const rawNodes = graph.nodes;
@@ -181,15 +219,15 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
       };
     }
 
-    // Native Blizzard coordinate scaling matching 100px/120px Blizzard node frames
-    const coordScale = theme === 'skill' ? 0.36 : theme === 'warplan' ? 0.36 : 0.32;
+    const projectX = (rawX: number) => Math.round((rawX * BLIZZ_SCALE_X + BLIZZ_OFFSET_X) * 10) / 10;
+    const projectY = (rawY: number) => Math.round((rawY * BLIZZ_SCALE_Y + BLIZZ_OFFSET_Y) * 10) / 10;
 
     const byKey = new Map<string, ResolvedTreeGraphNode>();
     const allNodes: ResolvedTreeGraphNode[] = rawNodes.map((n) => {
       const sn: ResolvedTreeGraphNode = {
         ...n,
-        x: Math.round(n.x * coordScale),
-        y: Math.round(n.y * coordScale),
+        x: projectX(n.x),
+        y: projectY(n.y),
       };
       byKey.set(sn.key, sn);
       return sn;
@@ -198,7 +236,7 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
     const visibleKeys = new Set<string>();
     if (allocatedOnly) {
       for (const n of allNodes) {
-        if (n.ranks > 0 || n.kind === 'root') visibleKeys.add(n.key);
+        if (n.ranks > 0 || (n.kind === 'root' && n.nodeStyle !== 'joint')) visibleKeys.add(n.key);
       }
       for (const e of graph.edges) {
         if (e.active) {
@@ -221,7 +259,7 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
       let d = `M ${a.x} ${a.y}`;
       if (e.corners && e.corners.length > 0) {
         for (const c of e.corners) {
-          d += ` L ${Math.round(c.x * coordScale)} ${Math.round(c.y * coordScale)}`;
+          d += ` L ${projectX(c.x)} ${projectY(c.y)}`;
         }
       }
       d += ` L ${b.x} ${b.y}`;
@@ -234,23 +272,28 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
       let maxX = -Infinity;
       let maxY = -Infinity;
       for (const n of list) {
-        minX = Math.min(minX, n.x - 110);
-        minY = Math.min(minY, n.y - 110);
-        maxX = Math.max(maxX, n.x + 110);
-        maxY = Math.max(maxY, n.y + 130);
+        minX = Math.min(minX, n.x - 130);
+        minY = Math.min(minY, n.y - 130);
+        maxX = Math.max(maxX, n.x + 130);
+        maxY = Math.max(maxY, n.y + 150);
       }
       if (!Number.isFinite(minX)) return { minX: 0, minY: 0, width: 600, height: 400 };
       return { minX, minY, width: Math.max(300, maxX - minX), height: Math.max(240, maxY - minY) };
     };
 
-    const allocOnly = filteredNodes.filter((n) => n.ranks > 0 || n.kind === 'root');
+    const allocOnly = filteredNodes.filter((n) => n.ranks > 0 && n.nodeStyle !== 'joint');
     const fullBox = computeBox(filteredNodes);
+    const svgBox =
+      theme === 'skill'
+        ? { minX: 0, minY: 0, width: SKILL_CANVAS_W, height: SKILL_CANVAS_H }
+        : fullBox;
+
     return {
       scaledNodes: filteredNodes,
       scaledEdges: filteredEdges,
       bounds: fullBox,
       allocatedBounds: computeBox(allocOnly.length > 0 ? allocOnly : filteredNodes),
-      svgBounds: fullBox,
+      svgBounds: svgBox,
     };
   }, [graph, allocatedOnly, theme]);
 
@@ -261,7 +304,7 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
     const pad = 28;
     const scaleX = (rect.width - pad * 2) / Math.max(1, box.width);
     const scaleY = (rect.height - pad * 2) / Math.max(1, box.height);
-    const scale = Math.max(0.14, Math.min(0.95, Math.min(scaleX, scaleY)));
+    const scale = Math.max(0.18, Math.min(0.95, Math.min(scaleX, scaleY)));
     const cx = box.minX + box.width / 2;
     const cy = box.minY + box.height / 2;
     setTransform({
@@ -278,24 +321,30 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
     return () => cancelAnimationFrame(raf);
   }, [fitBox, bounds, allocatedBounds, graph.id, graph.nodes.length, allocatedOnly]);
 
-  const handleWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
+  // Native non-passive wheel listener so zooming NEVER scrolls the main app page!
+  useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
-    const factor = e.deltaY < 0 ? 1.15 : 0.87;
-    setTransform((prev) => {
-      const nextScale = Math.max(0.12, Math.min(1.6, prev.scale * factor));
-      const ratio = nextScale / prev.scale;
-      return {
-        scale: nextScale,
-        x: mx - (mx - prev.x) * ratio,
-        y: my - (my - prev.y) * ratio,
-      };
-    });
-  };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const rect = el.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const factor = e.deltaY < 0 ? 1.15 : 0.87;
+      setTransform((prev) => {
+        const nextScale = Math.max(0.15, Math.min(1.6, prev.scale * factor));
+        const ratio = nextScale / prev.scale;
+        return {
+          scale: nextScale,
+          x: mx - (mx - prev.x) * ratio,
+          y: my - (my - prev.y) * ratio,
+        };
+      });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
 
   const handleMouseDown = (e: React.MouseEvent) => {
     if (e.button !== 0) return;
@@ -324,7 +373,7 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
     const cx = rect.width / 2;
     const cy = rect.height / 2;
     setTransform((prev) => {
-      const nextScale = Math.max(0.12, Math.min(1.6, prev.scale * mult));
+      const nextScale = Math.max(0.15, Math.min(1.6, prev.scale * mult));
       const ratio = nextScale / prev.scale;
       return {
         scale: nextScale,
@@ -333,11 +382,6 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
       };
     });
   };
-
-  const bgImageUrl =
-    theme === 'skill' && graph.classSlug && CLASS_BG_URLS[graph.classSlug]
-      ? CLASS_BG_URLS[graph.classSlug]
-      : 'https://assets-ng.maxroll.gg/d4-tools/static/media/gothic-bg.69e54381.webp';
 
   const activeTooltip = hovered || pinned;
   const tooltipStyle = useMemo<React.CSSProperties | undefined>(() => {
@@ -380,12 +424,8 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
 
       <div
         ref={containerRef}
-        className={`interactive-canvas-viewport d4orig-tree-viewport ${dragging ? 'dragging' : ''}`}
-        style={{
-          height,
-          backgroundImage: `radial-gradient(ellipse at center, rgba(10, 8, 15, 0.25), rgba(8, 7, 12, 0.88)), url(${bgImageUrl})`,
-        }}
-        onWheel={handleWheel}
+        className={`interactive-canvas-viewport d4orig-tree-viewport ${theme === 'skill' ? 'skill-canvas' : 'gothic-canvas'} ${dragging ? 'dragging' : ''}`}
+        style={{ height }}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
@@ -401,6 +441,7 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
             nodes={scaledNodes}
             edges={scaledEdges}
             theme={theme}
+            classBgUrl={classBgUrl}
             svgBounds={svgBounds}
             onHoverNode={setHovered}
             onPinNode={setPinned}

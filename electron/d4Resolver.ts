@@ -136,6 +136,20 @@ export interface ResolvedTreeGraphNode {
   x: number;
   y: number;
   kind: 'root' | 'active' | 'upgrade' | 'passive';
+  nodeStyle?:
+    | 'root'
+    | 'root-v2'
+    | 'joint'
+    | 'skill-v2'
+    | 'mod'
+    | 'mod-minor'
+    | 'passive'
+    | 'keystone'
+    | 'merc-root'
+    | 'merc-skill'
+    | 'merc-passive'
+    | 'war'
+    | 'war-choice';
   name: string;
   description: string;
   category?: string;
@@ -339,8 +353,15 @@ function slimCoreGameData(raw: RawGameData): RawGameData {
         .map((p: any) => ({ id: p.id, scalar: p.damage?.scalar ?? p.fortifiedHealth?.scalar }));
       if (payloadsWithScalar.length > 0) entry.payloads = payloadsWithScalar;
     }
+    if (v.keystone) entry.keystone = true;
     if (Array.isArray(v.mods) && v.mods.length > 0) {
-      entry.mods = v.mods.map((m: any) => ({ id: m?.id }));
+      entry.mods = v.mods.map((m: any) => {
+        const sm: Record<string, any> = { id: m?.id };
+        if (m?.border) sm.border = m.border;
+        const mIcon = Array.isArray(m?.icons) ? m.icons.find((n: number) => n > 0) : undefined;
+        if (mIcon) sm.icons = [mIcon];
+        return sm;
+      });
     }
     slimSkills[k] = entry;
   }
@@ -350,10 +371,10 @@ function slimCoreGameData(raw: RawGameData): RawGameData {
     if (!treeVal || typeof treeVal !== 'object') continue;
     const rawNodes = treeVal.nodes || {};
     const byId: Record<string, { rewardId?: string; root?: number }> = {};
-    const graphNodes: Record<string, { id: number; x: number; y: number; rewardId?: string; root?: number }> = {};
+    const graphNodes: Record<string, { id: number; x: number; y: number; rewardId?: string; root?: number; group?: number }> = {};
     for (const [nk, n] of Object.entries(rawNodes) as [string, any][]) {
       if (!n || typeof n !== 'object' || n.id === undefined) continue;
-      const gEntry: { id: number; x: number; y: number; rewardId?: string; root?: number } = {
+      const gEntry: { id: number; x: number; y: number; rewardId?: string; root?: number; group?: number } = {
         id: n.id,
         x: Math.round(n.pos?.x || 0),
         y: Math.round(n.pos?.y || 0),
@@ -362,9 +383,12 @@ function slimCoreGameData(raw: RawGameData): RawGameData {
         gEntry.rewardId = n.rewardId;
         byId[String(n.id)] = { rewardId: n.rewardId };
       }
-      if (n.root) {
-        gEntry.root = 1;
-        if (!byId[String(n.id)]) byId[String(n.id)] = { root: 1 };
+      if (typeof n.root === 'number' && n.root > 0) {
+        gEntry.root = n.root;
+        if (!byId[String(n.id)]) byId[String(n.id)] = { root: n.root };
+      }
+      if (typeof n.group === 'number') {
+        gEntry.group = n.group;
       }
       graphNodes[nk] = gEntry;
     }
@@ -1423,7 +1447,7 @@ export class D4GameDatabase {
   }
 
   private async loadCoreData(forceRefresh: boolean): Promise<void> {
-    const cacheKey = 'data_min_slim_v5';
+    const cacheKey = 'data_min_slim_v6';
     const age = Date.now() - this.cache.getMtimeMs('gamedb', cacheKey);
     const cached = this.cache.readJson<RawGameData>('gamedb', cacheKey);
 
@@ -2292,22 +2316,34 @@ export class D4GameDatabase {
     const activeNodeKeys = new Set<string>();
     const graphNodes: ResolvedTreeGraphNode[] = [];
 
+    const theme = meta.theme || 'skill';
+
     for (const [nKey, gNode] of Object.entries(tree.graphNodes) as [string, any][]) {
       const ranks = countByNodeId.get(gNode.id) || 0;
-      const isRoot = Boolean(gNode.root);
-      if (ranks > 0 || isRoot) activeNodeKeys.add(nKey);
+      const rootType: number = typeof gNode.root === 'number' ? gNode.root : 0;
+      const isRoot = rootType > 0;
+      if (ranks > 0 || rootType === 1) activeNodeKeys.add(nKey);
 
       if (isRoot && !gNode.rewardId) {
+        const nodeStyle: ResolvedTreeGraphNode['nodeStyle'] =
+          rootType === 2
+            ? 'joint'
+            : theme === 'mercenary'
+              ? 'merc-root'
+              : theme === 'skill'
+                ? 'root-v2'
+                : 'root';
         graphNodes.push({
           key: nKey,
           id: gNode.id,
           x: gNode.x,
           y: gNode.y,
           kind: 'root',
-          name: meta.title,
-          description: meta.subtitle || '',
-          ranks: 1,
-          iconUrl: meta.rootIconUrl || meta.iconUrl || null,
+          nodeStyle,
+          name: rootType === 2 ? '' : meta.title,
+          description: rootType === 2 ? '' : meta.subtitle || '',
+          ranks: rootType === 1 ? 1 : 0,
+          iconUrl: rootType === 2 ? null : meta.rootIconUrl || meta.iconUrl || null,
         });
         continue;
       }
@@ -2320,6 +2356,7 @@ export class D4GameDatabase {
           x: gNode.x,
           y: gNode.y,
           kind: 'root',
+          nodeStyle: 'joint',
           name: humanizeKey(gNode.rewardId || meta.title),
           description: '',
           ranks,
@@ -2334,28 +2371,35 @@ export class D4GameDatabase {
         const mods = activeModsByPower?.get(rew.power);
         let name = humanizeKey(gNode.rewardId);
         let desc = '';
-        let icon: string | null = null;
+        let modIconId: number | null = null;
+        let hasBorder = false;
         if (Array.isArray(rawSk?.mods) && Array.isArray(strSk?.mods)) {
           const idx = rawSk.mods.findIndex((m: any) => m && m.id === rew.mod);
-          if (idx >= 0 && strSk.mods[idx]) {
-            name = cleanGenderTags(strSk.mods[idx].name) || name;
-            desc = cleanBlizzardMarkup(strSk.mods[idx].desc || '', {
-              lang,
-              sLevel: Math.max(1, ranks),
-              activeMods: mods,
-              skillData: rawSk,
-              powerTables: this.rawData?.powerTables,
-            });
+          if (idx >= 0) {
+            const rawMod = rawSk.mods[idx];
+            if (rawMod?.border) hasBorder = true;
+            if (Array.isArray(rawMod?.icons) && rawMod.icons[0] > 0) modIconId = rawMod.icons[0];
+            if (strSk.mods[idx]) {
+              name = cleanGenderTags(strSk.mods[idx].name) || name;
+              desc = cleanBlizzardMarkup(strSk.mods[idx].desc || '', {
+                lang,
+                sLevel: Math.max(1, ranks),
+                activeMods: mods,
+                skillData: rawSk,
+                powerTables: this.rawData?.powerTables,
+              });
+            }
           }
         }
-        const firstIcon = Array.isArray(rawSk?.icons) ? rawSk.icons.find((n: number) => n > 0) : null;
-        icon = iconUrl(firstIcon);
+        const fallbackSkillIcon = Array.isArray(rawSk?.icons) ? rawSk.icons.find((n: number) => n > 0) : null;
+        const icon = iconUrl(modIconId || fallbackSkillIcon);
         graphNodes.push({
           key: nKey,
           id: gNode.id,
           x: gNode.x,
           y: gNode.y,
           kind: 'upgrade',
+          nodeStyle: hasBorder ? 'mod' : 'mod-minor',
           name,
           description: desc,
           ranks,
@@ -2364,13 +2408,25 @@ export class D4GameDatabase {
         });
       } else {
         const mods = activeModsByPower?.get(rew.power);
+        const rawSk = this.rawData?.skills?.[rew.power];
         const resolved = this.resolveSkill(rew.power, lang, Math.max(1, ranks), mods);
+        let nodeStyle: ResolvedTreeGraphNode['nodeStyle'];
+        if (rew.type === 0) {
+          nodeStyle = theme === 'mercenary' ? 'merc-skill' : 'skill-v2';
+        } else if (theme === 'mercenary') {
+          nodeStyle = 'merc-passive';
+        } else if (theme === 'warplan') {
+          nodeStyle = gNode.group !== undefined ? 'war-choice' : 'war';
+        } else {
+          nodeStyle = rawSk?.keystone ? 'keystone' : 'passive';
+        }
         graphNodes.push({
           key: nKey,
           id: gNode.id,
           x: gNode.x,
           y: gNode.y,
           kind: rew.type === 0 ? 'active' : 'passive',
+          nodeStyle,
           name: resolved.name,
           description: resolved.description,
           category: resolved.category,
@@ -2378,6 +2434,26 @@ export class D4GameDatabase {
           maxRanks: typeof rew.ranks === 'number' ? rew.ranks : undefined,
           iconUrl: resolved.iconUrl,
         });
+      }
+    }
+
+    // Mark joint (root===2) nodes as active if any connected neighbor is active
+    const adj = new Map<string, string[]>();
+    for (const conn of tree.connections || []) {
+      const a = String(conn.a);
+      const b = String(conn.b);
+      if (!adj.has(a)) adj.set(a, []);
+      if (!adj.has(b)) adj.set(b, []);
+      adj.get(a)!.push(b);
+      adj.get(b)!.push(a);
+    }
+    for (const gn of graphNodes) {
+      if (gn.nodeStyle === 'joint') {
+        const neighbors = adj.get(gn.key) || [];
+        if (neighbors.some((nk) => activeNodeKeys.has(nk))) {
+          gn.ranks = 1;
+          activeNodeKeys.add(gn.key);
+        }
       }
     }
 

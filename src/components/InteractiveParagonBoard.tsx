@@ -270,24 +270,29 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
     return () => cancelAnimationFrame(raf);
   }, [fitAll]);
 
-  const handleWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
+  useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
-    const factor = e.deltaY < 0 ? 1.15 : 0.87;
-    setTransform((prev) => {
-      const nextScale = Math.max(0.1, Math.min(1.5, prev.scale * factor));
-      const ratio = nextScale / prev.scale;
-      return {
-        scale: nextScale,
-        x: mx - (mx - prev.x) * ratio,
-        y: my - (my - prev.y) * ratio,
-      };
-    });
-  };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const rect = el.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const factor = e.deltaY < 0 ? 1.15 : 0.87;
+      setTransform((prev) => {
+        const nextScale = Math.max(0.1, Math.min(1.5, prev.scale * factor));
+        const ratio = nextScale / prev.scale;
+        return {
+          scale: nextScale,
+          x: mx - (mx - prev.x) * ratio,
+          y: my - (my - prev.y) * ratio,
+        };
+      });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
 
   const handleMouseDown = (e: React.MouseEvent) => {
     if (e.button !== 0) return;
@@ -371,7 +376,6 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
       <div
         ref={containerRef}
         className={`interactive-canvas-viewport d4orig-paragon-viewport ${dragging ? 'dragging' : ''}`}
-        onWheel={handleWheel}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}

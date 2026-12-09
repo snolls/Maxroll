@@ -164,6 +164,20 @@ export interface ResolvedTreeGraphNode {
   x: number;
   y: number;
   kind: 'root' | 'active' | 'upgrade' | 'passive';
+  nodeStyle?:
+    | 'root'
+    | 'root-v2'
+    | 'joint'
+    | 'skill-v2'
+    | 'mod'
+    | 'mod-minor'
+    | 'passive'
+    | 'keystone'
+    | 'merc-root'
+    | 'merc-skill'
+    | 'merc-passive'
+    | 'war'
+    | 'war-choice';
   name: string;
   description: string;
   category?: string;

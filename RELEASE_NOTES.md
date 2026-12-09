@@ -1,6 +1,5 @@
-## 🔄 Novedades de Sanctuary Codex v1.0.13
+## 🛠️ Novedades de Sanctuary Codex v1.0.14
 
-### ⚡ Actualizaciones en segundo plano sin cerrar la app
-- **Tarjeta flotante no bloqueante con barra de progreso**: al actualizar, la descarga corre en segundo plano mientras sigues navegando builds, Paragón y Jefes sin interrupciones, mostrando porcentaje, MB y velocidad en vivo.
-- **Aviso al completarse**: notificación visual y de Windows al terminar la descarga sin cerrar la app; puedes seguir usándola (se aplica en silencio al cerrar) o pulsar un botón para reabrirla en 2 segundos.
-- **Confirmación tras actualizar**: al abrir la nueva versión, muestra un aviso confirmando que Sanctuary Codex se ha actualizado correctamente.
+### 🎯 Árbol de Habilidades original exacto y bloqueo de scroll en todos los paneles
+- **Árbol de Habilidades 1:1 con Maxroll y Diablo IV**: alineación exacta de todos los nodos sobre el lienzo original `2560×5120` de cada clase (`Paladín`, `Hechicero`, `Bárbaro`, `Druida`, `Nigromante`, `Pícaro`, `Espiritista`, `Brujo`), marcos oficiales por tipo (`root-v2`, `skill-v2`, mejoras mayores/menores con iconos propios, pasivas, clave y conectores) y proporciones reales en Mercenarios y Planes de Guerra.
+- **Scroll bloqueado dentro de los paneles interactivos**: usar la rueda del ratón para hacer zoom en Paragón, Árbol de Habilidades, Mercenarios o Planes de Guerra ya no desplaza la ventana principal de la aplicación.
