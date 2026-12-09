@@ -14,6 +14,7 @@ interface RawGameData {
   paragonNodes?: Record<string, any>;
   paragonGlyphs?: Record<string, any>;
   paragonGlyphAffixes?: Record<string, any>;
+  powerTables?: Record<string, number[]>;
   attributes?: Record<string, any>;
   classes?: Record<string, any>;
   mercenaries?: Record<string, any>;
@@ -278,6 +279,23 @@ function slimCoreGameData(raw: RawGameData): RawGameData {
     if (firstIcon) entry.icons = [firstIcon];
     if (typeof v.category === 'number') entry.category = v.category;
     if (typeof v.class === 'number') entry.class = v.class;
+    if (v.cooldown !== undefined) entry.cooldown = v.cooldown;
+    if (v.combatEffectChance !== undefined) entry.combatEffectChance = v.combatEffectChance;
+    if (Array.isArray(v.cost) && v.cost.length > 0) {
+      entry.cost = v.cost.map((c: any) => ({ cost: c?.cost, channellingCost: c?.channellingCost }));
+    }
+    if (Array.isArray(v.buffs) && v.buffs.length > 0) {
+      const buffsWithDur = v.buffs
+        .filter((b: any) => b && b.id !== undefined && b.duration !== undefined)
+        .map((b: any) => ({ id: b.id, duration: b.duration }));
+      if (buffsWithDur.length > 0) entry.buffs = buffsWithDur;
+    }
+    if (Array.isArray(v.payloads) && v.payloads.length > 0) {
+      const payloadsWithScalar = v.payloads
+        .filter((p: any) => p && p.id !== undefined && (p.damage?.scalar !== undefined || p.fortifiedHealth?.scalar !== undefined))
+        .map((p: any) => ({ id: p.id, scalar: p.damage?.scalar ?? p.fortifiedHealth?.scalar }));
+      if (payloadsWithScalar.length > 0) entry.payloads = payloadsWithScalar;
+    }
     if (Array.isArray(v.mods) && v.mods.length > 0) {
       entry.mods = v.mods.map((m: any) => ({ id: m?.id }));
     }
@@ -368,6 +386,7 @@ function slimCoreGameData(raw: RawGameData): RawGameData {
     classes: slimClasses,
     mercenaries: slimMercenaries,
     warPlans: slimWarPlans,
+    powerTables: raw.powerTables,
     attributes: raw.attributes,
     skillTags: slimSkillTags,
   };
@@ -645,15 +664,72 @@ interface MarkupContext {
   paramText?: string;
   isMythic?: boolean;
   lang?: GameLanguage;
+  sLevel?: number;
+  activeMods?: Set<number>;
+  skillData?: any;
+  powerTables?: Record<string, number[]>;
+}
+
+interface EvalEnv {
+  vars: Record<string, number>;
+  activeMods?: Set<number>;
+  powerTables?: Record<string, number[]>;
+  zeroUnknownStats?: boolean;
 }
 
 /**
- * Safe recursive-descent arithmetic evaluator for Blizzard formula expressions:
- * supports numbers, identifiers, +, -, *, /, parentheses.
+ * Safe recursive-descent evaluator for Blizzard D4 formula expressions:
+ * supports numbers, identifiers, +, -, *, /, comparisons, ternary (?:),
+ * parentheses, and built-in functions (Table, Mod, SkillMod, Min, Max, Floor, Ceil, Round, Abs).
  */
-function evalArithmeticExpr(expr: string, vars: Record<string, number>): number | null {
+function evalArithmeticExpr(expr: string, varsOrEnv: Record<string, number> | EvalEnv): number | null {
+  const env: EvalEnv =
+    'vars' in varsOrEnv && typeof (varsOrEnv as EvalEnv).vars === 'object'
+      ? (varsOrEnv as EvalEnv)
+      : { vars: varsOrEnv as Record<string, number> };
+  const vars = env.vars;
   const s = expr.replace(/\s+/g, '');
   let pos = 0;
+
+  function parseTernary(): number | null {
+    const cond = parseComparison();
+    if (cond === null) return null;
+    if (pos < s.length && s[pos] === '?') {
+      pos++;
+      const whenTrue = parseTernary();
+      if (whenTrue === null || s[pos] !== ':') return null;
+      pos++;
+      const whenFalse = parseTernary();
+      if (whenFalse === null) return null;
+      return cond !== 0 ? whenTrue : whenFalse;
+    }
+    return cond;
+  }
+
+  function parseComparison(): number | null {
+    let left = parseAddSub();
+    if (left === null) return null;
+    while (pos < s.length) {
+      let op = '';
+      if (s.startsWith('>=', pos) || s.startsWith('<=', pos) || s.startsWith('==', pos) || s.startsWith('!=', pos)) {
+        op = s.slice(pos, pos + 2);
+        pos += 2;
+      } else if (s[pos] === '>' || s[pos] === '<') {
+        op = s[pos++];
+      } else {
+        break;
+      }
+      const right = parseAddSub();
+      if (right === null) return null;
+      if (op === '>') left = left > right ? 1 : 0;
+      else if (op === '<') left = left < right ? 1 : 0;
+      else if (op === '>=') left = left >= right ? 1 : 0;
+      else if (op === '<=') left = left <= right ? 1 : 0;
+      else if (op === '==') left = left === right ? 1 : 0;
+      else if (op === '!=') left = left !== right ? 1 : 0;
+    }
+    return left;
+  }
 
   function parseAddSub(): number | null {
     let left = parseMulDiv();
@@ -694,6 +770,11 @@ function evalArithmeticExpr(expr: string, vars: Record<string, number>): number 
       const v = parseUnary();
       return v === null ? null : -v;
     }
+    if (pos < s.length && s[pos] === '!') {
+      pos++;
+      const v = parseUnary();
+      return v === null ? null : v === 0 ? 1 : 0;
+    }
     return parsePrimary();
   }
 
@@ -701,7 +782,7 @@ function evalArithmeticExpr(expr: string, vars: Record<string, number>): number 
     if (pos >= s.length) return null;
     if (s[pos] === '(') {
       pos++;
-      const val = parseAddSub();
+      const val = parseTernary();
       if (val === null || s[pos] !== ')') return null;
       pos++;
       return val;
@@ -714,11 +795,61 @@ function evalArithmeticExpr(expr: string, vars: Record<string, number>): number 
       return parseFloat(numMatch[0]);
     }
 
-    // Identifier (including dotted or quoted Blizzard tokens like Affix."Static Value 0" normalized earlier)
+    // Identifier or function call
     const idMatch = s.slice(pos).match(/^[A-Za-z_][A-Za-z0-9_.]*/);
     if (idMatch) {
       pos += idMatch[0].length;
       const ident = idMatch[0];
+
+      // Function call: Name(arg1, arg2, ...)
+      if (pos < s.length && s[pos] === '(') {
+        pos++;
+        const args: number[] = [];
+        if (s[pos] !== ')') {
+          while (pos < s.length) {
+            const argVal = parseTernary();
+            if (argVal === null) return null;
+            args.push(argVal);
+            if (s[pos] === ',') {
+              pos++;
+            } else {
+              break;
+            }
+          }
+        }
+        if (s[pos] !== ')') return null;
+        pos++;
+
+        const fnLower = ident.toLowerCase();
+        if (fnLower === 'table' && args.length >= 2) {
+          const tbl = env.powerTables?.[String(Math.round(args[0]))];
+          if (Array.isArray(tbl) && tbl.length > 0) {
+            const idx = Math.max(0, Math.min(tbl.length - 1, Math.round(args[1])));
+            return typeof tbl[idx] === 'number' ? tbl[idx] : 1;
+          }
+          return 1;
+        }
+        if (fnLower === 'mod' && args.length >= 1) {
+          return env.activeMods?.has(Math.round(args[0])) ? 1 : 0;
+        }
+        if (fnLower === 'skillmod' && args.length >= 2) {
+          return env.activeMods?.has(Math.round(args[1])) ? 1 : 0;
+        }
+        if (fnLower === 'min' && args.length >= 2) return Math.min(...args);
+        if (fnLower === 'max' && args.length >= 2) return Math.max(...args);
+        if (fnLower === 'floor' && args.length >= 1) return Math.floor(args[0]);
+        if (fnLower === 'ceil' && args.length >= 1) return Math.ceil(args[0]);
+        if (fnLower === 'round' && args.length >= 1) return Math.round(args[0]);
+        if (fnLower === 'abs' && args.length >= 1) return Math.abs(args[0]);
+        if (fnLower === 'playerhealthmax' || fnLower.includes('weapon_damage') || fnLower.includes('computearmordamage')) {
+          return null;
+        }
+        if (env.zeroUnknownStats) {
+          return 0;
+        }
+        return null;
+      }
+
       if (ident in vars && typeof vars[ident] === 'number' && !Number.isNaN(vars[ident])) {
         return vars[ident];
       }
@@ -726,13 +857,19 @@ function evalArithmeticExpr(expr: string, vars: Record<string, number>): number 
       for (const [k, v] of Object.entries(vars)) {
         if (k.toLowerCase() === lower && !Number.isNaN(v)) return v;
       }
+      if (
+        env.zeroUnknownStats &&
+        !/weapon_damage|playerhealthmax|glyphaffixscalar|affix_value|affix_flat_value|static_value/i.test(ident)
+      ) {
+        return 0;
+      }
       return null;
     }
 
     return null;
   }
 
-  const res = parseAddSub();
+  const res = parseTernary();
   if (res === null || pos !== s.length || Number.isNaN(res) || !Number.isFinite(res)) {
     return null;
   }
@@ -786,6 +923,22 @@ export function cleanBlizzardMarkup(raw: string, valuesOrCtx?: number[] | Markup
   const vars: Record<string, number> = { ...(ctx.vars || {}) };
   const lang: GameLanguage = ctx.lang || 'eses';
   const isMythic = Boolean(ctx.isMythic);
+  if (vars.sLevel === undefined) vars.sLevel = Math.max(1, ctx.sLevel || 1);
+
+  const evalEnv: EvalEnv = {
+    vars,
+    activeMods: ctx.activeMods,
+    powerTables: ctx.powerTables,
+    zeroUnknownStats: Boolean(ctx.skillData || ctx.powerTables),
+  };
+
+  const evalSkillScalar = (rawVal: unknown): number | null => {
+    if (typeof rawVal === 'number' && !Number.isNaN(rawVal)) return rawVal;
+    if (typeof rawVal === 'string' && rawVal.trim()) {
+      return evalArithmeticExpr(rawVal, evalEnv);
+    }
+    return null;
+  };
 
   // Populate fallback Affix_Value_N / Affix_Flat_Value_N / Static_Value_N if not already mapped
   for (let i = 0; i < values.length; i++) {
@@ -807,32 +960,31 @@ export function cleanBlizzardMarkup(raw: string, valuesOrCtx?: number[] | Markup
     .replace(/\\?\[x\\?\]/g, '@@ESC_X@@')
     .replace(/\\?\[\+\\?\]/g, '@@ESC_PLUS@@');
 
+  const evalIfCond = (condRaw: string): boolean => {
+    const cond = condRaw.trim();
+    if (/^IsMythic$/i.test(cond)) return isMythic;
+    if (/ADVANCED_TOOLTIP/i.test(cond)) return Boolean(ctx.skillData?.combatEffectChance);
+    if (/AffixIsEquipped/i.test(cond)) return false;
+    if (/Weapon_Damage_Min/i.test(cond)) return true;
+    const modM = cond.match(/^Mod\((\d+)\)$/i);
+    if (modM) {
+      return Boolean(ctx.activeMods?.has(parseInt(modM[1], 10)));
+    }
+    const evaluated = evalArithmeticExpr(cond, evalEnv);
+    if (evaluated !== null) return evaluated !== 0;
+    return true;
+  };
+
   // Resolve innermost {if:COND}A{else}B{/if} and {if:COND}A{/if} without crossing sibling/nested {if:} blocks
   for (let pass = 0; pass < 6; pass++) {
     const before = text;
     text = text.replace(
       /\{if:([^}]+)\}((?:(?!\{(?:\/)?if\b|\{else\})[\s\S])*?)\{else\}((?:(?!\{(?:\/)?if\b|\{else\})[\s\S])*?)\{\/if\}/g,
-      (_m, cond, branchA, branchB) => {
-        if (/^IsMythic$/i.test(cond.trim())) {
-          return isMythic ? branchA : branchB;
-        }
-        if (/ADVANCED_TOOLTIP|AffixIsEquipped/i.test(cond)) {
-          return branchB;
-        }
-        return branchA;
-      }
+      (_m, cond, branchA, branchB) => (evalIfCond(cond) ? branchA : branchB)
     );
     text = text.replace(
       /\{if:([^}]+)\}((?:(?!\{(?:\/)?if\b|\{else\})[\s\S])*?)\{\/if\}/g,
-      (_m, cond, branchA) => {
-        if (/^IsMythic$/i.test(cond.trim())) {
-          return isMythic ? branchA : '';
-        }
-        if (/ADVANCED_TOOLTIP|AffixIsEquipped/i.test(cond)) {
-          return '';
-        }
-        return branchA;
-      }
+      (_m, cond, branchA) => (evalIfCond(cond) ? branchA : '')
     );
     if (text === before) break;
   }
@@ -853,6 +1005,10 @@ export function cleanBlizzardMarkup(raw: string, valuesOrCtx?: number[] | Markup
     }
   }
 
+  // Strip parenthetical live-HP stubs like "([Max(1,PlayerHealthMax()*...)||])" so percentage reads cleanly
+  text = text.replace(/\s*\(\{c_number\}\[[^\]]*PlayerHealthMax[^\]]*\]\{\/c\}\)/gi, '');
+  text = text.replace(/\s*\(\[[^\]]*PlayerHealthMax[^\]]*\]\)/gi, '');
+
   // Evaluate ALL bracketed Blizzard expressions: [expr|fmt|] or [expr]
   text = text.replace(/\[([^\[\]]+)\]/g, (full, inner: string) => {
     // Leave gender tags alone for now (handled cleanly afterward)
@@ -863,6 +1019,40 @@ export function cleanBlizzardMarkup(raw: string, valuesOrCtx?: number[] | Markup
     const pipeIdx = inner.indexOf('|');
     let expr = pipeIdx >= 0 ? inner.slice(0, pipeIdx).trim() : inner.trim();
     const fmt = pipeIdx >= 0 ? inner.slice(pipeIdx + 1).replace(/\|$/, '').trim() : '';
+
+    // Skill metadata tokens: {cooldown time}, {resource cost}, {combat effect chance}, {buffduration:x}, {payload:x}
+    if (ctx.skillData) {
+      if (/^\{cooldown\s+time\}$/i.test(expr)) {
+        const cd = evalSkillScalar(ctx.skillData.cooldown);
+        if (cd !== null) return formatBlizzNumber(cd, fmt);
+      }
+      if (/^\{resource\s+cost\}$/i.test(expr)) {
+        const firstCost = Array.isArray(ctx.skillData.cost) ? ctx.skillData.cost[0]?.cost : ctx.skillData.cost;
+        const costVal = evalSkillScalar(firstCost);
+        if (costVal !== null) return formatBlizzNumber(costVal, fmt);
+      }
+      if (/^\{combat\s+effect\s+chance\}$/i.test(expr)) {
+        const lhc = evalSkillScalar(ctx.skillData.combatEffectChance);
+        if (lhc !== null) return formatBlizzNumber(lhc, fmt);
+      }
+      const buffM = expr.match(/^\{buffduration:([^}]+)\}$/i);
+      if (buffM && Array.isArray(ctx.skillData.buffs)) {
+        const targetHash = blizzHash(buffM[1].trim()) >>> 0;
+        const foundBuff = ctx.skillData.buffs.find((b: any) => b && (b.id >>> 0) === targetHash);
+        const dur = evalSkillScalar(foundBuff?.duration);
+        if (dur !== null) return formatBlizzNumber(dur, fmt);
+      }
+      const payloadM = expr.match(/^\{payload:([^}]+)\}$/i);
+      if (payloadM && Array.isArray(ctx.skillData.payloads)) {
+        const targetHash = blizzHash(payloadM[1].trim()) >>> 0;
+        const foundPayload = ctx.skillData.payloads.find((p: any) => p && (p.id >>> 0) === targetHash);
+        const scalar = evalSkillScalar(foundPayload?.scalar);
+        if (scalar !== null && scalar > 0) {
+          const pct = Math.round(scalar * 100);
+          return lang === 'eses' ? `${pct}% de daño de arma` : `${pct}% weapon damage`;
+        }
+      }
+    }
 
     // Normalize Blizzard quoted static value syntax: Affix."Static Value 0" -> Static_Value_0
     expr = expr.replace(/Affix\."Static\s+Value\s+(\d+)"/gi, 'Static_Value_$1');
@@ -885,7 +1075,7 @@ export function cleanBlizzardMarkup(raw: string, valuesOrCtx?: number[] | Markup
       return lang === 'eses' ? 'daño de arma' : 'weapon damage';
     }
 
-    const val = evalArithmeticExpr(expr, vars);
+    const val = evalArithmeticExpr(expr, evalEnv);
     if (val !== null) {
       return formatBlizzNumber(val, fmt);
     }
@@ -945,10 +1135,13 @@ export function cleanBlizzardMarkup(raw: string, valuesOrCtx?: number[] | Markup
   // Restore escaped literal tags
   text = text.replace(/@@ESC_X@@/g, '[x]').replace(/@@ESC_PLUS@@/g, '[+]');
 
-  // Clean whitespace, missing space after %, and unsimulated live-stat "Bonus actual: #%" lines
+  // Clean whitespace, missing space after %, duplicate "de daño de arma de daño", and unsimulated live-stat lines
   text = text
     .replace(/\r\n/g, '\n')
     .replace(/(\d%(?:\[[x+]\])?)([a-zA-ZáéíóúñÁÉÍÓÚÑ])/g, '$1 $2')
+    .replace(/de daño de arma de daño\s+(físico|sagrado|fuego|frío|rayos|veneno|sombra|elemental)\b/gi, 'de daño $1 de arma')
+    .replace(/de daño de arma de daño\b/gi, 'de daño de arma')
+    .replace(/weapon damage\s+damage\b/gi, 'weapon damage')
     .replace(/\n*(?:Bonus actual|Current Bonus)\s*:\s*#%?\.?/gi, '')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/ +([,.;:])/g, '$1')
@@ -1143,7 +1336,7 @@ export class D4GameDatabase {
   }
 
   private async loadCoreData(forceRefresh: boolean): Promise<void> {
-    const cacheKey = 'data_min_slim_v2';
+    const cacheKey = 'data_min_slim_v3';
     const age = Date.now() - this.cache.getMtimeMs('gamedb', cacheKey);
     const cached = this.cache.readJson<RawGameData>('gamedb', cacheKey);
 
@@ -1388,7 +1581,12 @@ export class D4GameDatabase {
     return humanizeKey(fallbackKey);
   }
 
-  resolveSkill(skillRef: string | number, lang: GameLanguage, ranks?: number): ResolvedSkill {
+  resolveSkill(
+    skillRef: string | number,
+    lang: GameLanguage,
+    ranks?: number,
+    activeMods?: Set<number>
+  ): ResolvedSkill {
     const strings = this.stringsByLang.get(lang);
     let key = String(skillRef);
     let rawSkill = this.rawData?.skills?.[key];
@@ -1413,7 +1611,13 @@ export class D4GameDatabase {
       name: cleanGenderTags(strSkill?.name) || humanizeKey(key),
       iconUrl: iconUrl(iconId),
       category,
-      description: cleanBlizzardMarkup(strSkill?.desc || '', { lang }),
+      description: cleanBlizzardMarkup(strSkill?.desc || '', {
+        lang,
+        sLevel: ranks || 1,
+        activeMods,
+        skillData: rawSkill,
+        powerTables: this.rawData?.powerTables,
+      }),
       ranks,
     };
   }
@@ -1833,6 +2037,7 @@ export class D4GameDatabase {
     actives: ResolvedSkillTreeNode[];
     passives: ResolvedSkillTreeNode[];
     rankByPower: Map<string, number>;
+    activeModsByPower: Map<string, Set<number>>;
   } {
     const strings = this.stringsByLang.get(lang);
     const treeNodes = this.rawData?.skillTrees?.[treeKey]?.nodes || {};
@@ -1845,10 +2050,11 @@ export class D4GameDatabase {
       countByNodeId.set(nid, (countByNodeId.get(nid) || 0) + 1);
     }
 
-    const activeMap = new Map<string, ResolvedSkillTreeNode>();
-    const passiveMap = new Map<string, ResolvedSkillTreeNode>();
+    // First pass: collect active mods and total ranks per power so skill descriptions evaluate Mod(id) & sLevel!
     const rankByPower = new Map<string, number>();
+    const activeModsByPower = new Map<string, Set<number>>();
     const pendingUpgrades: { power: string; modId: number; ranks: number; rewardId: string }[] = [];
+    const nodeEntries: { rew: any; count: number }[] = [];
 
     for (const [nid, count] of countByNodeId.entries()) {
       const nodeDef = treeNodes[String(nid)];
@@ -1859,22 +2065,37 @@ export class D4GameDatabase {
 
       if (rew.type === 1 && rew.mod !== undefined) {
         pendingUpgrades.push({ power: rew.power, modId: rew.mod, ranks: count, rewardId });
+        let modSet = activeModsByPower.get(rew.power);
+        if (!modSet) {
+          modSet = new Set<number>();
+          activeModsByPower.set(rew.power, modSet);
+        }
+        modSet.add(rew.mod);
         continue;
       }
 
-      const resolved = this.resolveSkill(rew.power, lang, count);
       rankByPower.set(rew.power, (rankByPower.get(rew.power) || 0) + count);
+      nodeEntries.push({ rew, count });
+    }
+
+    const activeMap = new Map<string, ResolvedSkillTreeNode>();
+    const passiveMap = new Map<string, ResolvedSkillTreeNode>();
+
+    for (const { rew, count } of nodeEntries) {
+      const totalRank = rankByPower.get(rew.power) || count;
+      const mods = activeModsByPower.get(rew.power);
+      const resolved = this.resolveSkill(rew.power, lang, totalRank, mods);
 
       if (rew.type === 0) {
         const existing = activeMap.get(rew.power);
         if (existing) {
-          existing.ranks += count;
+          existing.ranks = totalRank;
         } else {
           activeMap.set(rew.power, {
             id: rew.power,
             name: resolved.name,
             kind: 'active',
-            ranks: count,
+            ranks: totalRank,
             maxRanks: typeof rew.ranks === 'number' ? rew.ranks : undefined,
             category: resolved.category,
             description: resolved.description,
@@ -1885,13 +2106,13 @@ export class D4GameDatabase {
       } else {
         const existing = passiveMap.get(rew.power);
         if (existing) {
-          existing.ranks += count;
+          existing.ranks = totalRank;
         } else {
           passiveMap.set(rew.power, {
             id: rew.power,
             name: resolved.name,
             kind: 'passive',
-            ranks: count,
+            ranks: totalRank,
             maxRanks: typeof rew.ranks === 'number' ? rew.ranks : undefined,
             category: resolved.category,
             description: resolved.description,
@@ -1905,24 +2126,32 @@ export class D4GameDatabase {
     for (const up of pendingUpgrades) {
       const rawSk = this.rawData?.skills?.[up.power];
       const strSk = strings?.skills?.[up.power];
+      const totalRank = rankByPower.get(up.power) || 1;
+      const mods = activeModsByPower.get(up.power);
       let modName = humanizeKey(up.rewardId);
       let modDesc = '';
       if (Array.isArray(rawSk?.mods) && Array.isArray(strSk?.mods)) {
         const idx = rawSk.mods.findIndex((m: any) => m && m.id === up.modId);
         if (idx >= 0 && strSk.mods[idx]) {
           modName = cleanGenderTags(strSk.mods[idx].name) || modName;
-          modDesc = cleanBlizzardMarkup(strSk.mods[idx].desc || '', { lang });
+          modDesc = cleanBlizzardMarkup(strSk.mods[idx].desc || '', {
+            lang,
+            sLevel: totalRank,
+            activeMods: mods,
+            skillData: rawSk,
+            powerTables: this.rawData?.powerTables,
+          });
         }
       }
 
       let parent = activeMap.get(up.power);
       if (!parent) {
-        const resSk = this.resolveSkill(up.power, lang, 1);
+        const resSk = this.resolveSkill(up.power, lang, totalRank, mods);
         parent = {
           id: up.power,
           name: resSk.name,
           kind: 'active',
-          ranks: rankByPower.get(up.power) || 1,
+          ranks: totalRank,
           category: resSk.category,
           description: resSk.description,
           iconUrl: resSk.iconUrl,
@@ -1943,16 +2172,22 @@ export class D4GameDatabase {
       actives: [...activeMap.values()].sort((a, b) => b.ranks - a.ranks),
       passives: [...passiveMap.values()].sort((a, b) => b.ranks - a.ranks),
       rankByPower,
+      activeModsByPower,
     };
   }
 
   private resolveSkillTreeSteps(
     profile: any,
     lang: GameLanguage
-  ): { steps: ResolvedSkillTreeStep[]; latestRankMap: Map<string, number> } {
+  ): {
+    steps: ResolvedSkillTreeStep[];
+    latestRankMap: Map<string, number>;
+    latestModsMap: Map<string, Set<number>>;
+  } {
     const st = profile.skillTree;
     const latestRankMap = new Map<string, number>();
-    if (!st || typeof st !== 'object') return { steps: [], latestRankMap };
+    const latestModsMap = new Map<string, Set<number>>();
+    if (!st || typeof st !== 'object') return { steps: [], latestRankMap, latestModsMap };
 
     // Legacy format: Record<skillKey, number>
     if (!Array.isArray(st.steps)) {
@@ -1975,15 +2210,16 @@ export class D4GameDatabase {
           iconUrl: res.iconUrl,
         });
       }
-      if (total === 0) return { steps: [], latestRankMap };
+      if (total === 0) return { steps: [], latestRankMap, latestModsMap };
       return {
         steps: [{ name: profile.name || 'Endgame', totalPoints: total, actives, passives }],
         latestRankMap,
+        latestModsMap,
       };
     }
 
     const treeKey = this.findClassTreeKey(profile.class);
-    if (!treeKey) return { steps: [], latestRankMap };
+    if (!treeKey) return { steps: [], latestRankMap, latestModsMap };
 
     const steps: ResolvedSkillTreeStep[] = [];
     for (const rawStep of st.steps) {
@@ -1995,12 +2231,13 @@ export class D4GameDatabase {
         actives: resolved.actives,
         passives: resolved.passives,
       });
-      // Keep the latest step's ranks for the skill bar
       latestRankMap.clear();
       for (const [k, v] of resolved.rankByPower.entries()) latestRankMap.set(k, v);
+      latestModsMap.clear();
+      for (const [k, v] of resolved.activeModsByPower.entries()) latestModsMap.set(k, v);
     }
 
-    return { steps, latestRankMap };
+    return { steps, latestRankMap, latestModsMap };
   }
 
   private resolveParagonSteps(profile: any, lang: GameLanguage): ResolvedParagonStep[] {
@@ -2362,13 +2599,13 @@ export class D4GameDatabase {
     lang: GameLanguage,
     bossSourcesByItemNid?: Map<number, string[]>
   ): BuildVariantData {
-    const { steps: skillTreeSteps, latestRankMap } = this.resolveSkillTreeSteps(profile, lang);
+    const { steps: skillTreeSteps, latestRankMap, latestModsMap } = this.resolveSkillTreeSteps(profile, lang);
     const paragonSteps = this.resolveParagonSteps(profile, lang);
 
     const skillBar: ResolvedSkill[] = Array.isArray(profile.skillBar)
       ? profile.skillBar
           .filter((id: any) => typeof id === 'string' && id.length > 0)
-          .map((id: string) => this.resolveSkill(id, lang, latestRankMap.get(id)))
+          .map((id: string) => this.resolveSkill(id, lang, latestRankMap.get(id), latestModsMap.get(id)))
       : [];
 
     const enchants: ResolvedSkill[] = Array.isArray(profile.enchants)

@@ -1,5 +1,5 @@
-## ⚡ Novedades de Sanctuary Codex v1.0.8
+## ✨ Novedades de Sanctuary Codex v1.0.9
 
-### 🔄 Actualizaciones silenciosas en 1 clic
-- **Sin volver a ejecutar el asistente de instalación**: a partir de esta versión, al aceptar una actualización la app descarga solo los cambios necesarios, se actualiza silenciosamente en segundos y se reabre automáticamente.
-- **Accesos directos y ubicación conservados**: mantiene tu carpeta de instalación y tus accesos directos sin volver a preguntar.
+### 📖 Descripciones completas de habilidades sin recortes ni `#`
+- **Descripciones completas y legibles**: eliminados los recortes con `...` en las tarjetas de habilidades, conservando saltos de línea y formato claro.
+- **Valores reales calculados en habilidades**: ahora se muestran correctamente el coste de recurso, tiempo de reutilización, probabilidad de golpe de suerte, duraciones, escalado por rango y daño de arma en español oficial, eliminando los marcadores `#` y `#%`.
