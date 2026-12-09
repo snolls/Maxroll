@@ -1,4 +1,5 @@
-## 📌 Novedades de Sanctuary Codex v1.0.11
+## 🎨 Novedades de Sanctuary Codex v1.0.12
 
-### 🖥️ Posición del acceso directo intacta al actualizar
-- **No se borra ni recrea el acceso directo**: al actualizar la aplicación, tu acceso directo del Escritorio permanece exactamente en el sitio donde lo hayas colocado (y si lo eliminaste, no vuelve a crearse).
+### 🏛️ Tableros y Árboles con el arte original de Diablo IV
+- **Tablero de Paragón original**: usa las texturas de piedra, marcos metálicos por rareza, los 152 símbolos oficiales de nodos, nodo inicial de clase, glifos engastados y tooltips originales idénticos a Maxroll y Diablo IV.
+- **Árboles de Habilidades, Mercenarios y Planes de Guerra con arte oficial**: fondos originales específicos de cada clase, marcos metálicos oficiales para habilidades activas, mejoras, pasivas, mercenarios y Planes de Guerra, manteniendo zoom, arrastre y tooltips interactivos en español.

@@ -58,6 +58,7 @@ const RARITY_LABELS: Record<ResolvedGearItem['rarity'], string> = {
 };
 
 const CELL_COLORS: Record<string, { active: string; inactive: string }> = {
+  start: { active: '#f5c76b', inactive: '#473a1b' },
   normal: { active: '#d6d2e0', inactive: '#262234' },
   magic: { active: '#38bdf8', inactive: '#1d3247' },
   rare: { active: '#facc15', inactive: '#3f351a' },

@@ -13,136 +13,83 @@ interface HoveredNodeInfo {
   clientY: number;
 }
 
-const CELL_STEP = 22;
-const BOARD_GAP = 16; // small visual margin between 21x21 boards
+const TILE_PX = 64; // Native Maxroll Paragon tile size (21 * 64 = 1344px per board)
 
 const KIND_LABELS: Record<ResolvedParagonBoardCell['kind'], { label: string; color: string }> = {
-  normal: { label: 'Nodo Normal', color: '#cbd5e1' },
-  magic: { label: 'Nodo Mágico', color: '#38bdf8' },
+  start: { label: 'Nodo Inicial', color: '#f5c76b' },
+  normal: { label: 'Nodo Normal', color: '#d6d0e4' },
+  magic: { label: 'Nodo Mágico', color: '#60a5fa' },
   rare: { label: 'Nodo Raro', color: '#facc15' },
-  legendary: { label: 'Nodo Legendario', color: '#f97316' },
+  legendary: { label: 'Nodo Legendario', color: '#fb923c' },
   socket: { label: 'Engarce de Glifo', color: '#c084fc' },
   gate: { label: 'Portal de Tablero', color: '#f8fafc' },
 };
 
-const CELL_STYLE: Record<
-  ResolvedParagonBoardCell['kind'],
-  { activeFill: string; activeStroke: string; inactiveFill: string; inactiveStroke: string }
-> = {
-  normal: {
-    activeFill: '#c9c2d6',
-    activeStroke: '#ef4444',
-    inactiveFill: '#1e1a29',
-    inactiveStroke: '#38324a',
-  },
-  magic: {
-    activeFill: '#38bdf8',
-    activeStroke: '#bae6fd',
-    inactiveFill: '#15273a',
-    inactiveStroke: '#254a6b',
-  },
-  rare: {
-    activeFill: '#facc15',
-    activeStroke: '#fef08a',
-    inactiveFill: '#322914',
-    inactiveStroke: '#635124',
-  },
-  legendary: {
-    activeFill: '#f97316',
-    activeStroke: '#fed7aa',
-    inactiveFill: '#3a1f12',
-    inactiveStroke: '#7c3f1d',
-  },
-  socket: {
-    activeFill: '#9333ea',
-    activeStroke: '#e9d5ff',
-    inactiveFill: '#2c1742',
-    inactiveStroke: '#6b21a8',
-  },
-  gate: {
-    activeFill: '#f8fafc',
-    activeStroke: '#f59e0b',
-    inactiveFill: '#242131',
-    inactiveStroke: '#524c66',
-  },
-};
+function getNodeClasses(cell: ResolvedParagonBoardCell): string {
+  const parts = ['d4orig-node'];
+  if (cell.active) parts.push('d4orig-active');
+  if (cell.kind === 'magic') parts.push('d4orig-r2');
+  else if (cell.kind === 'rare') parts.push('d4orig-r3');
+  else if (cell.kind === 'legendary') parts.push('d4orig-r4');
+  else if (cell.kind === 'gate') parts.push('d4orig-gate');
+  else if (cell.kind === 'start') parts.push('d4orig-start');
+  else if (cell.kind === 'socket') parts.push('d4orig-socket');
+  return parts.join(' ');
+}
 
 interface ComputedBoard {
   board: ResolvedParagonBoard;
   originX: number;
   originY: number;
-  widthPx: number;
-  heightPx: number;
+  sizePx: number;
   activeEdges: { x1: number; y1: number; x2: number; y2: number }[];
   socketCell?: ResolvedParagonBoardCell;
   glyphRadiusTiles: number;
 }
 
-const ParagonSvgScene: React.FC<{
+const ParagonBoardsScene: React.FC<{
   computedBoards: ComputedBoard[];
   onHoverCell: (info: HoveredNodeInfo | null) => void;
   onPinCell: (info: HoveredNodeInfo) => void;
 }> = React.memo(({ computedBoards, onHoverCell, onPinCell }) => {
   return (
     <>
-      {computedBoards.map(({ board, originX, originY, widthPx, heightPx, activeEdges, socketCell, glyphRadiusTiles }) => {
-        const glyphRadiusPx = (glyphRadiusTiles + 0.45) * CELL_STEP;
+      {computedBoards.map(({ board, originX, originY, sizePx, activeEdges, socketCell, glyphRadiusTiles }) => {
+        const glyphRadiusPx = (glyphRadiusTiles + 0.5) * TILE_PX;
         return (
-          <g key={`${board.id}-${board.order}`} transform={`translate(${originX}, ${originY})`}>
-            {/* Board frame */}
-            <rect
-              x={-8}
-              y={-8}
-              width={widthPx + 16}
-              height={heightPx + 16}
-              rx={12}
-              fill="rgba(16, 13, 24, 0.92)"
-              stroke="rgba(224, 169, 76, 0.25)"
-              strokeWidth={1.5}
-            />
+          <div
+            key={`${board.id}-${board.order}`}
+            className="d4orig-paragon-board"
+            style={{
+              left: originX,
+              top: originY,
+              width: sizePx,
+              height: sizePx,
+            }}
+          >
+            {/* Floating Board Title Banner */}
+            <div className="d4orig-board-banner">
+              #{board.order} · {board.name} <span>({board.pointsSpent} pts)</span>
+            </div>
 
-            {/* Board header label */}
-            <g transform={`translate(${widthPx / 2}, -16)`}>
-              <rect
-                x={-110}
-                y={-13}
-                width={220}
-                height={22}
-                rx={6}
-                fill="#161221"
-                stroke="rgba(224, 169, 76, 0.45)"
-                strokeWidth={1}
-              />
-              <text
-                x={0}
-                y={2}
-                textAnchor="middle"
-                fill="#f5c76b"
-                fontSize={11.5}
-                fontWeight={800}
-                style={{ pointerEvents: 'none', userSelect: 'none' }}
-              >
-                #{board.order} · {board.name} ({board.pointsSpent} pts)
-              </text>
-            </g>
-
-            {/* Glyph radius highlight */}
-            {socketCell && board.glyph && (
-              <g style={{ pointerEvents: 'none' }}>
+            {/* Active path & Glyph radius lightweight SVG layer */}
+            <svg
+              className="d4orig-paragon-overlay-svg"
+              width={sizePx}
+              height={sizePx}
+              viewBox={`0 0 ${sizePx} ${sizePx}`}
+            >
+              {socketCell && board.glyph && (
                 <circle
-                  cx={socketCell.x * CELL_STEP + CELL_STEP / 2}
-                  cy={socketCell.y * CELL_STEP + CELL_STEP / 2}
+                  cx={socketCell.x * TILE_PX + TILE_PX / 2}
+                  cy={socketCell.y * TILE_PX + TILE_PX / 2}
                   r={glyphRadiusPx}
-                  fill="rgba(168, 85, 247, 0.11)"
-                  stroke="rgba(192, 132, 252, 0.45)"
-                  strokeWidth={1.5}
-                  strokeDasharray="5 4"
+                  fill="rgba(168, 85, 247, 0.14)"
+                  stroke="rgba(192, 132, 252, 0.65)"
+                  strokeWidth={4}
+                  strokeDasharray="14 10"
                 />
-              </g>
-            )}
-
-            {/* Active connecting edges */}
-            <g style={{ pointerEvents: 'none' }}>
+              )}
               {activeEdges.map((e, i) => (
                 <line
                   key={i}
@@ -151,141 +98,55 @@ const ParagonSvgScene: React.FC<{
                   x2={e.x2}
                   y2={e.y2}
                   stroke="#dc2626"
-                  strokeWidth={3.2}
+                  strokeWidth={9}
                   strokeLinecap="round"
-                  opacity={0.85}
+                  opacity={0.9}
                 />
               ))}
-            </g>
+            </svg>
 
-            {/* Board cells */}
+            {/* Official Blizzard Paragon Tiles */}
             {board.cells.map((cell, cIdx) => {
-              const cx = cell.x * CELL_STEP + CELL_STEP / 2;
-              const cy = cell.y * CELL_STEP + CELL_STEP / 2;
-              const st = CELL_STYLE[cell.kind] || CELL_STYLE.normal;
-              const fill = cell.active ? st.activeFill : st.inactiveFill;
-              const stroke = cell.active ? st.activeStroke : st.inactiveStroke;
-
-              const handleEnter = (ev: React.MouseEvent) => {
+              const handleEnter = (ev: React.MouseEvent) =>
                 onHoverCell({ board, cell, clientX: ev.clientX, clientY: ev.clientY });
-              };
-              const handleMove = (ev: React.MouseEvent) => {
+              const handleMove = (ev: React.MouseEvent) =>
                 onHoverCell({ board, cell, clientX: ev.clientX, clientY: ev.clientY });
-              };
               const handleLeave = () => onHoverCell(null);
               const handleClick = (ev: React.MouseEvent) => {
                 ev.stopPropagation();
                 onPinCell({ board, cell, clientX: ev.clientX, clientY: ev.clientY });
               };
 
-              if (cell.kind === 'socket') {
-                return (
-                  <g
-                    key={cIdx}
-                    className="paragon-node-hit"
-                    onMouseEnter={handleEnter}
-                    onMouseMove={handleMove}
-                    onMouseLeave={handleLeave}
-                    onClick={handleClick}
-                  >
-                    <polygon
-                      points={`${cx},${cy - 10} ${cx + 10},${cy} ${cx},${cy + 10} ${cx - 10},${cy}`}
-                      fill={fill}
-                      stroke={stroke}
-                      strokeWidth={2}
-                    />
-                    {board.glyph?.iconUrl && (
-                      <image
-                        href={board.glyph.iconUrl}
-                        x={cx - 7}
-                        y={cy - 7}
-                        width={14}
-                        height={14}
-                        style={{ pointerEvents: 'none' }}
-                      />
-                    )}
-                  </g>
-                );
-              }
-
-              if (cell.kind === 'legendary') {
-                return (
-                  <g
-                    key={cIdx}
-                    className="paragon-node-hit"
-                    onMouseEnter={handleEnter}
-                    onMouseMove={handleMove}
-                    onMouseLeave={handleLeave}
-                    onClick={handleClick}
-                  >
-                    <polygon
-                      points={`${cx},${cy - 10} ${cx + 10},${cy} ${cx},${cy + 10} ${cx - 10},${cy}`}
-                      fill={fill}
-                      stroke={stroke}
-                      strokeWidth={cell.active ? 2.2 : 1.4}
-                    />
-                    <circle cx={cx} cy={cy} r={3} fill={cell.active ? '#fff7ed' : '#9a3412'} />
-                  </g>
-                );
-              }
-
-              if (cell.kind === 'rare') {
-                return (
-                  <polygon
-                    key={cIdx}
-                    className="paragon-node-hit"
-                    points={`${cx},${cy - 8.5} ${cx + 8.5},${cy} ${cx},${cy + 8.5} ${cx - 8.5},${cy}`}
-                    fill={fill}
-                    stroke={stroke}
-                    strokeWidth={cell.active ? 1.8 : 1.1}
-                    onMouseEnter={handleEnter}
-                    onMouseMove={handleMove}
-                    onMouseLeave={handleLeave}
-                    onClick={handleClick}
-                  />
-                );
-              }
-
-              if (cell.kind === 'gate') {
-                return (
-                  <circle
-                    key={cIdx}
-                    className="paragon-node-hit"
-                    cx={cx}
-                    cy={cy}
-                    r={6.5}
-                    fill={fill}
-                    stroke={stroke}
-                    strokeWidth={cell.active ? 2 : 1.2}
-                    onMouseEnter={handleEnter}
-                    onMouseMove={handleMove}
-                    onMouseLeave={handleLeave}
-                    onClick={handleClick}
-                  />
-                );
-              }
-
-              const r = cell.kind === 'magic' ? 7 : 5.5;
               return (
-                <rect
+                <div
                   key={cIdx}
-                  className="paragon-node-hit"
-                  x={cx - r}
-                  y={cy - r}
-                  width={r * 2}
-                  height={r * 2}
-                  rx={cell.kind === 'magic' ? 3 : 2}
-                  fill={fill}
-                  stroke={stroke}
-                  strokeWidth={cell.active ? 1.6 : 0.9}
+                  className={getNodeClasses(cell)}
+                  style={{ left: cell.x * TILE_PX, top: cell.y * TILE_PX }}
                   onMouseEnter={handleEnter}
                   onMouseMove={handleMove}
                   onMouseLeave={handleLeave}
                   onClick={handleClick}
-                />
+                >
+                  <div className="d4orig-frame" />
+                  {cell.kind === 'socket' ? (
+                    board.glyph?.iconUrl ? (
+                      <div
+                        className="d4orig-glyph"
+                        style={{ backgroundImage: `url(${board.glyph.iconUrl})` }}
+                      />
+                    ) : (
+                      <div className="d4orig-empty-socket" />
+                    )
+                  ) : cell.iconIdx !== undefined ? (
+                    <div
+                      className="d4orig-icon"
+                      style={{ backgroundPositionX: `${-cell.iconIdx * 40}px` }}
+                    />
+                  ) : null}
+                </div>
               );
             })}
-          </g>
+          </div>
         );
       })}
     </>
@@ -294,7 +155,7 @@ const ParagonSvgScene: React.FC<{
 
 export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = ({ boards }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [transform, setTransform] = useState({ x: 0, y: 0, scale: 0.65 });
+  const [transform, setTransform] = useState({ x: 0, y: 0, scale: 0.25 });
   const [dragging, setDragging] = useState(false);
   const dragOriginRef = useRef({ mx: 0, my: 0, tx: 0, ty: 0 });
   const [hovered, setHovered] = useState<HoveredNodeInfo | null>(null);
@@ -310,18 +171,15 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
 
     for (const board of boards) {
       const w = board.gridWidth || 21;
-      const widthPx = w * CELL_STEP;
-      const heightPx = w * CELL_STEP;
-      const stride = widthPx + BOARD_GAP * 2;
-      const originX = board.posX * stride;
-      const originY = board.posY * stride;
+      const sizePx = w * TILE_PX;
+      const originX = board.posX * sizePx;
+      const originY = board.posY * sizePx;
 
-      minX = Math.min(minX, originX - 20);
-      minY = Math.min(minY, originY - 40);
-      maxX = Math.max(maxX, originX + widthPx + 20);
-      maxY = Math.max(maxY, originY + heightPx + 20);
+      minX = Math.min(minX, originX - 40);
+      minY = Math.min(minY, originY - 90);
+      maxX = Math.max(maxX, originX + sizePx + 40);
+      maxY = Math.max(maxY, originY + sizePx + 40);
 
-      // Build orthogonal active edges for glowing path
       const activeSet = new Set<string>();
       let socketCell: ResolvedParagonBoardCell | undefined;
       for (const c of board.cells) {
@@ -331,13 +189,13 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
       const activeEdges: { x1: number; y1: number; x2: number; y2: number }[] = [];
       for (const c of board.cells) {
         if (!c.active) continue;
-        const x1 = c.x * CELL_STEP + CELL_STEP / 2;
-        const y1 = c.y * CELL_STEP + CELL_STEP / 2;
+        const x1 = c.x * TILE_PX + TILE_PX / 2;
+        const y1 = c.y * TILE_PX + TILE_PX / 2;
         if (activeSet.has(`${c.x + 1},${c.y}`)) {
-          activeEdges.push({ x1, y1, x2: x1 + CELL_STEP, y2: y1 });
+          activeEdges.push({ x1, y1, x2: x1 + TILE_PX, y2: y1 });
         }
         if (activeSet.has(`${c.x},${c.y + 1}`)) {
-          activeEdges.push({ x1, y1, x2: x1, y2: y1 + CELL_STEP });
+          activeEdges.push({ x1, y1, x2: x1, y2: y1 + TILE_PX });
         }
       }
 
@@ -348,8 +206,7 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
         board,
         originX,
         originY,
-        widthPx,
-        heightPx,
+        sizePx,
         activeEdges,
         socketCell,
         glyphRadiusTiles,
@@ -359,8 +216,8 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
     if (!Number.isFinite(minX)) {
       minX = 0;
       minY = 0;
-      maxX = 500;
-      maxY = 500;
+      maxX = 1344;
+      maxY = 1344;
     }
     return {
       computedBoards: list,
@@ -375,7 +232,7 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
     const pad = 28;
     const scaleX = (rect.width - pad * 2) / Math.max(1, bounds.width);
     const scaleY = (rect.height - pad * 2) / Math.max(1, bounds.height);
-    const scale = Math.max(0.22, Math.min(1.15, Math.min(scaleX, scaleY)));
+    const scale = Math.max(0.12, Math.min(0.85, Math.min(scaleX, scaleY)));
     const cx = bounds.minX + bounds.width / 2;
     const cy = bounds.minY + bounds.height / 2;
     setTransform({
@@ -392,12 +249,12 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
       const target = computedBoards.find((b) => b.board.order === order);
       if (!el || !target) return;
       const rect = el.getBoundingClientRect();
-      const pad = 42;
-      const scaleX = (rect.width - pad * 2) / (target.widthPx + 30);
-      const scaleY = (rect.height - pad * 2) / (target.heightPx + 50);
-      const scale = Math.max(0.45, Math.min(1.45, Math.min(scaleX, scaleY)));
-      const cx = target.originX + target.widthPx / 2;
-      const cy = target.originY + target.heightPx / 2;
+      const pad = 34;
+      const scaleX = (rect.width - pad * 2) / (target.sizePx + 60);
+      const scaleY = (rect.height - pad * 2) / (target.sizePx + 100);
+      const scale = Math.max(0.24, Math.min(0.95, Math.min(scaleX, scaleY)));
+      const cx = target.originX + target.sizePx / 2;
+      const cy = target.originY + target.sizePx / 2;
       setTransform({
         scale,
         x: rect.width / 2 - cx * scale,
@@ -420,9 +277,9 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
     const rect = el.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
-    const factor = e.deltaY < 0 ? 1.14 : 0.88;
+    const factor = e.deltaY < 0 ? 1.15 : 0.87;
     setTransform((prev) => {
-      const nextScale = Math.max(0.2, Math.min(2.4, prev.scale * factor));
+      const nextScale = Math.max(0.1, Math.min(1.5, prev.scale * factor));
       const ratio = nextScale / prev.scale;
       return {
         scale: nextScale,
@@ -459,7 +316,7 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
     const cx = rect.width / 2;
     const cy = rect.height / 2;
     setTransform((prev) => {
-      const nextScale = Math.max(0.2, Math.min(2.4, prev.scale * mult));
+      const nextScale = Math.max(0.1, Math.min(1.5, prev.scale * mult));
       const ratio = nextScale / prev.scale;
       return {
         scale: nextScale,
@@ -470,14 +327,12 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
   };
 
   const activeTooltip = hovered || pinned;
-
-  // Keep tooltip safely inside viewport
   const tooltipStyle = useMemo<React.CSSProperties | undefined>(() => {
     if (!activeTooltip) return undefined;
     const winW = typeof window !== 'undefined' ? window.innerWidth : 1280;
     const winH = typeof window !== 'undefined' ? window.innerHeight : 800;
-    const left = Math.min(winW - 320, Math.max(12, activeTooltip.clientX + 16));
-    const top = Math.min(winH - 220, Math.max(12, activeTooltip.clientY + 14));
+    const left = Math.min(winW - 335, Math.max(12, activeTooltip.clientX + 18));
+    const top = Math.min(winH - 240, Math.max(12, activeTooltip.clientY + 14));
     return { left, top };
   }, [activeTooltip]);
 
@@ -503,11 +358,11 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
         </div>
 
         <div className="interactive-zoom-controls">
-          <button className="btn btn-ghost" style={{ padding: '4px 8px' }} onClick={() => zoomStep(0.82)} title="Alejar">
+          <button className="btn btn-ghost" style={{ padding: '4px 8px' }} onClick={() => zoomStep(0.8)} title="Alejar">
             <ZoomOut size={14} />
           </button>
           <span className="zoom-readout">{Math.round(transform.scale * 100)}%</span>
-          <button className="btn btn-ghost" style={{ padding: '4px 8px' }} onClick={() => zoomStep(1.22)} title="Acercar">
+          <button className="btn btn-ghost" style={{ padding: '4px 8px' }} onClick={() => zoomStep(1.25)} title="Acercar">
             <ZoomIn size={14} />
           </button>
         </div>
@@ -515,22 +370,25 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
 
       <div
         ref={containerRef}
-        className={`interactive-canvas-viewport ${dragging ? 'dragging' : ''}`}
+        className={`interactive-canvas-viewport d4orig-paragon-viewport ${dragging ? 'dragging' : ''}`}
         onWheel={handleWheel}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
       >
-        <svg className="interactive-svg-root" width="100%" height="100%">
-          <g transform={`translate(${transform.x}, ${transform.y}) scale(${transform.scale})`}>
-            <ParagonSvgScene
-              computedBoards={computedBoards}
-              onHoverCell={setHovered}
-              onPinCell={setPinned}
-            />
-          </g>
-        </svg>
+        <div
+          className="d4orig-transform-layer"
+          style={{
+            transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`,
+          }}
+        >
+          <ParagonBoardsScene
+            computedBoards={computedBoards}
+            onHoverCell={setHovered}
+            onPinCell={setPinned}
+          />
+        </div>
 
         <div className="canvas-hint">
           Arrastra para mover · Rueda del ratón para zoom · Pasa el cursor sobre cualquier nodo
@@ -539,7 +397,7 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
 
       {activeTooltip && tooltipStyle && (
         <div
-          className={`d4-floating-tooltip kind-${activeTooltip.cell.kind}`}
+          className={`d4-floating-tooltip d4orig-tooltip kind-${activeTooltip.cell.kind}`}
           style={tooltipStyle}
         >
           <div className="d4-tt-header">

@@ -16,6 +16,7 @@ interface RawGameData {
   paragonGlyphAffixes?: Record<string, any>;
   powerTables?: Record<string, number[]>;
   attributeFormulas?: Record<string, any>;
+  icons?: { paragon?: number[] };
   attributes?: Record<string, any>;
   classes?: Record<string, any>;
   mercenaries?: Record<string, any>;
@@ -155,6 +156,8 @@ export interface ResolvedTreeGraph {
   title: string;
   subtitle?: string;
   iconUrl?: string | null;
+  theme?: 'skill' | 'mercenary' | 'warplan';
+  classSlug?: string;
   totalPoints: number;
   nodes: ResolvedTreeGraphNode[];
   edges: ResolvedTreeGraphEdge[];
@@ -171,8 +174,9 @@ export interface ResolvedSkillTreeStep {
 export interface ResolvedParagonBoardCell {
   x: number;
   y: number;
-  kind: 'normal' | 'magic' | 'rare' | 'legendary' | 'socket' | 'gate';
+  kind: 'start' | 'normal' | 'magic' | 'rare' | 'legendary' | 'socket' | 'gate';
   active: boolean;
+  iconIdx?: number;
   name?: string;
   stats?: string[];
 }
@@ -396,6 +400,10 @@ function slimCoreGameData(raw: RawGameData): RawGameData {
     if (!nv || typeof nv !== 'object') continue;
     const entry: Record<string, any> = { rarity: nv.rarity };
     if (nv.power) entry.power = nv.power;
+    if (nv.iconMask !== undefined) entry.iconMask = nv.iconMask;
+    if (nv.start) entry.start = true;
+    if (nv.gate) entry.gate = true;
+    if (nv.socket) entry.socket = true;
     if (Array.isArray(nv.attributes) && nv.attributes.length > 0) {
       entry.attributes = nv.attributes.map((a: any) => {
         const sa: Record<string, any> = { id: a.id };
@@ -441,7 +449,7 @@ function slimCoreGameData(raw: RawGameData): RawGameData {
   }
 
   const slimWarPlans = Array.isArray(raw.warPlans)
-    ? raw.warPlans.map((w: any) => ({ icon: w?.icon, tree: w?.tree }))
+    ? raw.warPlans.map((w: any) => ({ icon: w?.icon, rootIcon: w?.rootIcon, tree: w?.tree }))
     : undefined;
 
   const slimSkillTags: Record<string, any> = {};
@@ -465,6 +473,7 @@ function slimCoreGameData(raw: RawGameData): RawGameData {
     warPlans: slimWarPlans,
     powerTables: raw.powerTables,
     attributeFormulas: slimParagonFormulas,
+    icons: Array.isArray(raw.icons?.paragon) ? { paragon: raw.icons.paragon } : undefined,
     attributes: raw.attributes,
     skillTags: slimSkillTags,
   };
@@ -1414,7 +1423,7 @@ export class D4GameDatabase {
   }
 
   private async loadCoreData(forceRefresh: boolean): Promise<void> {
-    const cacheKey = 'data_min_slim_v4';
+    const cacheKey = 'data_min_slim_v5';
     const age = Date.now() - this.cache.getMtimeMs('gamedb', cacheKey);
     const cached = this.cache.readJson<RawGameData>('gamedb', cacheKey);
 
@@ -2258,7 +2267,15 @@ export class D4GameDatabase {
     treeKey: string,
     nodeIds: number[],
     lang: GameLanguage,
-    meta: { id: string; title: string; subtitle?: string; iconUrl?: string | null },
+    meta: {
+      id: string;
+      title: string;
+      subtitle?: string;
+      iconUrl?: string | null;
+      rootIconUrl?: string | null;
+      theme?: 'skill' | 'mercenary' | 'warplan';
+      classSlug?: string;
+    },
     activeModsByPower?: Map<string, Set<number>>
   ): ResolvedTreeGraph | undefined {
     const tree = this.rawData?.skillTrees?.[treeKey];
@@ -2290,7 +2307,7 @@ export class D4GameDatabase {
           name: meta.title,
           description: meta.subtitle || '',
           ranks: 1,
-          iconUrl: meta.iconUrl || null,
+          iconUrl: meta.rootIconUrl || meta.iconUrl || null,
         });
         continue;
       }
@@ -2381,6 +2398,8 @@ export class D4GameDatabase {
       title: meta.title,
       subtitle: meta.subtitle,
       iconUrl: meta.iconUrl,
+      theme: meta.theme,
+      classSlug: meta.classSlug,
       totalPoints: nodeIds.length,
       nodes: graphNodes,
       edges,
@@ -2431,6 +2450,10 @@ export class D4GameDatabase {
 
     const treeKey = this.findClassTreeKey(profile.class);
     if (!treeKey) return { steps: [], latestRankMap, latestModsMap };
+    const clsMeta = this.rawData?.classes?.[String(profile.class)];
+    const classSlug = clsMeta?.name
+      ? String(clsMeta.name).toLowerCase()
+      : treeKey.replace(/_NEW$/i, '').toLowerCase();
 
     const steps: ResolvedSkillTreeStep[] = [];
     for (const rawStep of st.steps) {
@@ -2441,7 +2464,7 @@ export class D4GameDatabase {
         treeKey,
         rawStep.data,
         lang,
-        { id: `skilltree-${treeKey}-${steps.length}`, title: stepName },
+        { id: `skilltree-${treeKey}-${steps.length}`, title: stepName, theme: 'skill', classSlug },
         resolved.activeModsByPower
       );
       steps.push({
@@ -2562,6 +2585,11 @@ export class D4GameDatabase {
         let legendaryNode: ResolvedParagonBoard['legendaryNode'] | undefined;
         const rareNodesSet = new Set<string>();
         const cells: ResolvedParagonBoardCell[] = [];
+        const paragonIconsArr: number[] = this.rawData?.icons?.paragon || [];
+        const iconIdxByMask = new Map<number, number>();
+        for (let i = 0; i < paragonIconsArr.length; i++) {
+          iconIdxByMask.set(paragonIconsArr[i], i);
+        }
 
         for (let cellIdx = 0; cellIdx < rawNodes.length; cellIdx++) {
           const nodeKey = rawNodes[cellIdx];
@@ -2575,16 +2603,22 @@ export class D4GameDatabase {
           const rarityNum = typeof nodeDef?.rarity === 'number' ? nodeDef.rarity : 0;
 
           let kind: ResolvedParagonBoardCell['kind'] = 'normal';
-          if (nodeKey === 'Generic_Socket' || /Socket/i.test(nodeKey)) kind = 'socket';
-          else if (nodeKey === 'Generic_Gate' || /Gate/i.test(nodeKey)) kind = 'gate';
+          if (nodeDef?.start || /^StartNode/i.test(nodeKey)) kind = 'start';
+          else if (nodeDef?.socket || nodeKey === 'Generic_Socket' || /Socket/i.test(nodeKey)) kind = 'socket';
+          else if (nodeDef?.gate || nodeKey === 'Generic_Gate' || /Gate/i.test(nodeKey)) kind = 'gate';
           else if (rarityNum === 4 || /Legendary/i.test(nodeKey)) kind = 'legendary';
           else if (rarityNum === 3 || /Rare/i.test(nodeKey)) kind = 'rare';
           else if (rarityNum === 2 || /Magic/i.test(nodeKey)) kind = 'magic';
 
+          const iconIdx =
+            typeof nodeDef?.iconMask === 'number' ? iconIdxByMask.get(nodeDef.iconMask) : undefined;
+
           let cellName = '';
           let cellStats: string[] | undefined;
 
-          if (kind === 'legendary') {
+          if (kind === 'start') {
+            cellName = lang === 'eses' ? 'Nodo Inicial' : 'Starting Node';
+          } else if (kind === 'legendary') {
             const powerKey: string | undefined = nodeDef?.power;
             const powerStr = powerKey ? strings?.skills?.[powerKey] : null;
             const lName = cleanGenderTags(nodeStr?.name || powerStr?.name) || humanizeKey(nodeKey);
@@ -2627,7 +2661,8 @@ export class D4GameDatabase {
             x: rx,
             y: ry,
             kind,
-            active,
+            active: active || kind === 'start',
+            iconIdx,
             name: cellName,
             stats: cellStats && cellStats.length > 0 ? cellStats : undefined,
           });
@@ -2697,6 +2732,7 @@ export class D4GameDatabase {
           id: `merc-${primaryMercKey}`,
           title: primaryName || humanizeKey(primaryMercKey),
           subtitle: lang === 'eses' ? 'Mercenario Contratado' : 'Hired Mercenary',
+          theme: 'mercenary',
         });
       }
     }
@@ -2848,6 +2884,8 @@ export class D4GameDatabase {
         title: cleanGenderTags(wpStr?.name) || humanizeKey(wpDef.tree),
         subtitle: lang === 'eses' ? 'Plan de Guerra' : 'War Plan',
         iconUrl: iconUrl(wpDef.icon),
+        rootIconUrl: iconUrl(wpDef.rootIcon || wpDef.icon),
+        theme: 'warplan',
       });
       if (g && g.nodes.length > 0) graphs.push(g);
     });

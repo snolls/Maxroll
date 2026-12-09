@@ -14,41 +14,96 @@ interface HoveredTreeNode {
   clientY: number;
 }
 
-const KIND_META: Record<ResolvedTreeGraphNode['kind'], { label: string; color: string; radius: number }> = {
-  root: { label: 'Núcleo', color: '#f5c76b', radius: 22 },
-  active: { label: 'Habilidad Activa', color: '#f97316', radius: 22 },
-  upgrade: { label: 'Mejora / Modificador', color: '#e0a94c', radius: 17 },
-  passive: { label: 'Habilidad Pasiva', color: '#38bdf8', radius: 17 },
+const KIND_META: Record<ResolvedTreeGraphNode['kind'], { label: string; color: string }> = {
+  root: { label: 'Núcleo', color: '#f5c76b' },
+  active: { label: 'Habilidad Activa', color: '#fb923c' },
+  upgrade: { label: 'Mejora / Modificador', color: '#e0a94c' },
+  passive: { label: 'Habilidad Pasiva', color: '#60a5fa' },
 };
 
-const TreeSvgScene: React.FC<{
+const CLASS_BG_URLS: Record<string, string> = {
+  barbarian: 'https://assets-ng.maxroll.gg/d4-tools/static/media/bg-barbarian.84d5d99b.webp',
+  druid: 'https://assets-ng.maxroll.gg/d4-tools/static/media/bg-druid.398ff31a.webp',
+  necromancer: 'https://assets-ng.maxroll.gg/d4-tools/static/media/bg-necromancer.dbf5f90b.webp',
+  paladin: 'https://assets-ng.maxroll.gg/d4-tools/static/media/bg-paladin.068c82b8.webp',
+  rogue: 'https://assets-ng.maxroll.gg/d4-tools/static/media/bg-rogue.7467680f.webp',
+  sorcerer: 'https://assets-ng.maxroll.gg/d4-tools/static/media/bg-sorcerer.0edde011.webp',
+  spiritborn: 'https://assets-ng.maxroll.gg/d4-tools/static/media/bg-spiritborn.e5cc383f.webp',
+  warlock: 'https://assets-ng.maxroll.gg/d4-tools/static/media/bg-warlock.58c6a647.webp',
+};
+
+function getTreeNodeClass(node: ResolvedTreeGraphNode, theme: 'skill' | 'mercenary' | 'warplan'): string {
+  const isActive = node.ranks > 0 || node.kind === 'root';
+  const parts = ['d4orig-tree-node'];
+  if (isActive) parts.push('d4orig-active');
+
+  if (theme === 'mercenary') {
+    if (node.kind === 'root') parts.push('d4orig-merc-root');
+    else if (node.kind === 'active') parts.push('d4orig-merc-skill');
+    else parts.push('d4orig-merc-passive');
+  } else if (theme === 'warplan') {
+    if (node.kind === 'root') parts.push('d4orig-root');
+    else if (node.kind === 'upgrade') parts.push('d4orig-war-choice');
+    else parts.push('d4orig-war');
+  } else {
+    if (node.kind === 'root') parts.push('d4orig-root');
+    else if (node.kind === 'active') parts.push('d4orig-skill');
+    else if (node.kind === 'upgrade') parts.push('d4orig-mod');
+    else parts.push('d4orig-passive');
+  }
+  return parts.join(' ');
+}
+
+const TreeGraphScene: React.FC<{
   nodes: ResolvedTreeGraphNode[];
   edges: { pathD: string; active: boolean }[];
+  theme: 'skill' | 'mercenary' | 'warplan';
+  svgBounds: { minX: number; minY: number; width: number; height: number };
   onHoverNode: (info: HoveredTreeNode | null) => void;
   onPinNode: (info: HoveredTreeNode) => void;
-}> = React.memo(({ nodes, edges, onHoverNode, onPinNode }) => {
+}> = React.memo(({ nodes, edges, theme, svgBounds, onHoverNode, onPinNode }) => {
   return (
     <>
-      <g style={{ pointerEvents: 'none' }}>
+      <svg
+        className="d4orig-tree-edges-svg"
+        style={{
+          left: svgBounds.minX,
+          top: svgBounds.minY,
+          width: svgBounds.width,
+          height: svgBounds.height,
+        }}
+        viewBox={`${svgBounds.minX} ${svgBounds.minY} ${svgBounds.width} ${svgBounds.height}`}
+      >
         {edges.map((e, idx) => (
           <path
             key={idx}
             d={e.pathD}
             fill="none"
-            stroke={e.active ? '#e0a94c' : '#352f47'}
-            strokeWidth={e.active ? 3.5 : 1.6}
+            stroke={e.active ? '#c9322c' : '#3a3448'}
+            strokeWidth={e.active ? 8 : 4}
             strokeLinecap="round"
             strokeLinejoin="round"
-            opacity={e.active ? 0.92 : 0.55}
+            opacity={e.active ? 0.95 : 0.65}
           />
         ))}
-      </g>
+        {edges
+          .filter((e) => e.active)
+          .map((e, idx) => (
+            <path
+              key={`glow-${idx}`}
+              d={e.pathD}
+              fill="none"
+              stroke="#f59e0b"
+              strokeWidth={2.5}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity={0.85}
+            />
+          ))}
+      </svg>
 
       {nodes.map((node) => {
-        const meta = KIND_META[node.kind] || KIND_META.passive;
         const isActive = node.ranks > 0 || node.kind === 'root';
-        const r = meta.radius;
-
         const handleEnter = (ev: React.MouseEvent) =>
           onHoverNode({ node, clientX: ev.clientX, clientY: ev.clientY });
         const handleMove = (ev: React.MouseEvent) =>
@@ -59,111 +114,39 @@ const TreeSvgScene: React.FC<{
           onPinNode({ node, clientX: ev.clientX, clientY: ev.clientY });
         };
 
-        const stroke = isActive ? meta.color : '#47405c';
-        const fill = isActive ? '#1c1728' : '#110e19';
-
         return (
-          <g
+          <div
             key={node.key}
-            transform={`translate(${node.x}, ${node.y})`}
-            className="tree-node-hit"
-            opacity={isActive ? 1 : 0.48}
+            className={getTreeNodeClass(node, theme)}
+            style={{ left: node.x, top: node.y }}
             onMouseEnter={handleEnter}
             onMouseMove={handleMove}
             onMouseLeave={handleLeave}
             onClick={handleClick}
           >
-            {node.kind === 'active' ? (
-              <rect
-                x={-r}
-                y={-r}
-                width={r * 2}
-                height={r * 2}
-                rx={6}
-                fill={fill}
-                stroke={stroke}
-                strokeWidth={isActive ? 2.6 : 1.4}
-              />
-            ) : node.kind === 'upgrade' ? (
-              <polygon
-                points={`0,${-r - 2} ${r + 2},0 0,${r + 2} ${-r - 2},0`}
-                fill={fill}
-                stroke={stroke}
-                strokeWidth={isActive ? 2.4 : 1.3}
-              />
-            ) : (
-              <circle
-                cx={0}
-                cy={0}
-                r={r}
-                fill={fill}
-                stroke={stroke}
-                strokeWidth={isActive ? 2.4 : 1.3}
-              />
-            )}
-
             {node.iconUrl ? (
-              <image
-                href={node.iconUrl}
-                x={-r + 4}
-                y={-r + 4}
-                width={(r - 4) * 2}
-                height={(r - 4) * 2}
-                preserveAspectRatio="xMidYMid slice"
-                style={{ pointerEvents: 'none' }}
+              <div
+                className="d4orig-tree-icon"
+                style={{ backgroundImage: `url(${node.iconUrl})` }}
               />
             ) : (
-              <text
-                x={0}
-                y={4}
-                textAnchor="middle"
-                fill={isActive ? meta.color : '#8b829e'}
-                fontSize={10.5}
-                fontWeight={800}
-                style={{ pointerEvents: 'none', userSelect: 'none' }}
-              >
+              <div className="d4orig-tree-icon d4orig-tree-fallback">
                 {node.name.slice(0, 3).toUpperCase()}
-              </text>
+              </div>
             )}
 
-            {/* Rank pill */}
             {node.ranks > 0 && node.kind !== 'root' && (
-              <g transform={`translate(0, ${r + 8})`} style={{ pointerEvents: 'none' }}>
-                <rect x={-18} y={-8} width={36} height={15} rx={4} fill="#0c0a12" stroke={meta.color} strokeWidth={1} />
-                <text
-                  x={0}
-                  y={3}
-                  textAnchor="middle"
-                  fill="#f5c76b"
-                  fontSize={9.5}
-                  fontWeight={800}
-                >
-                  {node.maxRanks ? `${node.ranks}/${node.maxRanks}` : `${node.ranks}`}
-                </text>
-              </g>
+              <div className="d4orig-tree-rank">
+                {node.maxRanks ? `${node.ranks}/${node.maxRanks}` : `${node.ranks}`}
+              </div>
             )}
 
-            {/* Short name label below allocated nodes */}
             {isActive && (
-              <text
-                x={0}
-                y={node.ranks > 0 && node.kind !== 'root' ? r + 27 : r + 15}
-                textAnchor="middle"
-                fill="#f3f1f6"
-                fontSize={10}
-                fontWeight={700}
-                style={{
-                  pointerEvents: 'none',
-                  userSelect: 'none',
-                  paintOrder: 'stroke',
-                  stroke: '#0a090d',
-                  strokeWidth: 3,
-                }}
-              >
-                {node.name.length > 22 ? `${node.name.slice(0, 20)}…` : node.name}
-              </text>
+              <div className="d4orig-tree-label">
+                {node.name.length > 24 ? `${node.name.slice(0, 22)}…` : node.name}
+              </div>
             )}
-          </g>
+          </div>
         );
       })}
     </>
@@ -177,26 +160,29 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [allocatedOnly, setAllocatedOnly] = useState(defaultAllocatedOnly);
-  const [transform, setTransform] = useState({ x: 0, y: 0, scale: 0.7 });
+  const [transform, setTransform] = useState({ x: 0, y: 0, scale: 0.45 });
   const [dragging, setDragging] = useState(false);
   const dragOriginRef = useRef({ mx: 0, my: 0, tx: 0, ty: 0 });
   const [hovered, setHovered] = useState<HoveredTreeNode | null>(null);
   const [pinned, setPinned] = useState<HoveredTreeNode | null>(null);
 
-  // Normalize Blizzard coordinates (typically -4500..4500) to crisp SVG pixel coordinates
-  const { scaledNodes, scaledEdges, bounds, allocatedBounds } = useMemo(() => {
+  const theme: 'skill' | 'mercenary' | 'warplan' = graph.theme || 'skill';
+
+  const { scaledNodes, scaledEdges, bounds, allocatedBounds, svgBounds } = useMemo(() => {
     const rawNodes = graph.nodes;
     if (rawNodes.length === 0) {
+      const empty = { minX: 0, minY: 0, width: 600, height: 400 };
       return {
         scaledNodes: [] as ResolvedTreeGraphNode[],
         scaledEdges: [] as { pathD: string; active: boolean }[],
-        bounds: { minX: 0, minY: 0, width: 400, height: 300 },
-        allocatedBounds: { minX: 0, minY: 0, width: 400, height: 300 },
+        bounds: empty,
+        allocatedBounds: empty,
+        svgBounds: empty,
       };
     }
 
-    // Determine natural spacing so nodes never overlap (target ~78px between nearest neighbors)
-    const coordScale = 0.22;
+    // Native Blizzard coordinate scaling matching 100px/120px Blizzard node frames
+    const coordScale = theme === 'skill' ? 0.36 : theme === 'warplan' ? 0.36 : 0.32;
 
     const byKey = new Map<string, ResolvedTreeGraphNode>();
     const allNodes: ResolvedTreeGraphNode[] = rawNodes.map((n) => {
@@ -214,7 +200,6 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
       for (const n of allNodes) {
         if (n.ranks > 0 || n.kind === 'root') visibleKeys.add(n.key);
       }
-      // Include immediate neighbors of active edges so tree structure stays connected
       for (const e of graph.edges) {
         if (e.active) {
           visibleKeys.add(e.from);
@@ -249,23 +234,25 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
       let maxX = -Infinity;
       let maxY = -Infinity;
       for (const n of list) {
-        minX = Math.min(minX, n.x - 60);
-        minY = Math.min(minY, n.y - 50);
-        maxX = Math.max(maxX, n.x + 60);
-        maxY = Math.max(maxY, n.y + 65);
+        minX = Math.min(minX, n.x - 110);
+        minY = Math.min(minY, n.y - 110);
+        maxX = Math.max(maxX, n.x + 110);
+        maxY = Math.max(maxY, n.y + 130);
       }
-      if (!Number.isFinite(minX)) return { minX: 0, minY: 0, width: 400, height: 300 };
-      return { minX, minY, width: Math.max(200, maxX - minX), height: Math.max(160, maxY - minY) };
+      if (!Number.isFinite(minX)) return { minX: 0, minY: 0, width: 600, height: 400 };
+      return { minX, minY, width: Math.max(300, maxX - minX), height: Math.max(240, maxY - minY) };
     };
 
     const allocOnly = filteredNodes.filter((n) => n.ranks > 0 || n.kind === 'root');
+    const fullBox = computeBox(filteredNodes);
     return {
       scaledNodes: filteredNodes,
       scaledEdges: filteredEdges,
-      bounds: computeBox(filteredNodes),
+      bounds: fullBox,
       allocatedBounds: computeBox(allocOnly.length > 0 ? allocOnly : filteredNodes),
+      svgBounds: fullBox,
     };
-  }, [graph, allocatedOnly]);
+  }, [graph, allocatedOnly, theme]);
 
   const fitBox = useCallback((box: { minX: number; minY: number; width: number; height: number }) => {
     const el = containerRef.current;
@@ -274,7 +261,7 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
     const pad = 28;
     const scaleX = (rect.width - pad * 2) / Math.max(1, box.width);
     const scaleY = (rect.height - pad * 2) / Math.max(1, box.height);
-    const scale = Math.max(0.22, Math.min(1.25, Math.min(scaleX, scaleY)));
+    const scale = Math.max(0.14, Math.min(0.95, Math.min(scaleX, scaleY)));
     const cx = box.minX + box.width / 2;
     const cy = box.minY + box.height / 2;
     setTransform({
@@ -286,7 +273,6 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
 
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
-      // For huge skill trees, initially frame allocated branch nicely; for small trees frame everything
       fitBox(graph.nodes.length > 60 && !allocatedOnly ? allocatedBounds : bounds);
     });
     return () => cancelAnimationFrame(raf);
@@ -301,7 +287,7 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
     const my = e.clientY - rect.top;
     const factor = e.deltaY < 0 ? 1.15 : 0.87;
     setTransform((prev) => {
-      const nextScale = Math.max(0.18, Math.min(2.5, prev.scale * factor));
+      const nextScale = Math.max(0.12, Math.min(1.6, prev.scale * factor));
       const ratio = nextScale / prev.scale;
       return {
         scale: nextScale,
@@ -338,7 +324,7 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
     const cx = rect.width / 2;
     const cy = rect.height / 2;
     setTransform((prev) => {
-      const nextScale = Math.max(0.18, Math.min(2.5, prev.scale * mult));
+      const nextScale = Math.max(0.12, Math.min(1.6, prev.scale * mult));
       const ratio = nextScale / prev.scale;
       return {
         scale: nextScale,
@@ -348,12 +334,17 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
     });
   };
 
+  const bgImageUrl =
+    theme === 'skill' && graph.classSlug && CLASS_BG_URLS[graph.classSlug]
+      ? CLASS_BG_URLS[graph.classSlug]
+      : 'https://assets-ng.maxroll.gg/d4-tools/static/media/gothic-bg.69e54381.webp';
+
   const activeTooltip = hovered || pinned;
   const tooltipStyle = useMemo<React.CSSProperties | undefined>(() => {
     if (!activeTooltip) return undefined;
     const winW = typeof window !== 'undefined' ? window.innerWidth : 1280;
     const winH = typeof window !== 'undefined' ? window.innerHeight : 800;
-    const left = Math.min(winW - 350, Math.max(12, activeTooltip.clientX + 16));
+    const left = Math.min(winW - 350, Math.max(12, activeTooltip.clientX + 18));
     const top = Math.min(winH - 260, Math.max(12, activeTooltip.clientY + 14));
     return { left, top };
   }, [activeTooltip]);
@@ -377,11 +368,11 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
         </div>
 
         <div className="interactive-zoom-controls">
-          <button className="btn btn-ghost" style={{ padding: '4px 8px' }} onClick={() => zoomStep(0.82)} title="Alejar">
+          <button className="btn btn-ghost" style={{ padding: '4px 8px' }} onClick={() => zoomStep(0.8)} title="Alejar">
             <ZoomOut size={14} />
           </button>
           <span className="zoom-readout">{Math.round(transform.scale * 100)}%</span>
-          <button className="btn btn-ghost" style={{ padding: '4px 8px' }} onClick={() => zoomStep(1.22)} title="Acercar">
+          <button className="btn btn-ghost" style={{ padding: '4px 8px' }} onClick={() => zoomStep(1.25)} title="Acercar">
             <ZoomIn size={14} />
           </button>
         </div>
@@ -389,24 +380,32 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
 
       <div
         ref={containerRef}
-        className={`interactive-canvas-viewport ${dragging ? 'dragging' : ''}`}
-        style={{ height }}
+        className={`interactive-canvas-viewport d4orig-tree-viewport ${dragging ? 'dragging' : ''}`}
+        style={{
+          height,
+          backgroundImage: `radial-gradient(ellipse at center, rgba(10, 8, 15, 0.25), rgba(8, 7, 12, 0.88)), url(${bgImageUrl})`,
+        }}
         onWheel={handleWheel}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
       >
-        <svg className="interactive-svg-root" width="100%" height="100%">
-          <g transform={`translate(${transform.x}, ${transform.y}) scale(${transform.scale})`}>
-            <TreeSvgScene
-              nodes={scaledNodes}
-              edges={scaledEdges}
-              onHoverNode={setHovered}
-              onPinNode={setPinned}
-            />
-          </g>
-        </svg>
+        <div
+          className="d4orig-transform-layer"
+          style={{
+            transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`,
+          }}
+        >
+          <TreeGraphScene
+            nodes={scaledNodes}
+            edges={scaledEdges}
+            theme={theme}
+            svgBounds={svgBounds}
+            onHoverNode={setHovered}
+            onPinNode={setPinned}
+          />
+        </div>
 
         <div className="canvas-hint">
           Arrastra para mover · Rueda para zoom · Pasa el cursor sobre cualquier nodo para ver su descripción
@@ -414,7 +413,7 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
       </div>
 
       {activeTooltip && tooltipStyle && (
-        <div className="d4-floating-tooltip" style={tooltipStyle}>
+        <div className="d4-floating-tooltip d4orig-tooltip" style={tooltipStyle}>
           <div className="d4-tt-header">
             {activeTooltip.node.iconUrl && (
               <img src={activeTooltip.node.iconUrl} alt={activeTooltip.node.name} className="d4-tt-icon" />

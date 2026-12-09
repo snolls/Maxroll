@@ -184,6 +184,8 @@ export interface ResolvedTreeGraph {
   title: string;
   subtitle?: string;
   iconUrl?: string | null;
+  theme?: 'skill' | 'mercenary' | 'warplan';
+  classSlug?: string;
   totalPoints: number;
   nodes: ResolvedTreeGraphNode[];
   edges: ResolvedTreeGraphEdge[];
@@ -200,8 +202,9 @@ export interface ResolvedSkillTreeStep {
 export interface ResolvedParagonBoardCell {
   x: number;
   y: number;
-  kind: 'normal' | 'magic' | 'rare' | 'legendary' | 'socket' | 'gate';
+  kind: 'start' | 'normal' | 'magic' | 'rare' | 'legendary' | 'socket' | 'gate';
   active: boolean;
+  iconIdx?: number;
   name?: string;
   stats?: string[];
 }

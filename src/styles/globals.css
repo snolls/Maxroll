@@ -2034,3 +2034,372 @@ input {
   object-fit: contain;
   border-radius: 4px;
 }
+
+/* ============================================================
+   Original Blizzard / Maxroll.gg Paragon & Tree Board Assets
+   ============================================================ */
+.d4orig-paragon-viewport {
+  background-image: url('https://assets-ng.maxroll.gg/d4-tools/static/media/background.29cc59b6.webp');
+  background-size: cover;
+  background-position: center;
+}
+
+.d4orig-tree-viewport {
+  background-size: cover;
+  background-position: center;
+}
+
+.d4orig-transform-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+/* Paragon Board (21x21 @ 64px = 1344x1344px) */
+.d4orig-paragon-board {
+  position: absolute;
+  background-image: url('https://assets-ng.maxroll.gg/d4-tools/static/media/board-background.824c6d84.webp');
+  background-size: 100% 100%;
+  box-shadow: inset 0 0 18px rgba(255, 0, 0, 0.45), 0 0 28px rgba(0, 0, 0, 0.8);
+  contain: layout style;
+}
+
+.d4orig-board-banner {
+  position: absolute;
+  top: -46px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 20px;
+  border-radius: 8px;
+  background: rgba(14, 11, 20, 0.92);
+  border: 2px solid rgba(224, 169, 76, 0.55);
+  color: #f5c76b;
+  font-size: 24px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 10;
+  text-shadow: 0 2px 4px #000;
+}
+
+.d4orig-board-banner span {
+  color: #d6d0e4;
+  font-weight: 600;
+}
+
+.d4orig-paragon-overlay-svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.d4orig-node {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  background-image: url('https://assets-ng.maxroll.gg/d4-tools/static/media/tiles.90b5ae65.webp');
+  background-position: 0 0;
+  cursor: pointer;
+}
+
+.d4orig-node::before {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-image: url('https://assets-ng.maxroll.gg/d4-tools/static/media/tiles.90b5ae65.webp');
+  background-position: -136px 0;
+}
+
+.d4orig-node.d4orig-start::before,
+.d4orig-node.d4orig-gate::before,
+.d4orig-node.d4orig-r3::before,
+.d4orig-node.d4orig-r4::before {
+  content: '';
+}
+
+.d4orig-node.d4orig-r4::before {
+  background-position-x: -204px;
+}
+
+.d4orig-node .d4orig-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background-image: url('https://assets-ng.maxroll.gg/d4-tools/static/media/tiles.90b5ae65.webp');
+  background-position: 0 -136px;
+}
+
+.d4orig-node.d4orig-r2 .d4orig-frame {
+  background-position-x: -68px;
+}
+
+.d4orig-node.d4orig-r3 .d4orig-frame {
+  background-position-x: -136px;
+}
+
+.d4orig-node.d4orig-r4 .d4orig-frame {
+  background-position-x: -204px;
+}
+
+.d4orig-node.d4orig-gate .d4orig-frame {
+  background-position-x: -272px;
+}
+
+.d4orig-node.d4orig-start .d4orig-frame {
+  background-position: -340px 0 !important;
+}
+
+.d4orig-node.d4orig-socket .d4orig-frame {
+  background-position-x: -408px;
+}
+
+.d4orig-node .d4orig-icon {
+  position: absolute;
+  inset: 12px;
+  z-index: 3;
+  background-image: url('https://assets-ng.maxroll.gg/d4-tools/static/media/paragon.1fd1b576.webp');
+  background-size: auto 200px;
+  background-position-y: 0;
+  pointer-events: none;
+}
+
+.d4orig-node .d4orig-glyph {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.d4orig-node .d4orig-empty-socket {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  background-image: url('https://assets-ng.maxroll.gg/d4-tools/static/media/tiles.90b5ae65.webp');
+  background-position: -408px 0;
+  pointer-events: none;
+}
+
+.d4orig-node.d4orig-active .d4orig-frame,
+.d4orig-node:hover .d4orig-frame {
+  z-index: 6;
+  background-position-y: -68px;
+}
+
+.d4orig-node.d4orig-active .d4orig-icon,
+.d4orig-node:hover .d4orig-icon {
+  z-index: 7;
+  background-position-y: -40px;
+}
+
+.d4orig-node.d4orig-active.d4orig-r2 .d4orig-icon,
+.d4orig-node:hover.d4orig-r2 .d4orig-icon {
+  background-position-y: -80px;
+}
+
+.d4orig-node.d4orig-active.d4orig-r3 .d4orig-icon,
+.d4orig-node:hover.d4orig-r3 .d4orig-icon {
+  background-position-y: -120px;
+}
+
+.d4orig-node.d4orig-active.d4orig-r4 .d4orig-icon,
+.d4orig-node:hover.d4orig-r4 .d4orig-icon {
+  background-position-y: -160px;
+}
+
+/* Original Blizzard TreeGraph Node Frames (Skill Tree, Mercenaries, War Plans) */
+.d4orig-tree-edges-svg {
+  position: absolute;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.d4orig-tree-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background-image: url('https://assets-ng.maxroll.gg/d4-tools/static/media/frames.2e77453f.webp');
+  background-repeat: no-repeat;
+  z-index: 1;
+  cursor: pointer;
+}
+
+.d4orig-tree-node .d4orig-tree-icon {
+  position: absolute;
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: brightness(48%);
+  pointer-events: none;
+}
+
+.d4orig-tree-node.d4orig-active .d4orig-tree-icon,
+.d4orig-tree-node:hover .d4orig-tree-icon {
+  filter: none;
+}
+
+.d4orig-tree-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+  color: #f5c76b;
+}
+
+/* Skill Tree Node Sprites */
+.d4orig-tree-node.d4orig-root {
+  width: 140px;
+  height: 140px;
+  background-position: 0 0;
+}
+.d4orig-tree-node.d4orig-root.d4orig-active {
+  background-position-x: -140px;
+}
+.d4orig-tree-node.d4orig-root .d4orig-tree-icon {
+  inset: 32px;
+}
+
+.d4orig-tree-node.d4orig-skill {
+  width: 100px;
+  height: 100px;
+  background-position: 0 -140px;
+}
+.d4orig-tree-node.d4orig-skill.d4orig-active {
+  background-position-x: -200px;
+}
+.d4orig-tree-node.d4orig-skill .d4orig-tree-icon {
+  inset: 26px;
+}
+
+.d4orig-tree-node.d4orig-mod {
+  width: 60px;
+  height: 60px;
+  background-position: 0 -240px;
+}
+.d4orig-tree-node.d4orig-mod.d4orig-active {
+  background-position-x: -120px;
+}
+.d4orig-tree-node.d4orig-mod .d4orig-tree-icon {
+  inset: 12px;
+  -webkit-mask-image: url('https://assets-ng.maxroll.gg/d4-tools/static/media/frames.2e77453f.webp');
+  mask-image: url('https://assets-ng.maxroll.gg/d4-tools/static/media/frames.2e77453f.webp');
+  -webkit-mask-position: -192px -252px;
+  mask-position: -192px -252px;
+}
+
+.d4orig-tree-node.d4orig-passive {
+  width: 60px;
+  height: 60px;
+  background-position: 0 -300px;
+}
+.d4orig-tree-node.d4orig-passive.d4orig-active {
+  background-position-x: -120px;
+}
+.d4orig-tree-node.d4orig-passive .d4orig-tree-icon {
+  inset: 12px;
+}
+
+/* Mercenary Node Sprites */
+.d4orig-tree-node.d4orig-merc-root {
+  width: 132px;
+  height: 132px;
+  background-position: 0 -460px;
+}
+.d4orig-tree-node.d4orig-merc-root .d4orig-tree-icon {
+  inset: 43px;
+}
+
+.d4orig-tree-node.d4orig-merc-skill {
+  width: 100px;
+  height: 100px;
+  background-position: 0 -592px;
+}
+.d4orig-tree-node.d4orig-merc-skill.d4orig-active {
+  background-position-x: -200px;
+}
+.d4orig-tree-node.d4orig-merc-skill .d4orig-tree-icon {
+  inset: 22px;
+}
+
+.d4orig-tree-node.d4orig-merc-passive {
+  width: 72px;
+  height: 72px;
+  background-position: 0 -692px;
+}
+.d4orig-tree-node.d4orig-merc-passive.d4orig-active {
+  background-position-x: -144px;
+}
+.d4orig-tree-node.d4orig-merc-passive .d4orig-tree-icon {
+  inset: 16px;
+}
+
+/* War Plans Node Sprites */
+.d4orig-tree-node.d4orig-war {
+  width: 120px;
+  height: 120px;
+  background-position: 0 -1332px;
+}
+.d4orig-tree-node.d4orig-war.d4orig-active {
+  background-position-x: -240px;
+}
+.d4orig-tree-node.d4orig-war .d4orig-tree-icon {
+  inset: 32px;
+}
+
+.d4orig-tree-node.d4orig-war-choice {
+  width: 106px;
+  height: 106px;
+  background-position: 0 -1452px;
+}
+.d4orig-tree-node.d4orig-war-choice.d4orig-active {
+  background-position-x: -212px;
+}
+.d4orig-tree-node.d4orig-war-choice .d4orig-tree-icon {
+  inset: 12px;
+  -webkit-mask-image: url('https://assets-ng.maxroll.gg/d4-tools/static/media/frames.2e77453f.webp');
+  mask-image: url('https://assets-ng.maxroll.gg/d4-tools/static/media/frames.2e77453f.webp');
+  -webkit-mask-position: -330px -1464px;
+  mask-position: -330px -1464px;
+}
+
+.d4orig-tree-rank {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 8px;
+  border-radius: 5px;
+  background: rgba(10, 8, 15, 0.94);
+  border: 1px solid rgba(224, 169, 76, 0.7);
+  color: #f5c76b;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.d4orig-tree-label {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  color: #f3f1f6;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-shadow: 0 2px 6px #000, 0 0 4px #000;
+  pointer-events: none;
+}
+
+/* Official Diablo IV Tooltip Texture */
+.d4orig-tooltip {
+  background-color: #110d17;
+  background-image: url('https://assets-ng.maxroll.gg/d4-tools/static/media/tooltip-base.7a070e7e.webp');
+  background-size: cover;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.85), inset 0 0 18px rgba(0, 0, 0, 0.7);
+}
