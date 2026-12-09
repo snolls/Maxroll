@@ -1,4 +1,5 @@
-## ⭐ Novedades de Sanctuary Codex v1.0.25
+## 📊 Novedades de Sanctuary Codex v1.0.26
 
-### ✨ Mejora visual del botón de Favorito en las tarjetas de Tier List
-- **Ubicación limpia sin solapamientos**: el icono de favorito (`★`) se ha reubicado en la línea inferior derecha de cada tarjeta de build (alineado con la clase y tendencia) para que nunca pise el título de la build y los nombres aprovechen el ancho completo.
+### ✨ Corrección visual de la barra de progreso de Equipo y documentación bilingüe
+- **Barra de progreso dual visible en Equipo y Builds en seguimiento**: corregida la altura de la barra de progreso (`Obtenidos` verde + `Maxeados` dorado) en la sección **Equipo** y en las tarjetas de progreso de builds.
+- **README bilingüe ES / EN actualizado**: documentación renovada en español ([README.md](README.md)) e inglés ([README.en.md](README.en.md)) con badge de versión corregido y capturas HD actualizadas.

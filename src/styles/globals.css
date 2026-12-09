@@ -3144,7 +3144,8 @@ input {
 }
 
 .farm-progress-track {
-  flex: 1;
+  width: 100%;
+  flex: none;
   min-width: 180px;
   height: 10px;
   border-radius: 999px;
@@ -3152,6 +3153,11 @@ input {
   border: 1px solid rgba(255, 255, 255, 0.08);
   overflow: hidden;
   display: flex;
+}
+
+.farm-progress-wrap .farm-progress-track {
+  width: auto;
+  flex: 1;
 }
 
 .farm-progress-track.small {

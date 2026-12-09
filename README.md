@@ -5,18 +5,22 @@
 <h1 align="center">Sanctuary Codex</h1>
 
 <p align="center">
-  <strong>Compañero de escritorio para Diablo IV: Tier Lists en vivo, Guías de Builds interactivas, Árbol de Habilidades, Tableros de Paragón, Mercenarios, Planes de Guerra, Prioridad de Estadísticas, Target Farming de Jefes y traducción oficial al español.</strong>
+  <strong>🇪🇸 Español</strong> &nbsp;|&nbsp; <a href="README.en.md"><strong>🇬🇧 English</strong></a>
+</p>
+
+<p align="center">
+  <strong>Compañero de escritorio para Diablo IV: Tier Lists en vivo, Guías de Builds interactivas, Árbol de Habilidades, Tableros de Paragón, Mercenarios, Planes de Guerra, Prioridad de Estadísticas, Lista de Farmeo con progreso Obtenido/Maxeado, Target Farming de Jefes e interfaz 100 % bilingüe ES/EN.</strong>
 </p>
 
 <p align="center">
   <a href="https://github.com/snolls/Sanctuary-Codex/releases/latest">
-    <img src="https://img.shields.io/github/v/release/snolls/Sanctuary-Codex?style=for-the-badge&color=e0a94c&labelColor=191622&label=Última%20Versión" alt="Última Versión" />
+    <img src="https://img.shields.io/github/v/release/snolls/Sanctuary-Codex?style=for-the-badge&color=e0a94c&labelColor=191622&label=Release" alt="Release" />
   </a>
   <a href="https://github.com/snolls/Sanctuary-Codex/releases/latest">
-    <img src="https://img.shields.io/badge/Windows-x64%20Instalador-b91c1c?style=for-the-badge&logo=windows&logoColor=white&labelColor=191622" alt="Windows x64" />
+    <img src="https://img.shields.io/badge/Windows-x64%20Setup-b91c1c?style=for-the-badge&logo=windows&logoColor=white&labelColor=191622" alt="Windows x64" />
   </a>
   <img src="https://img.shields.io/badge/Idioma-ES%20%2F%20EN-3178C6?style=for-the-badge&labelColor=191622" alt="Español e Inglés" />
-  <img src="https://img.shields.io/badge/Actualizaciones-Automáticas-22c55e?style=for-the-badge&logo=github&logoColor=white&labelColor=191622" alt="Actualizaciones automáticas" />
+  <img src="https://img.shields.io/badge/Auto--Update-GitHub%20Releases-22c55e?style=for-the-badge&logo=github&logoColor=white&labelColor=191622" alt="Actualizaciones automáticas" />
   <a href="LICENSE">
     <img src="https://img.shields.io/github/license/snolls/Sanctuary-Codex?style=for-the-badge&color=a855f7&labelColor=191622&label=Licencia" alt="Licencia MIT" />
   </a>
@@ -26,7 +30,7 @@
   <a href="#-características-principales">Características</a> ·
   <a href="#-vista-previa">Capturas</a> ·
   <a href="#-instalación-rápida-windows">Instalación</a> ·
-  <a href="#-traducción-dinámica-es--en">Idioma ES/EN</a> ·
+  <a href="#-interfaz-y-traducción-dinámica-es--en">Idioma ES/EN</a> ·
   <a href="#-actualizaciones-automáticas">Actualizaciones</a> ·
   <a href="#-política-de-privacidad">Privacidad</a> ·
   <a href="#-referencias">Referencias</a> ·
@@ -42,16 +46,16 @@ Consultar guías de **Diablo IV** en el navegador implica pestañas pesadas, anu
 
 | Módulo | Qué ofrece |
 | :--- | :--- |
-| **🏆 Tier Lists en vivo** | **Endgame General**, **Leveling**, **Pit & Tower Push**, **Speedfarming** y **Bossing**, con filtros por clase, favoritos, tendencias (*Subiendo*, *Nuevas*, *Bajando*), buscador ES/EN y avisos automáticos de cambios. |
-| **🏛️ Árbol de Habilidades interactivo** | Arte oficial por clase a ancho completo (proporción 1:1), barra de habilidades, mecánicas de clase, descripciones completas al pasar el ratón, filtro de nodos asignados, selector de **Progresión/Pasos** y **Pantalla completa (`Esc`)**. |
-| **⚔️ Equipamiento, Maximización (`↑`) y Progreso** | Tarjetas de equipo y **Talismán / Conjuntos** con resaltado en **naranja (`↑ Maximizar`)**, **Templados (`⚒`)**, **Afijos Superiores (`★`)**, **Horádricos (`✦`)**, runas/gemas, botón **`Farmear en: <Jefe>`** y seguimiento visual de piezas como **Obtenido (verde `✓`)** u **Obtenido · Maxeado (dorado `♛`)**. |
-| **📋 Lista de Farmeo y Tareas** | Gestor de tareas de farmeo personalizable (equipo, jefes, glifos, materiales y plantillas rápidas D4) sincronizado con tus builds y la tabla de Jefes, con barra de progreso dual (`Obtenidos` + `Maxeados`) y envío en un clic de piezas pendientes. |
-| **🔶 Prioridad por Ranura** | Vista dedicada de **Prioridad de Estadísticas por pieza** (estilo *Stat Priority*) con afijos numerados en orden de importancia y resaltado naranja `↑` para saber de un vistazo qué maximizar en cada ranura. |
+| **🏆 Tier Lists en vivo** | **Endgame General**, **Leveling**, **Pit & Tower Push**, **Speedfarming** y **Bossing**, con soporte visual para tiers **S+ / SS**, filtros por clase, favoritos, tendencias (*Subiendo*, *Nuevas*, *Bajando*), buscador ES/EN y avisos automáticos de cambios. |
+| **🏛️ Árbol de Habilidades interactivo** | Arte oficial por clase a ancho completo (proporción 1:1), **nombres y descripciones oficiales en cada núcleo** (*Básica*, *Principal*, *Defensiva*, *Evocación*, *Aura*, *Definitiva*...), barra de habilidades, mecánicas de clase, tooltips al pasar el ratón, filtro de nodos asignados, selector de **Progresión/Pasos** y **Pantalla completa (`Esc`)**. |
+| **⚔️ Equipamiento, Maximización (`↑`) y Progreso** | Tarjetas de equipo y **Talismán / Conjuntos** con resaltado en **naranja (`↑ Maximizar`)**, **Templados (`⚒`)**, **Afijos Superiores (`★`)**, **Horádricos (`✦`)**, runas/gemas, botón **`Farmear en: <Jefe>`** y marcadores rápidos **Obtenido (verde `✓`)** y **Maxeado (dorado `♛`)** con barra de progreso dual. |
+| **🔶 Prioridad por Ranura** | Vista dedicada de **Prioridad de Estadísticas por pieza** (*Stat Priority*) con afijos numerados por importancia, resaltado naranja `↑` y controles integrados de **Obtenido / Maxeado / Farmeo**. |
+| **📋 Lista de Farmeo y Tareas** | Gestor de objetivos de farmeo personalizable (equipo, jefes, glifos/Foso, maximización, materiales y plantillas rápidas de D4) sincronizado al instante con tus builds y con la tabla de Jefes, con envío en 1 clic de piezas pendientes y resumen de builds en seguimiento. |
 | **⬡ Tableros de Paragón conectados** | Visualización interactiva con los tableros, marcos, glifos y radios oficiales de Diablo IV, salto rápido por tablero, tooltips flotantes, **Pantalla completa (`Esc`)**, selector de Progresión y resumen de glifos y nodos legendarios. |
 | **🤝 Mercenarios** | Árbol interactivo del **Mercenario contratado** con descripciones completas al pasar el ratón, **Refuerzo** con habilidad y disparador, vista alternativa en lista y **Pantalla completa**. |
 | **🔥 Planes de Guerra y Temporada** | Pestaña dedicada a **Planes de Guerra** con árbol interactivo oficial por actividad, selector de planes, tooltips, **Pantalla completa** y soporte adaptable para mecánicas y secciones de futuras temporadas. |
-| **💀 Jefes & Target Farming** | Tabla completa de Jefes de Guarida con llaves de invocación, elementos, ubicación, guías y buscador bilingüe ES/EN enlazado directamente desde los objetos únicos y míticos de cada build. |
-| **🌐 Traducción dinámica ES / EN** | Cambio instantáneo entre **ES** y **EN** respetando la terminología oficial de Diablo IV y traduciendo automáticamente guías, notas, FAQs y cambios nuevos. |
+| **💀 Jefes & Target Farming** | Tabla completa de Jefes de Guarida con llaves de invocación, elementos, ubicación, guías, buscador bilingüe ES/EN y botón **`+ Farmeo`** en cada Único y Mítico. |
+| **🌐 Interfaz y traducción ES / EN** | Cambio instantáneo entre **ES** y **EN** en **toda la interfaz** y en el contenido del juego, respetando la terminología oficial de Diablo IV y traduciendo automáticamente guías, notas, FAQs y cambios nuevos. |
 | **📰 Noticias & Recursos D4** | Noticias destacadas y de temporada de Diablo IV junto a accesos rápidos a **Maxroll** y **DiabloNext (ES)**. |
 | **🔄 Actualizaciones silenciosas** | Comprobación automática al inicio y cada 30 min, descarga en segundo plano sin cerrar la app, manteniendo tu acceso directo, monitor, tamaño de ventana y pestaña exacta. |
 
@@ -59,32 +63,39 @@ Consultar guías de **Diablo IV** en el navegador implica pestañas pesadas, anu
 
 ## 📸 Vista Previa
 
-### 🏆 Tier Lists en Vivo con Filtros y Tendencias
-Filtra por clase, favoritos, tendencia (*Subiendo*, *Nuevas*, *Bajando*) o busca tanto en español como en inglés. Abre múltiples builds en pestañas simultáneas.
+### 🏆 Tier Lists en Vivo con Filtros, Favoritos y Tendencias
+Filtra por clase, favoritos, tendencia (*Subiendo*, *Nuevas*, *Bajando*) o busca tanto en español como en inglés. Abre múltiples builds en pestañas simultáneas con soporte automático para tiers **S+ / SS**.
 
 <p align="center">
   <img src="docs/images/screenshot-tierlist.png" alt="Tier List Endgame en Sanctuary Codex" width="100%" />
 </p>
 
-### 🏛️ Árbol de Habilidades Interactivo (Arte Oficial + Pantalla Completa)
-Explora el árbol de habilidades con el arte oficial de cada clase en proporción 1:1, filtros de nodos asignados, zoom con rueda del ratón, descripciones completas al pasar el cursor, barra de **Progresión** (*Inicial*, *Juego medio*, *Endgame*) integrada y botón de **Pantalla completa (`Esc`)**.
+### 🏛️ Árbol de Habilidades Interactivo (Arte Oficial + Núcleos + Pantalla Completa)
+Explora el árbol de habilidades con el arte oficial de cada clase en proporción 1:1, **nombres oficiales sobre cada núcleo**, filtros de nodos asignados, zoom con rueda del ratón, descripciones completas al pasar el cursor, barra de **Progresión** (*Inicial*, *Juego medio*, *Endgame*) integrada y botón de **Pantalla completa (`Esc`)**.
 
 <p align="center">
   <img src="docs/images/screenshot-build-skills.png" alt="Árbol de Habilidades interactivo en Sanctuary Codex" width="100%" />
 </p>
 
-### 🛡️ Equipamiento: Maximización (`↑`), Templados, Horádricos y Talismán
-Cada pieza muestra su aspecto o poder único, afijos prioritarios de **Maximización (Masterworking)** destacados en **naranja (`↑ Maximizar`)**, afijos **Templados (`⚒`)**, **Afijos Superiores (`★`)**, **Horádricos (`✦`)**, gemas/runas y enlace directo al jefe donde farmear cada Único o Mítico.
+### 🛡️ Equipamiento: Maximización (`↑`), Obtenido (Verde) y Maxeado (Dorado)
+Marca cada pieza de tu build como **Obtenido** (resaltado verde `✓`) u **Obtenido · Maxeado** (resaltado dorado `♛`), filtra por estado, controla tu avance en la barra de progreso dual y envía todas las piezas pendientes a tu **Lista de Farmeo** con un clic. Cada pieza destaca además en **naranja (`↑ Maximizar`)** los afijos prioritarios de Maximización, Templados (`⚒`), Afijos Superiores (`★`), Horádricos (`✦`) y el jefe donde farmear cada Único o Mítico.
 
 <p align="center">
-  <img src="docs/images/screenshot-build-gear.png" alt="Equipamiento y Maximización en Sanctuary Codex" width="100%" />
+  <img src="docs/images/screenshot-build-gear.png" alt="Equipamiento, Maximización y progreso Obtenido/Maxeado en Sanctuary Codex" width="100%" />
 </p>
 
 ### 🔶 Prioridad de Estadísticas por Ranura
-Alterna con un clic a **Prioridad por Ranura** para ver el orden exacto de estadísticas por pieza con la leyenda visual de **Maximización (`↑`)**, **Templado (`⚒`)** y **Superior (`★`)**.
+Alterna con un clic a **Prioridad por Ranura** para ver el orden exacto de estadísticas por pieza con la leyenda visual de **Maximización (`↑`)**, **Templado (`⚒`)**, **Superior (`★`)** y los indicadores de **Obtenido / Maxeado**.
 
 <p align="center">
   <img src="docs/images/screenshot-build-priority.png" alt="Prioridad de Estadísticas por Ranura en Sanctuary Codex" width="100%" />
+</p>
+
+### 📋 Lista de Farmeo & Progreso de Builds
+Crea tu lista de objetivos de farmeo (piezas de tus builds, Únicos/Míticos de Jefes, Glifos, materiales o tareas personalizadas), usa plantillas rápidas de Diablo IV y marca cada objetivo como **Pendiente**, **Obtenido** (verde) o **Maxeado** (dorado) con sincronización bidireccional automática con tus builds.
+
+<p align="center">
+  <img src="docs/images/screenshot-farming-checklist.png" alt="Lista de Farmeo y Progreso de Builds en Sanctuary Codex" width="100%" />
 </p>
 
 ### ⬡ Tableros de Paragón Interactivos
@@ -109,7 +120,7 @@ Consulta los árboles interactivos de **Planes de Guerra** por actividad, cambia
 </p>
 
 ### 💀 Jefes de Guarida & Target Farming
-Encuentra al instante qué jefe suelta cualquier Único o Mítico, qué llave necesita para invocarse y su poder único completo.
+Encuentra al instante qué jefe suelta cualquier Único o Mítico, qué llave necesita para invocarse, su poder único completo y envíalo con un clic a tu **Lista de Farmeo**.
 
 <p align="center">
   <img src="docs/images/screenshot-boss-farming.png" alt="Jefes de Guarida y Target Farming" width="100%" />
@@ -134,11 +145,11 @@ Mantente al día con notas de parche, hotfixes y accesos directos a Maxroll D4 y
 
 ---
 
-## 🌐 Traducción dinámica ES / EN
+## 🌐 Interfaz y traducción dinámica ES / EN
 
-- Cambia entre **ES** y **EN** en cualquier momento desde la barra superior.
-- Las traducciones son **dinámicas**: cualquier guía, nota, FAQ, mecánica de temporada o noticia nueva publicada en inglés se traduce automáticamente al abrirla en modo español.
-- Los nombres oficiales del juego (objetos únicos/míticos, aspectos, habilidades, pasivas, mercenarios, glifos y conjuntos) se mantienen fieles a la traducción oficial de Diablo IV.
+- Cambia entre **ES** y **EN** en cualquier momento desde la barra superior: **toda la interfaz** (pestañas, filtros, botones, tooltips, Lista de Farmeo, avisos) y el contenido de las guías cambian de idioma al instante.
+- Las traducciones de contenido son **dinámicas**: cualquier guía, nota, FAQ, mecánica de temporada o noticia nueva publicada en inglés se traduce automáticamente al abrirla en modo español.
+- Los nombres oficiales del juego (objetos únicos/míticos, aspectos, habilidades, núcleos del árbol, pasivas, mercenarios, glifos y conjuntos) se mantienen fieles a la traducción oficial de Diablo IV.
 
 ---
 
@@ -181,7 +192,7 @@ npm run dist
 
 **Sanctuary Codex** no requiere cuentas, no muestra anuncios y **no recopila, rastrea ni vende ningún dato personal**:
 
-- **Almacenamiento 100 % local**: tus favoritos, idioma preferido, posición de ventana, pestañas abiertas y caché se guardan únicamente en tu equipo.
+- **Almacenamiento 100 % local**: tus favoritos, lista de farmeo, progreso de builds, idioma preferido, posición de ventana, pestañas abiertas y caché se guardan únicamente en tu equipo.
 - **Sin telemetría ni rastreadores**: cero analíticas de terceros y cero seguimiento de uso.
 - **Consultas de solo lectura**: la aplicación solo se conecta a fuentes públicas de contenido de Diablo IV, traducción automática y GitHub Releases para buscar actualizaciones.
 
@@ -194,7 +205,7 @@ Consulta el documento completo en **[PRIVACY.md](PRIVACY.md)**.
 ### Fuentes de contenido y datos del juego
 - **[Maxroll.gg — Diablo IV](https://maxroll.gg/d4)**: Tier Lists, Guías de Builds, Tableros de Paragón, Árboles de Habilidades, Mercenarios, Planes de Guerra, Tablas de Jefes y noticias.
 - **[DiabloNext — Diablo IV (ES)](https://www.diablonext.com/diablo-iv/)**: Recursos, noticias y guías en español para la comunidad hispanohablante.
-- **[Blizzard Entertainment — Diablo IV](https://diablo4.blizzard.com/)**: Datos oficiales, terminología en español y arte del juego.
+- **[Blizzard Entertainment — Diablo IV](https://diablo4.blizzard.com/)**: Datos oficiales, terminología en español e inglés y arte del juego.
 
 ### Tecnologías y librerías Open Source
 - **[Electron](https://www.electronjs.org/)** (Licencia MIT) — Entorno de escritorio multiplataforma.
