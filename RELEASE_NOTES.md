@@ -1,5 +1,6 @@
-## 🔎 Novedades de Sanctuary Codex v1.0.15
+## 🔄 Novedades de Sanctuary Codex v1.0.16
 
-### 🪄 Tooltips visibles al pasar el ratón y encuadre inicial del Árbol de Habilidades
-- **Tooltips flotantes corregidos en todos los paneles**: al pasar el ratón por cualquier nodo de Paragón, Árbol de Habilidades, Mercenarios o Planes de Guerra ahora aparece de inmediato su descripción completa en español sin recortes ni ocultaciones.
-- **Encuadre inicial profesional en Árbol de Habilidades**: el árbol ahora abre ampliado al ancho del panel y anclado en la parte superior (igual que Maxroll y Diablo IV), con botón rápido «Ir al inicio (arriba)» y «Ver árbol completo».
+### ⏱️ Comprobación periódica de actualizaciones y memoria exacta de ventana y vista
+- **Detección automática periódica**: la aplicación comprueba cada 30 minutos si hay nuevas versiones disponibles en segundo plano (sin interrumpir descargas activas ni volver a mostrar avisos ya pospuestos para la misma versión).
+- **Misma pantalla, posición y tamaño tras actualizar**: al reiniciar tras una actualización o al volver a abrir la app, la ventana se abre exactamente en el mismo monitor, posición, tamaño y estado (maximizada o pantalla completa) donde la dejaste.
+- **Restauración de tu vista exacta**: se conservan las pestañas de builds abiertas, la pestaña activa, la variante de progresión y la subsección seleccionada (Paragón, Equipo, Habilidades, Mercenarios o Planes de Guerra).

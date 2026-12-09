@@ -1,6 +1,6 @@
 import path from 'path';
 import fs from 'fs';
-import { app, BrowserWindow, ipcMain, nativeImage, session, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, nativeImage, screen, session, shell } from 'electron';
 import { DiskCache } from './cache';
 import { D4GameDatabase, GameLanguage } from './d4Resolver';
 import { MaxrollScraper, TIER_CATEGORIES, TierCategoryKey } from './scraper';
@@ -12,6 +12,17 @@ interface AppPreferences {
   favorites: string[];
   autoCheckOnTabChange: boolean;
 }
+
+interface WindowBoundsState {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  isMaximized: boolean;
+  isFullScreen?: boolean;
+}
+
+const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000; // Check GitHub Releases every 30 minutes
 
 const DEFAULT_PREFS: AppPreferences = {
   language: 'eses',
@@ -99,6 +110,113 @@ let cache: DiskCache;
 let db: D4GameDatabase;
 let scraper: MaxrollScraper;
 let updater: AppUpdaterManager;
+let windowSaveTimer: NodeJS.Timeout | null = null;
+let updateCheckTimer: NodeJS.Timeout | null = null;
+
+function isRectVisibleOnAnyDisplay(b: { x: number; y: number; width: number; height: number }): boolean {
+  try {
+    const displays = screen.getAllDisplays();
+    return displays.some((d) => {
+      const wa = d.workArea;
+      const overlapX = Math.min(b.x + b.width, wa.x + wa.width) - Math.max(b.x, wa.x);
+      const overlapY = Math.min(b.y + b.height, wa.y + wa.height) - Math.max(b.y, wa.y);
+      return overlapX >= Math.min(120, b.width) && overlapY >= Math.min(80, b.height);
+    });
+  } catch {
+    return false;
+  }
+}
+
+function loadSavedWindowState(): WindowBoundsState | null {
+  try {
+    const raw = cache.readJson<WindowBoundsState>('prefs', 'window_state');
+    if (!raw || typeof raw !== 'object') return null;
+    if (
+      !Number.isFinite(raw.x) ||
+      !Number.isFinite(raw.y) ||
+      !Number.isFinite(raw.width) ||
+      !Number.isFinite(raw.height)
+    ) {
+      return null;
+    }
+    const candidate: WindowBoundsState = {
+      x: Math.round(raw.x),
+      y: Math.round(raw.y),
+      width: Math.max(1024, Math.round(raw.width)),
+      height: Math.max(700, Math.round(raw.height)),
+      isMaximized: Boolean(raw.isMaximized),
+      isFullScreen: Boolean(raw.isFullScreen),
+    };
+    return isRectVisibleOnAnyDisplay(candidate) ? candidate : null;
+  } catch {
+    return null;
+  }
+}
+
+function captureWindowState(win: BrowserWindow): WindowBoundsState | null {
+  if (win.isDestroyed() || win.isMinimized()) return null;
+  const isMaximized = win.isMaximized();
+  const isFullScreen = win.isFullScreen();
+  const normal = win.getNormalBounds();
+  const current = win.getBounds();
+
+  let target = normal;
+  try {
+    const activeDisplay = screen.getDisplayMatching(current);
+    const normalDisplay = screen.getDisplayMatching(normal);
+    // If maximized/fullscreen window was moved to another monitor (e.g. Win+Shift+Arrow),
+    // place normal bounds inside the active monitor's workArea so reopening restores on the exact same screen.
+    if ((isMaximized || isFullScreen) && activeDisplay.id !== normalDisplay.id) {
+      const wa = activeDisplay.workArea;
+      const w = Math.min(Math.max(normal.width, 1024), wa.width);
+      const h = Math.min(Math.max(normal.height, 700), wa.height);
+      target = {
+        x: Math.round(wa.x + (wa.width - w) / 2),
+        y: Math.round(wa.y + (wa.height - h) / 2),
+        width: w,
+        height: h,
+      };
+    }
+  } catch {
+    // Fallback to normal bounds
+  }
+
+  return {
+    x: Math.round(target.x),
+    y: Math.round(target.y),
+    width: Math.max(1024, Math.round(target.width)),
+    height: Math.max(700, Math.round(target.height)),
+    isMaximized,
+    isFullScreen,
+  };
+}
+
+function saveWindowState(win: BrowserWindow | null, sync = false): void {
+  if (!win || win.isDestroyed() || !cache) return;
+  const state = captureWindowState(win);
+  if (!state) return;
+  if (sync) {
+    if (windowSaveTimer) {
+      clearTimeout(windowSaveTimer);
+      windowSaveTimer = null;
+    }
+    try {
+      cache.writeJson('prefs', 'window_state', state);
+    } catch {
+      // Ignore disk errors on exit
+    }
+  } else {
+    void cache.writeJsonAsync('prefs', 'window_state', state);
+  }
+}
+
+function scheduleWindowStateSave(win: BrowserWindow): void {
+  if (windowSaveTimer) clearTimeout(windowSaveTimer);
+  windowSaveTimer = setTimeout(() => {
+    windowSaveTimer = null;
+    saveWindowState(win, false);
+  }, 250);
+}
 
 function configureSessionSecurity(): void {
   const ses = session.defaultSession;
@@ -154,12 +272,16 @@ function createWindow(): void {
   const distIndexUrl = `file://${path.join(__dirname, '..', 'dist', 'index.html').replace(/\\/g, '/')}`;
   const iconPath = resolveAppIconPath();
   const appIcon = nativeImage.createFromPath(iconPath);
+  const savedState = loadSavedWindowState();
 
   mainWindow = new BrowserWindow({
-    width: 1440,
-    height: 920,
+    x: savedState?.x,
+    y: savedState?.y,
+    width: savedState?.width ?? 1440,
+    height: savedState?.height ?? 920,
     minWidth: 1024,
     minHeight: 700,
+    show: false,
     backgroundColor: '#0c0b0e',
     title: 'Sanctuary Codex — Diablo 4 Builds & Tierlists',
     icon: appIcon.isEmpty() ? iconPath : appIcon,
@@ -204,6 +326,36 @@ function createWindow(): void {
   if (!appIcon.isEmpty()) {
     mainWindow.setIcon(appIcon);
   }
+
+  let revealed = false;
+  const revealWindow = () => {
+    if (revealed || !mainWindow || mainWindow.isDestroyed()) return;
+    revealed = true;
+    if (savedState?.isMaximized) {
+      mainWindow.maximize();
+    }
+    if (savedState?.isFullScreen) {
+      mainWindow.setFullScreen(true);
+    }
+    mainWindow.show();
+  };
+  mainWindow.once('ready-to-show', revealWindow);
+  setTimeout(revealWindow, 2500);
+
+  const trackBounds = () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      scheduleWindowStateSave(mainWindow);
+    }
+  };
+  mainWindow.on('resize', trackBounds);
+  mainWindow.on('move', trackBounds);
+  mainWindow.on('maximize', trackBounds);
+  mainWindow.on('unmaximize', trackBounds);
+  mainWindow.on('enter-full-screen', trackBounds);
+  mainWindow.on('leave-full-screen', trackBounds);
+  mainWindow.on('close', () => {
+    saveWindowState(mainWindow, true);
+  });
 
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -296,16 +448,27 @@ app.whenReady().then(() => {
   registerIpcHandlers();
   createWindow();
 
-  // Check GitHub Releases automatically 4s after launch (never auto-downloads without user confirmation)
+  // Check GitHub Releases automatically 4s after launch and periodically every 30 min
   setTimeout(() => {
     void updater.checkForUpdates(false);
   }, 4000);
+  updateCheckTimer = setInterval(() => {
+    void updater.checkForUpdates(false);
+  }, UPDATE_CHECK_INTERVAL_MS);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow();
     }
   });
+});
+
+app.on('before-quit', () => {
+  saveWindowState(mainWindow, true);
+  if (updateCheckTimer) {
+    clearInterval(updateCheckTimer);
+    updateCheckTimer = null;
+  }
 });
 
 app.on('window-all-closed', () => {

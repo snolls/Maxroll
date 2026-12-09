@@ -179,6 +179,16 @@ export class AppUpdaterManager {
   }
 
   async checkForUpdates(manual = false): Promise<AppUpdateState> {
+    // Periodic background checks must never interrupt an ongoing check, active download, or ready-to-install update
+    if (
+      !manual &&
+      (this.state.status === 'checking' ||
+        this.state.status === 'downloading' ||
+        this.state.status === 'downloaded')
+    ) {
+      return this.state;
+    }
+
     this.manualCheck = manual;
 
     if (app.isPackaged) {

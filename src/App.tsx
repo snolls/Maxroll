@@ -35,7 +35,63 @@ type ActiveTab =
   | { kind: 'hub' }
   | { kind: 'build'; tabId: string };
 
+const SESSION_STORAGE_KEY = 'sc_session_v1';
+const VALID_TIER_CATEGORIES = new Set<TierCategoryKey>([
+  'endgame',
+  'leveling',
+  'push',
+  'speedfarming',
+  'bossing',
+]);
+
+function loadSavedSession(): { activeTab: ActiveTab; openBuilds: OpenBuildTab[] } {
+  const fallback: { activeTab: ActiveTab; openBuilds: OpenBuildTab[] } = {
+    activeTab: { kind: 'tier', category: 'endgame' },
+    openBuilds: [],
+  };
+  try {
+    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    const openBuilds: OpenBuildTab[] = Array.isArray(parsed?.openBuilds)
+      ? parsed.openBuilds
+          .filter(
+            (b: any) =>
+              b &&
+              typeof b.id === 'string' &&
+              typeof b.name === 'string' &&
+              typeof b.url === 'string' &&
+              typeof b.slug === 'string' &&
+              typeof b.classSlug === 'string'
+          )
+          .slice(0, 6)
+      : [];
+
+    const tab = parsed?.activeTab;
+    let activeTab: ActiveTab = fallback.activeTab;
+    if (tab && typeof tab === 'object') {
+      if (tab.kind === 'tier' && VALID_TIER_CATEGORIES.has(tab.category)) {
+        activeTab = { kind: 'tier', category: tab.category };
+      } else if (tab.kind === 'bossloot') {
+        activeTab = { kind: 'bossloot' };
+      } else if (tab.kind === 'hub') {
+        activeTab = { kind: 'hub' };
+      } else if (tab.kind === 'build' && typeof tab.tabId === 'string' && openBuilds.some((b) => b.id === tab.tabId)) {
+        activeTab = { kind: 'build', tabId: tab.tabId };
+      }
+    }
+    return { activeTab, openBuilds };
+  } catch {
+    return fallback;
+  }
+}
+
 export const App: React.FC = () => {
+  const initialSessionRef = useRef<{ activeTab: ActiveTab; openBuilds: OpenBuildTab[] } | null>(null);
+  if (!initialSessionRef.current) {
+    initialSessionRef.current = loadSavedSession();
+  }
+
   const [categories, setCategories] = useState<TierCategoryMeta[]>([]);
   const [prefs, setPrefs] = useState<AppPreferences>({
     language: 'eses',
@@ -43,8 +99,8 @@ export const App: React.FC = () => {
     autoCheckOnTabChange: true,
   });
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>({ kind: 'tier', category: 'endgame' });
-  const [openBuilds, setOpenBuilds] = useState<OpenBuildTab[]>([]);
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() => initialSessionRef.current!.activeTab);
+  const [openBuilds, setOpenBuilds] = useState<OpenBuildTab[]>(() => initialSessionRef.current!.openBuilds);
 
   const [tierDataMap, setTierDataMap] = useState<Record<string, TierListData>>({});
   const [buildDataMap, setBuildDataMap] = useState<Record<string, BuildDetailData>>({});
@@ -58,6 +114,16 @@ export const App: React.FC = () => {
     isPackaged: false,
   });
   const [updateDismissed, setUpdateDismissed] = useState(false);
+  const dismissedVersionRef = useRef<string | null>(null);
+
+  // Persist open build tabs & active view so updates/restarts return to the exact same screen
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ activeTab, openBuilds }));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [activeTab, openBuilds]);
 
   const [syncing, setSyncing] = useState(false);
   const [lastCheckedAt, setLastCheckedAt] = useState<number | null>(null);
@@ -98,8 +164,12 @@ export const App: React.FC = () => {
     const unsub = window.d4Api.onUpdateState((st) => {
       if (!mounted) return;
       setUpdateState(st);
-      if (st.status === 'available' || st.status === 'downloaded') {
+      if (st.status === 'downloaded') {
         setUpdateDismissed(false);
+      } else if (st.status === 'available') {
+        if (st.manual || !st.availableVersion || dismissedVersionRef.current !== st.availableVersion) {
+          setUpdateDismissed(false);
+        }
       } else if (st.status === 'not-available' && st.manual) {
         setToast({
           message: `Sanctuary Codex v${st.currentVersion} está actualizado (última versión en GitHub Releases).`,
@@ -323,10 +393,25 @@ export const App: React.FC = () => {
       if (!mounted) return;
       setCategories(cats);
       setPrefs(savedPrefs);
-      loadAndCheckTierTab('endgame', savedPrefs.language, false, true);
+      const restored = initialSessionRef.current!;
+      if (restored.activeTab.kind === 'bossloot') {
+        loadAndCheckBossLootTab(savedPrefs.language, false, true);
+      } else if (restored.activeTab.kind === 'hub') {
+        loadAndCheckHubTab(savedPrefs.language, false, true);
+      } else if (restored.activeTab.kind === 'build') {
+        const targetTabId = restored.activeTab.tabId;
+        const bTab = restored.openBuilds.find((b) => b.id === targetTabId);
+        if (bTab) {
+          loadAndCheckBuildTab(bTab, savedPrefs.language, false, true);
+        } else {
+          loadAndCheckTierTab('endgame', savedPrefs.language, false, true);
+        }
+      } else {
+        loadAndCheckTierTab(restored.activeTab.category, savedPrefs.language, false, true);
+      }
       // Defer background boss loot prewarm so initial render and slow CPUs have zero contention
       prewarmTimer = setTimeout(() => {
-        if (!mounted) return;
+        if (!mounted || restored.activeTab.kind === 'bossloot') return;
         window.d4Api.syncBossLoot(savedPrefs.language, false).then((res) => {
           if (mounted && res?.data) {
             setBossLootMap((prev) => ({ ...prev, [savedPrefs.language]: res.data }));
@@ -338,7 +423,7 @@ export const App: React.FC = () => {
       mounted = false;
       if (prewarmTimer) clearTimeout(prewarmTimer);
     };
-  }, [loadAndCheckTierTab]);
+  }, [loadAndCheckTierTab, loadAndCheckBuildTab, loadAndCheckBossLootTab, loadAndCheckHubTab]);
 
   const handleSelectTierTab = (category: TierCategoryKey) => {
     setTabVisitSeq((n) => n + 1);
@@ -682,7 +767,12 @@ export const App: React.FC = () => {
         dismissed={updateDismissed}
         onDownload={() => void window.d4Api.downloadUpdate()}
         onInstall={() => void window.d4Api.installUpdate()}
-        onDismiss={() => setUpdateDismissed(true)}
+        onDismiss={() => {
+          if (updateState.availableVersion) {
+            dismissedVersionRef.current = updateState.availableVersion;
+          }
+          setUpdateDismissed(true);
+        }}
         onOpenRelease={(url) => void window.d4Api.openExternal(url)}
       />
     </div>

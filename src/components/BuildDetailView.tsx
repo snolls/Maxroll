@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ExternalLink,
@@ -48,6 +48,54 @@ type DetailSection =
   | 'warplans_season'
   | 'aspects_stats'
   | 'notes';
+
+const VALID_DETAIL_SECTIONS = new Set<DetailSection>([
+  'overview',
+  'gear',
+  'paragon',
+  'mercenary',
+  'warplans_season',
+  'aspects_stats',
+  'notes',
+]);
+const BUILD_VIEW_STORAGE_KEY = 'sc_build_view_v1';
+
+interface SavedBuildViewState {
+  variantIdx?: number;
+  section?: DetailSection;
+  warPlanIdx?: number;
+  paragonView?: 'interactive' | 'cards';
+  skillView?: 'interactive' | 'list';
+  mercView?: 'interactive' | 'list';
+  warPlanView?: 'interactive' | 'list';
+}
+
+function readSavedBuildView(slug: string): SavedBuildViewState | null {
+  try {
+    const raw = window.localStorage.getItem(BUILD_VIEW_STORAGE_KEY);
+    if (!raw) return null;
+    const all = JSON.parse(raw);
+    const entry = all?.[slug];
+    return entry && typeof entry === 'object' ? (entry as SavedBuildViewState) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedBuildView(slug: string, state: SavedBuildViewState): void {
+  try {
+    const raw = window.localStorage.getItem(BUILD_VIEW_STORAGE_KEY);
+    const all: Record<string, SavedBuildViewState> = raw ? JSON.parse(raw) : {};
+    all[slug] = state;
+    const keys = Object.keys(all);
+    if (keys.length > 30) {
+      for (const k of keys.slice(0, keys.length - 30)) delete all[k];
+    }
+    window.localStorage.setItem(BUILD_VIEW_STORAGE_KEY, JSON.stringify(all));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 const RARITY_LABELS: Record<ResolvedGearItem['rarity'], string> = {
   mythic: 'Mítico Único',
@@ -256,11 +304,31 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
   const [skillView, setSkillView] = useState<'interactive' | 'list'>('interactive');
   const [mercView, setMercView] = useState<'interactive' | 'list'>('interactive');
   const [warPlanView, setWarPlanView] = useState<'interactive' | 'list'>('interactive');
+  const restoredSlugRef = useRef<string | null>(null);
+  const restoredWarPlanRef = useRef<number | null>(null);
+  const skipNextWriteRef = useRef(false);
 
   useEffect(() => {
     if (!data) return;
-    const idx = data.variants.findIndex((v) => /endgame|ancestral/i.test(v.name));
-    setVariantIdx(idx >= 0 ? idx : 0);
+    const saved = readSavedBuildView(data.slug);
+    const defaultIdx = data.variants.findIndex((v) => /endgame|ancestral/i.test(v.name));
+    const nextVariant =
+      typeof saved?.variantIdx === 'number' &&
+      saved.variantIdx >= 0 &&
+      saved.variantIdx < data.variants.length
+        ? saved.variantIdx
+        : defaultIdx >= 0
+          ? defaultIdx
+          : 0;
+    skipNextWriteRef.current = true;
+    setVariantIdx(nextVariant);
+    setSection(saved?.section && VALID_DETAIL_SECTIONS.has(saved.section) ? saved.section : 'overview');
+    if (saved?.paragonView === 'interactive' || saved?.paragonView === 'cards') setParagonView(saved.paragonView);
+    if (saved?.skillView === 'interactive' || saved?.skillView === 'list') setSkillView(saved.skillView);
+    if (saved?.mercView === 'interactive' || saved?.mercView === 'list') setMercView(saved.mercView);
+    if (saved?.warPlanView === 'interactive' || saved?.warPlanView === 'list') setWarPlanView(saved.warPlanView);
+    restoredWarPlanRef.current = typeof saved?.warPlanIdx === 'number' ? saved.warPlanIdx : null;
+    restoredSlugRef.current = data.slug;
   }, [data?.slug]);
 
   const activeVariant = data?.variants[variantIdx] || data?.variants[0] || null;
@@ -271,8 +339,32 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
     setSkillStepIdx(skSteps.length > 0 ? skSteps.length - 1 : 0);
     const pgSteps = activeVariant.paragonSteps || [];
     setParagonStepIdx(pgSteps.length > 0 ? pgSteps.length - 1 : 0);
-    setWarPlanIdx(0);
+    const wpCount = activeVariant.warPlans?.length || 0;
+    if (restoredWarPlanRef.current !== null && restoredWarPlanRef.current >= 0 && restoredWarPlanRef.current < wpCount) {
+      setWarPlanIdx(restoredWarPlanRef.current);
+      restoredWarPlanRef.current = null;
+    } else {
+      restoredWarPlanRef.current = null;
+      setWarPlanIdx(0);
+    }
   }, [variantIdx, data?.slug]);
+
+  useEffect(() => {
+    if (!data?.slug || restoredSlugRef.current !== data.slug) return;
+    if (skipNextWriteRef.current) {
+      skipNextWriteRef.current = false;
+      return;
+    }
+    writeSavedBuildView(data.slug, {
+      variantIdx,
+      section,
+      warPlanIdx,
+      paragonView,
+      skillView,
+      mercView,
+      warPlanView,
+    });
+  }, [data?.slug, variantIdx, section, warPlanIdx, paragonView, skillView, mercView, warPlanView]);
 
   if (!data && loading) {
     return (
