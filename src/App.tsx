@@ -1,25 +1,46 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { RefreshCw, X, Radio, Trash2, Skull, Newspaper, Download } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RefreshCw, X, Radio, Trash2, Skull, Newspaper, Download, ClipboardList } from 'lucide-react';
 import appLogo from './assets/logo.png';
 import {
   AppPreferences,
   AppUpdateState,
+  BossLootEntry,
+  BossLootItem,
   BossLootTableData,
   BuildDetailData,
   D4HubData,
+  FarmItemStatus,
+  FarmTaskCategory,
+  FarmingTrackerState,
   GameLanguage,
+  ResolvedGearItem,
   TierBuildItem,
   TierCategoryKey,
   TierCategoryMeta,
   TierDiffChange,
   TierListData,
+  TrackedBuildVariantMeta,
 } from './types/maxroll';
 import { SyncStatusPill, SyncToast } from './components/SyncBanner';
 import { TierListView } from './components/TierListView';
 import { BuildDetailView } from './components/BuildDetailView';
 import { BossLootView } from './components/BossLootView';
 import { HubResourcesView } from './components/HubResourcesView';
+import { FarmingChecklistView } from './components/FarmingChecklistView';
 import { UpdateModal } from './components/UpdateModal';
+import {
+  addCustomFarmingTask,
+  addPendingBuildGearToTasks,
+  clearCompletedFarmingTasks,
+  loadFarmingTrackerState,
+  removeFarmingTask,
+  resetBuildVariantTracking,
+  saveFarmingTrackerState,
+  setGearItemStatus,
+  setTaskStatus,
+  toggleBossLootTask,
+  toggleBuildGearTask,
+} from './utils/farmingTracker';
 
 interface OpenBuildTab {
   id: string;
@@ -32,6 +53,7 @@ interface OpenBuildTab {
 type ActiveTab =
   | { kind: 'tier'; category: TierCategoryKey }
   | { kind: 'bossloot' }
+  | { kind: 'farming' }
   | { kind: 'hub' }
   | { kind: 'build'; tabId: string };
 
@@ -74,6 +96,8 @@ function loadSavedSession(): { activeTab: ActiveTab; openBuilds: OpenBuildTab[] 
         activeTab = { kind: 'tier', category: tab.category };
       } else if (tab.kind === 'bossloot') {
         activeTab = { kind: 'bossloot' };
+      } else if (tab.kind === 'farming') {
+        activeTab = { kind: 'farming' };
       } else if (tab.kind === 'hub') {
         activeTab = { kind: 'hub' };
       } else if (tab.kind === 'build' && typeof tab.tabId === 'string' && openBuilds.some((b) => b.id === tab.tabId)) {
@@ -108,6 +132,9 @@ export const App: React.FC = () => {
   const [hubDataMap, setHubDataMap] = useState<Partial<Record<GameLanguage, D4HubData>>>({});
   const [bossLootSearchQuery, setBossLootSearchQuery] = useState<string>('');
   const [tabVisitSeq, setTabVisitSeq] = useState(0);
+  const [farmingTracker, setFarmingTracker] = useState<FarmingTrackerState>(() =>
+    loadFarmingTrackerState()
+  );
   const [updateState, setUpdateState] = useState<AppUpdateState>({
     status: 'idle',
     currentVersion: '1.0.0',
@@ -115,6 +142,15 @@ export const App: React.FC = () => {
   });
   const [updateDismissed, setUpdateDismissed] = useState(false);
   const dismissedVersionRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    saveFarmingTrackerState(farmingTracker);
+  }, [farmingTracker]);
+
+  const pendingFarmCount = useMemo(
+    () => farmingTracker.tasks.filter((t) => t.status === 'pending').length,
+    [farmingTracker.tasks]
+  );
 
   // Persist open build tabs & active view so updates/restarts return to the exact same screen
   useEffect(() => {
@@ -396,6 +432,8 @@ export const App: React.FC = () => {
       const restored = initialSessionRef.current!;
       if (restored.activeTab.kind === 'bossloot') {
         loadAndCheckBossLootTab(savedPrefs.language, false, true);
+      } else if (restored.activeTab.kind === 'farming') {
+        // Local checklist tab: no remote fetch needed immediately
       } else if (restored.activeTab.kind === 'hub') {
         loadAndCheckHubTab(savedPrefs.language, false, true);
       } else if (restored.activeTab.kind === 'build') {
@@ -438,6 +476,113 @@ export const App: React.FC = () => {
     setActiveTab({ kind: 'bossloot' });
     loadAndCheckBossLootTab(prefs.language, false, prefs.autoCheckOnTabChange);
   };
+
+  const handleSelectFarmingTab = () => {
+    setTabVisitSeq((n) => n + 1);
+    setBossLootSearchQuery('');
+    setActiveTab({ kind: 'farming' });
+  };
+
+  const handleSetGearStatus = useCallback(
+    (
+      gearKey: string,
+      status: FarmItemStatus,
+      buildMeta: Omit<TrackedBuildVariantMeta, 'updatedAt'>
+    ) => {
+      setFarmingTracker((prev) => setGearItemStatus(prev, gearKey, status, buildMeta));
+    },
+    []
+  );
+
+  const handleToggleBuildGearTask = useCallback(
+    (
+      build: BuildDetailData,
+      variantIdx: number,
+      variantName: string,
+      totalSlots: number,
+      item: ResolvedGearItem
+    ) => {
+      setFarmingTracker((prev) => {
+        const res = toggleBuildGearTask(prev, build, variantIdx, variantName, totalSlots, item);
+        return res.next;
+      });
+    },
+    []
+  );
+
+  const handleAddPendingBuildGear = useCallback(
+    (
+      build: BuildDetailData,
+      variantIdx: number,
+      variantName: string,
+      items: ResolvedGearItem[]
+    ) => {
+      let addedCount = 0;
+      setFarmingTracker((prev) => {
+        const res = addPendingBuildGearToTasks(prev, build, variantIdx, variantName, items);
+        addedCount = res.addedCount;
+        return res.next;
+      });
+      setTimeout(() => {
+        setToast({
+          message:
+            addedCount > 0
+              ? `Añadidas ${addedCount} piezas pendientes de ${variantName} a tu Lista de Farmeo.`
+              : `Todas las piezas pendientes de ${variantName} ya estaban en tu Lista de Farmeo.`,
+          changes: [],
+        });
+      }, 0);
+    },
+    []
+  );
+
+  const handleToggleBossLootTask = useCallback((boss: BossLootEntry, item: BossLootItem) => {
+    setFarmingTracker((prev) => toggleBossLootTask(prev, boss, item).next);
+  }, []);
+
+  const handleSetTaskStatus = useCallback((taskId: string, status: FarmItemStatus) => {
+    setFarmingTracker((prev) => setTaskStatus(prev, taskId, status));
+  }, []);
+
+  const handleAddCustomTask = useCallback(
+    (input: { title: string; category: FarmTaskCategory; source?: string; notes?: string }) => {
+      setFarmingTracker((prev) => addCustomFarmingTask(prev, input));
+    },
+    []
+  );
+
+  const handleRemoveTask = useCallback((taskId: string) => {
+    setFarmingTracker((prev) => removeFarmingTask(prev, taskId));
+  }, []);
+
+  const handleClearCompletedTasks = useCallback((onlyMaxed = false) => {
+    setFarmingTracker((prev) => clearCompletedFarmingTasks(prev, onlyMaxed));
+  }, []);
+
+  const handleResetBuildVariant = useCallback((slug: string, variantIdx: number) => {
+    setFarmingTracker((prev) => resetBuildVariantTracking(prev, slug, variantIdx));
+  }, []);
+
+  const handleOpenBuildFromRef = useCallback(
+    (ref: { slug: string; url: string; title: string; classSlug: string }) => {
+      if (!ref.url) return;
+      const existing = openBuildsRef.current.find((b) => b.url === ref.url || b.slug === ref.slug);
+      const tab: OpenBuildTab = existing || {
+        id: ref.slug,
+        name: ref.title,
+        url: ref.url,
+        slug: ref.slug,
+        classSlug: ref.classSlug,
+      };
+      if (!existing) {
+        setOpenBuilds((prev) => [...prev.slice(-5), tab]);
+      }
+      setActiveTab({ kind: 'build', tabId: tab.id });
+      const curPrefs = prefsRef.current;
+      loadAndCheckBuildTab(tab, curPrefs.language, false, curPrefs.autoCheckOnTabChange);
+    },
+    [loadAndCheckBuildTab]
+  );
 
   const handleSelectHubTab = () => {
     setTabVisitSeq((n) => n + 1);
@@ -485,6 +630,8 @@ export const App: React.FC = () => {
       loadAndCheckTierTab(activeTab.category, prefs.language, true, true);
     } else if (activeTab.kind === 'bossloot') {
       loadAndCheckBossLootTab(prefs.language, true, true);
+    } else if (activeTab.kind === 'farming') {
+      setToast({ message: 'Lista de Farmeo guardada localmente al instante.', changes: [] });
     } else if (activeTab.kind === 'hub') {
       loadAndCheckHubTab(prefs.language, true, true);
     } else {
@@ -667,6 +814,15 @@ export const App: React.FC = () => {
         </button>
 
         <button
+          className={`tab-btn ${activeTab.kind === 'farming' ? 'active' : ''}`}
+          onClick={handleSelectFarmingTab}
+        >
+          <ClipboardList size={14} />
+          Lista de Farmeo
+          {pendingFarmCount > 0 && <span className="tab-count-badge">{pendingFarmCount}</span>}
+        </button>
+
+        <button
           className={`tab-btn ${activeTab.kind === 'hub' ? 'active' : ''}`}
           onClick={handleSelectHubTab}
         >
@@ -735,7 +891,23 @@ export const App: React.FC = () => {
             data={bossLootMap[prefs.language] || null}
             loading={syncing}
             initialSearch={bossLootSearchQuery}
+            farmingTracker={farmingTracker}
+            onToggleBossTask={handleToggleBossLootTask}
+            onSetTaskStatus={handleSetTaskStatus}
             onOpenExternal={(url) => window.d4Api.openExternal(url)}
+          />
+        )}
+
+        {activeTab.kind === 'farming' && (
+          <FarmingChecklistView
+            tracker={farmingTracker}
+            onSetTaskStatus={handleSetTaskStatus}
+            onAddCustomTask={handleAddCustomTask}
+            onRemoveTask={handleRemoveTask}
+            onClearCompleted={handleClearCompletedTasks}
+            onResetBuildVariant={handleResetBuildVariant}
+            onOpenBuildRef={handleOpenBuildFromRef}
+            onFindFarmSource={(q) => handleSelectBossLootTab(q)}
           />
         )}
 
@@ -755,10 +927,15 @@ export const App: React.FC = () => {
             data={activeBuildData}
             loading={syncing}
             isFavorite={prefs.favorites.includes(activeBuildTab.slug)}
+            farmingTracker={farmingTracker}
             onBack={() => handleSelectTierTab('endgame')}
             onToggleFavorite={handleToggleFavorite}
             onOpenExternal={(url) => window.d4Api.openExternal(url)}
             onFindFarmSource={(itemName) => handleSelectBossLootTab(itemName)}
+            onSetGearStatus={handleSetGearStatus}
+            onToggleBuildGearTask={handleToggleBuildGearTask}
+            onAddPendingBuildGear={handleAddPendingBuildGear}
+            onGoToFarmingList={handleSelectFarmingTab}
           />
         )}
       </main>

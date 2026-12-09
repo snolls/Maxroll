@@ -19,25 +19,53 @@ import {
   Flame,
   LayoutGrid,
   Network,
+  Check,
+  Crown,
+  ClipboardList,
+  Plus,
 } from 'lucide-react';
 import {
   BuildDetailData,
+  FarmItemStatus,
+  FarmingTrackerState,
   ResolvedGearItem,
   ResolvedParagonBoard,
+  TrackedBuildVariantMeta,
 } from '../types/maxroll';
 import { CLASS_COLORS } from './BuildCard';
 import { InteractiveParagonBoard } from './InteractiveParagonBoard';
 import { InteractiveNodeTree } from './InteractiveNodeTree';
+import { makeGearKey } from '../utils/farmingTracker';
 
 interface BuildDetailViewProps {
   buildNameFallback: string;
   data: BuildDetailData | null;
   loading: boolean;
   isFavorite: boolean;
+  farmingTracker: FarmingTrackerState;
   onBack: () => void;
   onToggleFavorite: (slug: string) => void;
   onOpenExternal: (url: string) => void;
   onFindFarmSource?: (itemName: string) => void;
+  onSetGearStatus: (
+    gearKey: string,
+    status: FarmItemStatus,
+    buildMeta: Omit<TrackedBuildVariantMeta, 'updatedAt'>
+  ) => void;
+  onToggleBuildGearTask: (
+    build: BuildDetailData,
+    variantIdx: number,
+    variantName: string,
+    totalSlots: number,
+    item: ResolvedGearItem
+  ) => void;
+  onAddPendingBuildGear: (
+    build: BuildDetailData,
+    variantIdx: number,
+    variantName: string,
+    items: ResolvedGearItem[]
+  ) => void;
+  onGoToFarmingList: () => void;
 }
 
 type DetailSection =
@@ -156,10 +184,47 @@ const ParagonMiniMap: React.FC<{ board: ResolvedParagonBoard }> = React.memo(({ 
 
 const GearItemCard: React.FC<{
   item: ResolvedGearItem;
+  farmStatus: FarmItemStatus;
+  inFarmList: boolean;
+  onSetStatus: (status: FarmItemStatus) => void;
+  onToggleFarmList: () => void;
   onFindFarmSource?: (itemName: string) => void;
-}> = React.memo(({ item, onFindFarmSource }) => {
+}> = React.memo(({ item, farmStatus, inFarmList, onSetStatus, onToggleFarmList, onFindFarmSource }) => {
   return (
-    <div className={`gear-card rarity-${item.rarity}`}>
+    <div className={`gear-card rarity-${item.rarity} farm-status-${farmStatus}`}>
+      <div className="gear-tracker-bar">
+        <div className="gear-tracker-status-group">
+          <button
+            type="button"
+            className={`gear-st-btn obtained ${farmStatus === 'obtained' ? 'active' : ''}`}
+            onClick={() => onSetStatus(farmStatus === 'obtained' ? 'pending' : 'obtained')}
+            title="Marcar pieza como obtenida"
+          >
+            <Check size={12} />
+            <span>Obtenido</span>
+          </button>
+          <button
+            type="button"
+            className={`gear-st-btn maxed ${farmStatus === 'maxed' ? 'active' : ''}`}
+            onClick={() => onSetStatus(farmStatus === 'maxed' ? 'pending' : 'maxed')}
+            title="Marcar pieza como obtenida y maxeada (GA / Maximización perfecta)"
+          >
+            <Crown size={12} />
+            <span>Maxeado</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          className={`gear-list-btn ${inFarmList ? 'in-list' : ''}`}
+          onClick={onToggleFarmList}
+          title={inFarmList ? 'Quitar de tu Lista de Farmeo' : 'Añadir a tu Lista de Farmeo'}
+        >
+          {inFarmList ? <Check size={12} /> : <Plus size={12} />}
+          <span>{inFarmList ? 'En farmeo' : 'Farmeo'}</span>
+        </button>
+      </div>
+
       <div className="gear-card-top">
         {item.iconUrl ? (
           <img src={item.iconUrl} alt={item.name} className="gear-icon" loading="lazy" decoding="async" />
@@ -327,10 +392,48 @@ const GearItemCard: React.FC<{
   );
 });
 
-const GearPriorityCard: React.FC<{ item: ResolvedGearItem }> = React.memo(({ item }) => {
+const GearPriorityCard: React.FC<{
+  item: ResolvedGearItem;
+  farmStatus: FarmItemStatus;
+  inFarmList: boolean;
+  onSetStatus: (status: FarmItemStatus) => void;
+  onToggleFarmList: () => void;
+}> = React.memo(({ item, farmStatus, inFarmList, onSetStatus, onToggleFarmList }) => {
   const orderedExplicits = [...item.explicits, ...(item.backupExplicits || [])];
   return (
-    <div className="stat-priority-card">
+    <div className={`stat-priority-card farm-status-${farmStatus}`}>
+      <div className="gear-tracker-bar">
+        <div className="gear-tracker-status-group">
+          <button
+            type="button"
+            className={`gear-st-btn obtained ${farmStatus === 'obtained' ? 'active' : ''}`}
+            onClick={() => onSetStatus(farmStatus === 'obtained' ? 'pending' : 'obtained')}
+            title="Marcar pieza como obtenida"
+          >
+            <Check size={12} />
+            <span>Obtenido</span>
+          </button>
+          <button
+            type="button"
+            className={`gear-st-btn maxed ${farmStatus === 'maxed' ? 'active' : ''}`}
+            onClick={() => onSetStatus(farmStatus === 'maxed' ? 'pending' : 'maxed')}
+            title="Marcar pieza como obtenida y maxeada"
+          >
+            <Crown size={12} />
+            <span>Maxeado</span>
+          </button>
+        </div>
+        <button
+          type="button"
+          className={`gear-list-btn ${inFarmList ? 'in-list' : ''}`}
+          onClick={onToggleFarmList}
+          title={inFarmList ? 'Quitar de tu Lista de Farmeo' : 'Añadir a tu Lista de Farmeo'}
+        >
+          {inFarmList ? <Check size={12} /> : <Plus size={12} />}
+          <span>{inFarmList ? 'En farmeo' : 'Farmeo'}</span>
+        </button>
+      </div>
+
       <div className="stat-priority-head">
         {item.iconUrl ? (
           <img src={item.iconUrl} alt={item.name} className="stat-priority-icon" loading="lazy" decoding="async" />
@@ -412,10 +515,15 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
   data,
   loading,
   isFavorite,
+  farmingTracker,
   onBack,
   onToggleFavorite,
   onOpenExternal,
   onFindFarmSource,
+  onSetGearStatus,
+  onToggleBuildGearTask,
+  onAddPendingBuildGear,
+  onGoToFarmingList,
 }) => {
   const [variantIdx, setVariantIdx] = useState(0);
   const [section, setSection] = useState<DetailSection>('overview');
@@ -424,6 +532,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
   const [warPlanIdx, setWarPlanIdx] = useState(0);
 
   const [gearView, setGearView] = useState<'cards' | 'priority'>('cards');
+  const [gearStatusFilter, setGearStatusFilter] = useState<'all' | FarmItemStatus>('all');
   const [paragonView, setParagonView] = useState<'interactive' | 'cards'>('interactive');
   const [skillView, setSkillView] = useState<'interactive' | 'list'>('interactive');
   const [mercView, setMercView] = useState<'interactive' | 'list'>('interactive');
@@ -460,6 +569,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
 
   useEffect(() => {
     if (!activeVariant) return;
+    setGearStatusFilter('all');
     const skSteps = activeVariant.skillTreeSteps || [];
     setSkillStepIdx(skSteps.length > 0 ? skSteps.length - 1 : 0);
     const pgSteps = activeVariant.paragonSteps || [];
@@ -558,6 +668,59 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
     (data.extraGuideSections && data.extraGuideSections.length > 0)
   );
 
+  const allVariantGear = activeVariant
+    ? [...activeVariant.gear, ...activeVariant.talisman]
+    : [];
+  const totalVariantSlots = allVariantGear.length;
+
+  const taskIdSet = new Set(farmingTracker.tasks.map((t) => t.id));
+  const getItemStatus = (slotId: string): FarmItemStatus => {
+    const key = makeGearKey(data.slug, variantIdx, slotId);
+    return farmingTracker.gearStatuses[key] || 'pending';
+  };
+  const isItemInFarmList = (slotId: string): boolean => {
+    const key = makeGearKey(data.slug, variantIdx, slotId);
+    return taskIdSet.has(`gear::${key}`);
+  };
+
+  let gearObtainedCount = 0;
+  let gearMaxedCount = 0;
+  let gearPendingCount = 0;
+  for (const item of allVariantGear) {
+    const st = getItemStatus(item.slotId);
+    if (st === 'maxed') {
+      gearMaxedCount += 1;
+      gearObtainedCount += 1;
+    } else if (st === 'obtained') {
+      gearObtainedCount += 1;
+    } else {
+      gearPendingCount += 1;
+    }
+  }
+  const gearObtainedOnlyCount = gearObtainedCount - gearMaxedCount;
+  const gearMaxedPct = totalVariantSlots > 0 ? Math.round((gearMaxedCount / totalVariantSlots) * 100) : 0;
+  const gearObtainedOnlyPct =
+    totalVariantSlots > 0 ? Math.round((gearObtainedOnlyCount / totalVariantSlots) * 100) : 0;
+
+  const buildVariantMeta = activeVariant
+    ? {
+        slug: data.slug,
+        url: data.url,
+        title: data.title,
+        classSlug: data.classSlug,
+        variantIdx,
+        variantName: activeVariant.name,
+        totalSlots: totalVariantSlots,
+      }
+    : null;
+
+  const filterGearItems = (items: ResolvedGearItem[]) => {
+    if (gearStatusFilter === 'all') return items;
+    return items.filter((item) => getItemStatus(item.slotId) === gearStatusFilter);
+  };
+  const filteredMainGear = activeVariant ? filterGearItems(activeVariant.gear) : [];
+  const filteredTalisman = activeVariant ? filterGearItems(activeVariant.talisman) : [];
+
   return (
     <div>
       <div className="detail-header">
@@ -636,6 +799,13 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
               onClick={() => setSection('gear')}
             >
               <Shield size={14} /> Equipo ({activeVariant.gear.length})
+              {gearObtainedCount > 0 && (
+                <span className={`subnav-progress-pill ${gearMaxedCount === totalVariantSlots && totalVariantSlots > 0 ? 'maxed' : 'obtained'}`}>
+                  {gearMaxedCount === totalVariantSlots && totalVariantSlots > 0
+                    ? `★ ${gearMaxedCount}/${totalVariantSlots}`
+                    : `✓ ${gearObtainedCount}/${totalVariantSlots}`}
+                </span>
+              )}
             </button>
             <button
               className={`subnav-btn ${section === 'paragon' ? 'active' : ''}`}
@@ -931,6 +1101,86 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
 
                 {renderBoardSelectors()}
 
+                {totalVariantSlots > 0 && (
+                  <div className="build-farm-bar">
+                    <div className="build-farm-progress-col">
+                      <div className="build-farm-progress-head">
+                        <span className="build-farm-title">PROGRESO DE EQUIPO</span>
+                        <span className="build-farm-counts">
+                          <strong style={{ color: '#4ade80' }}>✓ {gearObtainedCount}/{totalVariantSlots} obtenidos</strong>
+                          <span>·</span>
+                          <strong style={{ color: '#fbbf24' }}>★ {gearMaxedCount} maxeados</strong>
+                          {gearPendingCount > 0 && (
+                            <>
+                              <span>·</span>
+                              <span style={{ color: '#a8a2b5' }}>{gearPendingCount} pendientes</span>
+                            </>
+                          )}
+                        </span>
+                      </div>
+                      <div className="farm-progress-track">
+                        <div className="farm-progress-seg maxed" style={{ width: `${gearMaxedPct}%` }} />
+                        <div className="farm-progress-seg obtained" style={{ width: `${gearObtainedOnlyPct}%` }} />
+                      </div>
+                    </div>
+
+                    <div className="build-farm-actions">
+                      {gearPendingCount > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-gold"
+                          style={{ padding: '6px 11px', fontSize: 12 }}
+                          onClick={() =>
+                            onAddPendingBuildGear(data, variantIdx, activeVariant.name, allVariantGear)
+                          }
+                          title="Enviar todas las piezas pendientes de esta variante a tu Lista de Farmeo"
+                        >
+                          <Plus size={13} /> Enviar pendientes a Farmeo ({gearPendingCount})
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn"
+                        style={{ padding: '6px 11px', fontSize: 12 }}
+                        onClick={onGoToFarmingList}
+                      >
+                        <ClipboardList size={13} /> Lista de Farmeo
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="gear-filter-row">
+                  <button
+                    type="button"
+                    className={`filter-pill ${gearStatusFilter === 'all' ? 'active' : ''}`}
+                    onClick={() => setGearStatusFilter('all')}
+                  >
+                    Todas ({totalVariantSlots})
+                  </button>
+                  <button
+                    type="button"
+                    className={`filter-pill ${gearStatusFilter === 'pending' ? 'active' : ''}`}
+                    onClick={() => setGearStatusFilter('pending')}
+                  >
+                    Pendientes ({gearPendingCount})
+                  </button>
+                  <button
+                    type="button"
+                    className={`filter-pill farm-pill-obtained ${gearStatusFilter === 'obtained' ? 'active' : ''}`}
+                    onClick={() => setGearStatusFilter('obtained')}
+                  >
+                    <Check size={12} /> Obtenidos ({gearObtainedOnlyCount})
+                  </button>
+                  <button
+                    type="button"
+                    className={`filter-pill farm-pill-maxed ${gearStatusFilter === 'maxed' ? 'active' : ''}`}
+                    onClick={() => setGearStatusFilter('maxed')}
+                  >
+                    <Crown size={12} /> Maxeados ({gearMaxedCount})
+                  </button>
+                </div>
+
                 <div className="gear-legend-bar">
                   <span className="gear-legend-title">LEYENDA:</span>
                   <span className="gear-legend-item mw">
@@ -942,32 +1192,80 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                   <span className="gear-legend-item ga">
                     <strong>★ Superior</strong> afijo superior (GA)
                   </span>
+                  <span className="gear-legend-item obtained">
+                    <strong>✓ Obtenido</strong> pieza conseguida
+                  </span>
+                  <span className="gear-legend-item maxed">
+                    <strong>♛ Maxeado</strong> pieza perfecta / maximizada
+                  </span>
                 </div>
 
-                {gearView === 'cards' ? (
+                {filteredMainGear.length === 0 ? (
+                  <div style={{ padding: '20px 12px', textAlign: 'center', color: '#a8a2b5', fontSize: 13 }}>
+                    No hay piezas de equipamiento principal con este filtro.
+                  </div>
+                ) : gearView === 'cards' ? (
                   <div className="gear-grid">
-                    {activeVariant.gear.map((item) => (
-                      <GearItemCard key={item.slotId} item={item} onFindFarmSource={onFindFarmSource} />
-                    ))}
+                    {filteredMainGear.map((item) => {
+                      const gKey = makeGearKey(data.slug, variantIdx, item.slotId);
+                      return (
+                        <GearItemCard
+                          key={item.slotId}
+                          item={item}
+                          farmStatus={getItemStatus(item.slotId)}
+                          inFarmList={isItemInFarmList(item.slotId)}
+                          onSetStatus={(st) => buildVariantMeta && onSetGearStatus(gKey, st, buildVariantMeta)}
+                          onToggleFarmList={() =>
+                            onToggleBuildGearTask(data, variantIdx, activeVariant.name, totalVariantSlots, item)
+                          }
+                          onFindFarmSource={onFindFarmSource}
+                        />
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="stat-priority-grid">
-                    {activeVariant.gear.map((item) => (
-                      <GearPriorityCard key={`prio-${item.slotId}`} item={item} />
-                    ))}
+                    {filteredMainGear.map((item) => {
+                      const gKey = makeGearKey(data.slug, variantIdx, item.slotId);
+                      return (
+                        <GearPriorityCard
+                          key={`prio-${item.slotId}`}
+                          item={item}
+                          farmStatus={getItemStatus(item.slotId)}
+                          inFarmList={isItemInFarmList(item.slotId)}
+                          onSetStatus={(st) => buildVariantMeta && onSetGearStatus(gKey, st, buildVariantMeta)}
+                          onToggleFarmList={() =>
+                            onToggleBuildGearTask(data, variantIdx, activeVariant.name, totalVariantSlots, item)
+                          }
+                        />
+                      );
+                    })}
                   </div>
                 )}
               </div>
 
-              {activeVariant.talisman.length > 0 && (
+              {activeVariant.talisman.length > 0 && filteredTalisman.length > 0 && (
                 <div className="section-card">
                   <div className="section-title">
-                    <Gem size={16} /> Talismán, Sellos y Amuletos ({activeVariant.talisman.length})
+                    <Gem size={16} /> Talismán, Sellos y Amuletos ({filteredTalisman.length})
                   </div>
                   <div className="gear-grid">
-                    {activeVariant.talisman.map((item) => (
-                      <GearItemCard key={item.slotId} item={item} onFindFarmSource={onFindFarmSource} />
-                    ))}
+                    {filteredTalisman.map((item) => {
+                      const gKey = makeGearKey(data.slug, variantIdx, item.slotId);
+                      return (
+                        <GearItemCard
+                          key={item.slotId}
+                          item={item}
+                          farmStatus={getItemStatus(item.slotId)}
+                          inFarmList={isItemInFarmList(item.slotId)}
+                          onSetStatus={(st) => buildVariantMeta && onSetGearStatus(gKey, st, buildVariantMeta)}
+                          onToggleFarmList={() =>
+                            onToggleBuildGearTask(data, variantIdx, activeVariant.name, totalVariantSlots, item)
+                          }
+                          onFindFarmSource={onFindFarmSource}
+                        />
+                      );
+                    })}
                   </div>
                 </div>
               )}

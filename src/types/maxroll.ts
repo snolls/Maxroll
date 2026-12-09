@@ -397,6 +397,54 @@ export interface AppPreferences {
   autoCheckOnTabChange: boolean;
 }
 
+export type FarmItemStatus = 'pending' | 'obtained' | 'maxed';
+
+export type FarmTaskCategory = 'gear' | 'boss' | 'glyph' | 'crafting' | 'materials' | 'custom';
+
+export interface FarmTaskBuildRef {
+  slug: string;
+  url: string;
+  title: string;
+  classSlug: string;
+  variantIdx: number;
+  variantName: string;
+  slotId: string;
+  gearKey: string;
+}
+
+export interface FarmingTask {
+  id: string;
+  title: string;
+  category: FarmTaskCategory;
+  status: FarmItemStatus;
+  source?: string;
+  notes?: string;
+  iconUrl?: string | null;
+  rarity?: ResolvedGearItem['rarity'];
+  slotName?: string;
+  itemNid?: number;
+  buildRef?: FarmTaskBuildRef;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface TrackedBuildVariantMeta {
+  slug: string;
+  url: string;
+  title: string;
+  classSlug: string;
+  variantIdx: number;
+  variantName: string;
+  totalSlots: number;
+  updatedAt: number;
+}
+
+export interface FarmingTrackerState {
+  tasks: FarmingTask[];
+  gearStatuses: Record<string, FarmItemStatus>;
+  trackedBuilds: Record<string, TrackedBuildVariantMeta>;
+}
+
 export interface AppUpdateState {
   status: 'idle' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error';
   currentVersion: string;

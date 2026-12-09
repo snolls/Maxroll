@@ -31,7 +31,7 @@ interface ResourceLinkItem {
 const MAXROLL_SECTIONS: ResourceLinkItem[] = [
   {
     title: 'Getting Started',
-    desc: 'Guías para empezar temporada, progresión 1–60 y desbloqueo de Tormento.',
+    desc: 'Guías para empezar temporada, progresión de Leveling y desbloqueo de Tormento.',
     url: 'https://maxroll.gg/d4/getting-started',
     badge: 'Maxroll',
   },

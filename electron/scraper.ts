@@ -172,7 +172,7 @@ export const TIER_CATEGORIES: TierCategoryMeta[] = [
   },
   {
     key: 'leveling',
-    label: 'Leveling 1–60',
+    label: 'Leveling',
     shortLabel: 'Leveling',
     slug: 'leveling-tier-list',
     url: 'https://maxroll.gg/d4/tierlists/leveling-tier-list',

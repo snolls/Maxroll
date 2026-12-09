@@ -2821,3 +2821,685 @@ input {
 .update-progress-fill.complete {
   background: linear-gradient(90deg, #16a34a, #4ade80);
 }
+
+/* =====================================================================
+   Farming Checklist & Build Gear Tracker (Obtenido vs Maxeado)
+   ===================================================================== */
+
+.tab-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(224, 169, 76, 0.24);
+  border: 1px solid rgba(224, 169, 76, 0.55);
+  color: var(--gold-bright);
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.subnav-progress-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  margin-left: 3px;
+}
+
+.subnav-progress-pill.obtained {
+  background: rgba(34, 197, 94, 0.2);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.45);
+}
+
+.subnav-progress-pill.maxed {
+  background: rgba(245, 158, 11, 0.24);
+  color: #fde047;
+  border: 1px solid rgba(251, 191, 36, 0.65);
+}
+
+/* Gear card & priority card status visual distinction */
+.gear-card.farm-status-obtained,
+.stat-priority-card.farm-status-obtained {
+  border-color: rgba(34, 197, 94, 0.72) !important;
+  background:
+    linear-gradient(180deg, rgba(34, 197, 94, 0.14) 0%, rgba(18, 16, 26, 0.96) 55%) !important;
+  box-shadow: inset 0 2px 0 rgba(74, 222, 128, 0.65), 0 0 0 1px rgba(34, 197, 94, 0.18);
+}
+
+.gear-card.farm-status-maxed,
+.stat-priority-card.farm-status-maxed {
+  border-color: rgba(251, 191, 36, 0.88) !important;
+  background:
+    linear-gradient(180deg, rgba(245, 158, 11, 0.2) 0%, rgba(24, 18, 14, 0.96) 58%) !important;
+  box-shadow:
+    inset 0 2px 0 rgba(253, 224, 71, 0.85),
+    0 0 18px rgba(245, 158, 11, 0.18);
+}
+
+.gear-tracker-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 8px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.gear-tracker-status-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.gear-st-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(12, 10, 18, 0.7);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.gear-st-btn.obtained:hover {
+  border-color: rgba(74, 222, 128, 0.55);
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.14);
+}
+
+.gear-st-btn.obtained.active {
+  background: rgba(22, 163, 74, 0.34);
+  border-color: #4ade80;
+  color: #bbf7d0;
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.25);
+}
+
+.gear-st-btn.maxed:hover {
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.16);
+}
+
+.gear-st-btn.maxed.active {
+  background: linear-gradient(135deg, rgba(217, 119, 6, 0.5), rgba(245, 158, 11, 0.36));
+  border-color: #fbbf24;
+  color: #fef08a;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.32);
+}
+
+.gear-list-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(12, 10, 18, 0.7);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  margin-left: auto;
+}
+
+.gear-list-btn:hover {
+  border-color: rgba(224, 169, 76, 0.55);
+  color: var(--gold-bright);
+  background: rgba(224, 169, 76, 0.12);
+}
+
+.gear-list-btn.in-list {
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.14);
+}
+
+.gear-legend-item.obtained strong {
+  color: #4ade80;
+}
+
+.gear-legend-item.maxed strong {
+  color: #fbbf24;
+}
+
+/* Build gear progress bar */
+.build-farm-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 10px 0 10px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: rgba(13, 11, 20, 0.88);
+  border: 1px solid var(--border-subtle);
+}
+
+.build-farm-progress-col {
+  flex: 1;
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.build-farm-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.build-farm-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  color: var(--text-secondary);
+}
+
+.build-farm-counts {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.build-farm-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gear-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.filter-pill.farm-pill-obtained.active {
+  background: rgba(22, 163, 74, 0.25);
+  border-color: rgba(74, 222, 128, 0.65);
+  color: #86efac;
+}
+
+.filter-pill.farm-pill-maxed.active {
+  background: rgba(217, 119, 6, 0.28);
+  border-color: rgba(251, 191, 36, 0.7);
+  color: #fde047;
+}
+
+/* Dual-segment progress bar (Maxeado gold + Obtenido green) */
+.farm-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.farm-progress-track {
+  flex: 1;
+  min-width: 180px;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  display: flex;
+}
+
+.farm-progress-track.small {
+  height: 7px;
+  min-width: 0;
+}
+
+.farm-progress-seg {
+  height: 100%;
+  transition: width 0.22s ease;
+}
+
+.farm-progress-seg.maxed {
+  background: linear-gradient(90deg, #d97706, #fbbf24, #fde047);
+}
+
+.farm-progress-seg.obtained {
+  background: linear-gradient(90deg, #16a34a, #4ade80);
+}
+
+.farm-progress-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* Farming Checklist Legend */
+.farm-status-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.farm-legend-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border: 1px solid var(--border-subtle);
+}
+
+.farm-legend-pill.pending {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+}
+
+.farm-legend-pill.obtained {
+  background: rgba(22, 163, 74, 0.22);
+  border-color: rgba(74, 222, 128, 0.55);
+  color: #86efac;
+}
+
+.farm-legend-pill.maxed {
+  background: rgba(217, 119, 6, 0.28);
+  border-color: rgba(251, 191, 36, 0.72);
+  color: #fde047;
+}
+
+/* Tracked builds overview grid */
+.tracked-builds-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 10px;
+}
+
+.tracked-build-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-left-width: 3px;
+  border-radius: 10px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.tracked-build-card.selected {
+  border-color: var(--gold);
+}
+
+.tracked-build-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tracked-build-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tracked-build-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+/* Quick add form */
+.farm-add-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.farm-input,
+.farm-select {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 12.5px;
+  padding: 8px 11px;
+  outline: none;
+  transition: border-color 0.14s ease;
+}
+
+.farm-input:focus,
+.farm-select:focus {
+  border-color: var(--gold);
+}
+
+.farm-input-main {
+  flex: 2;
+  min-width: 240px;
+}
+
+.farm-input {
+  flex: 1;
+  min-width: 160px;
+}
+
+.farm-select {
+  min-width: 170px;
+  cursor: pointer;
+}
+
+.farm-templates-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 11px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.farm-templates-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-right: 4px;
+}
+
+.farm-template-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(224, 169, 76, 0.28);
+  background: rgba(224, 169, 76, 0.07);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.farm-template-chip:hover {
+  border-color: var(--gold);
+  color: var(--gold-bright);
+  background: rgba(224, 169, 76, 0.16);
+}
+
+/* Task rows */
+.farm-tasks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.farm-task-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border-radius: 11px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid rgba(148, 163, 184, 0.35);
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.farm-task-row.status-obtained {
+  border-color: rgba(34, 197, 94, 0.55);
+  border-left-color: #4ade80;
+  background: linear-gradient(90deg, rgba(34, 197, 94, 0.13) 0%, rgba(19, 17, 27, 0.96) 45%);
+}
+
+.farm-task-row.status-maxed {
+  border-color: rgba(251, 191, 36, 0.78);
+  border-left-color: #fbbf24;
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.2) 0%, rgba(23, 18, 16, 0.97) 52%);
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.14);
+}
+
+.farm-task-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 260px;
+}
+
+.farm-task-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: #0d0b12;
+  border: 1px solid var(--border-subtle);
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.farm-task-icon-fallback {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: rgba(12, 10, 18, 0.85);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.farm-task-body {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.farm-task-title-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.farm-task-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.status-badge-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.status-badge-inline.obtained {
+  background: rgba(22, 163, 74, 0.3);
+  border: 1px solid rgba(74, 222, 128, 0.65);
+  color: #bbf7d0;
+}
+
+.status-badge-inline.maxed {
+  background: rgba(217, 119, 6, 0.38);
+  border: 1px solid rgba(251, 191, 36, 0.8);
+  color: #fef08a;
+}
+
+.farm-meta-chip {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+}
+
+.farm-task-subline {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.farm-link-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.14s ease;
+}
+
+.farm-link-chip.build {
+  background: rgba(224, 169, 76, 0.12);
+  border-color: rgba(224, 169, 76, 0.35);
+  color: var(--gold-bright);
+}
+
+.farm-link-chip.build:hover {
+  background: rgba(224, 169, 76, 0.24);
+}
+
+.farm-link-chip.source {
+  background: rgba(248, 113, 113, 0.12);
+  border-color: rgba(248, 113, 113, 0.32);
+  color: #fca5a5;
+}
+
+.farm-link-chip.source:hover {
+  background: rgba(248, 113, 113, 0.24);
+}
+
+.farm-task-note {
+  font-size: 11.5px;
+  color: #fdba74;
+}
+
+.farm-task-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.farm-status-toggle {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(10, 8, 16, 0.85);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 3px;
+  gap: 3px;
+}
+
+.farm-st-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.farm-st-btn.pending:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.farm-st-btn.pending.active {
+  background: rgba(148, 163, 184, 0.2);
+  border-color: rgba(148, 163, 184, 0.45);
+  color: #e2e8f0;
+}
+
+.farm-st-btn.obtained:hover {
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.14);
+}
+
+.farm-st-btn.obtained.active {
+  background: rgba(22, 163, 74, 0.38);
+  border-color: #4ade80;
+  color: #dcfce7;
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.24);
+}
+
+.farm-st-btn.maxed:hover {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.16);
+}
+
+.farm-st-btn.maxed.active {
+  background: linear-gradient(135deg, rgba(217, 119, 6, 0.56), rgba(245, 158, 11, 0.42));
+  border-color: #fbbf24;
+  color: #fef9c3;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.34);
+}
+
+.farm-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(12, 10, 18, 0.7);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.farm-delete-btn:hover {
+  border-color: rgba(248, 113, 113, 0.6);
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.16);
+}

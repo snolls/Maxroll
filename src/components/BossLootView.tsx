@@ -11,14 +11,26 @@ import {
   Skull,
   Sparkles,
   BookOpen,
+  Plus,
+  Check,
+  Crown,
 } from 'lucide-react';
-import { BossLootEntry, BossLootTableData } from '../types/maxroll';
+import {
+  BossLootEntry,
+  BossLootItem,
+  BossLootTableData,
+  FarmItemStatus,
+  FarmingTrackerState,
+} from '../types/maxroll';
 import { CLASS_COLORS } from './BuildCard';
 
 interface BossLootViewProps {
   data: BossLootTableData | null;
   loading: boolean;
   initialSearch?: string;
+  farmingTracker: FarmingTrackerState;
+  onToggleBossTask: (boss: BossLootEntry, item: BossLootItem) => void;
+  onSetTaskStatus: (taskId: string, status: FarmItemStatus) => void;
   onOpenExternal: (url: string) => void;
 }
 
@@ -45,6 +57,9 @@ export const BossLootView: React.FC<BossLootViewProps> = ({
   data,
   loading,
   initialSearch,
+  farmingTracker,
+  onToggleBossTask,
+  onSetTaskStatus,
   onOpenExternal,
 }) => {
   const [search, setSearch] = useState(initialSearch || '');
@@ -94,6 +109,20 @@ export const BossLootView: React.FC<BossLootViewProps> = ({
   const totalUniqueDrops = useMemo(() => {
     return filteredBosses.reduce((acc, b) => acc + b.items.length, 0);
   }, [filteredBosses]);
+
+  const bossTaskByNid = useMemo(() => {
+    const map = new Map<number, { id: string; status: FarmItemStatus }>();
+    for (const t of farmingTracker.tasks) {
+      if (t.itemNid !== undefined) {
+        const existing = map.get(t.itemNid);
+        // Prefer boss task or higher completion status
+        if (!existing || t.id === `boss::${t.itemNid}`) {
+          map.set(t.itemNid, { id: t.id, status: t.status });
+        }
+      }
+    }
+    return map;
+  }, [farmingTracker.tasks]);
 
   if (!data && loading) {
     return (
@@ -279,8 +308,57 @@ export const BossLootView: React.FC<BossLootViewProps> = ({
 
                 {boss.items.length > 0 ? (
                   <div className="loot-grid">
-                    {boss.items.map((item) => (
-                      <div key={`${boss.id}-${item.nid}`} className={`gear-card rarity-${item.rarity}`}>
+                    {boss.items.map((item) => {
+                      const bossTaskId = `boss::${item.nid}`;
+                      const linkedTask = bossTaskByNid.get(item.nid);
+                      const directInList = farmingTracker.tasks.some((t) => t.id === bossTaskId);
+                      const status: FarmItemStatus = linkedTask?.status || 'pending';
+                      return (
+                      <div key={`${boss.id}-${item.nid}`} className={`gear-card rarity-${item.rarity} farm-status-${status}`}>
+                        <div className="gear-tracker-bar">
+                          <div className="gear-tracker-status-group">
+                            {linkedTask && (
+                              <>
+                                <button
+                                  type="button"
+                                  className={`gear-st-btn obtained ${status === 'obtained' ? 'active' : ''}`}
+                                  onClick={() =>
+                                    onSetTaskStatus(linkedTask.id, status === 'obtained' ? 'pending' : 'obtained')
+                                  }
+                                  title="Marcar como obtenido"
+                                >
+                                  <Check size={12} />
+                                  <span>Obtenido</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className={`gear-st-btn maxed ${status === 'maxed' ? 'active' : ''}`}
+                                  onClick={() =>
+                                    onSetTaskStatus(linkedTask.id, status === 'maxed' ? 'pending' : 'maxed')
+                                  }
+                                  title="Marcar como obtenido y maxeado"
+                                >
+                                  <Crown size={12} />
+                                  <span>Maxeado</span>
+                                </button>
+                              </>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            className={`gear-list-btn ${directInList ? 'in-list' : ''}`}
+                            onClick={() => onToggleBossTask(boss, item)}
+                            title={
+                              directInList
+                                ? 'Quitar de tu Lista de Farmeo'
+                                : 'Añadir este objeto y jefe a tu Lista de Farmeo'
+                            }
+                          >
+                            {directInList ? <Check size={12} /> : <Plus size={12} />}
+                            <span>{directInList ? 'En farmeo' : 'Farmeo'}</span>
+                          </button>
+                        </div>
+
                         <div className="gear-card-top">
                           {item.iconUrl ? (
                             <img src={item.iconUrl} alt={item.name} className="gear-icon" loading="lazy" decoding="async" />
@@ -323,7 +401,8 @@ export const BossLootView: React.FC<BossLootViewProps> = ({
                           </div>
                         )}
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : (
                   <div style={{ fontSize: 12.5, color: '#706980' }}>
