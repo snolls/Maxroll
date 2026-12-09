@@ -64,6 +64,7 @@ interface SavedBuildViewState {
   variantIdx?: number;
   section?: DetailSection;
   warPlanIdx?: number;
+  gearView?: 'cards' | 'priority';
   paragonView?: 'interactive' | 'cards';
   skillView?: 'interactive' | 'list';
   mercView?: 'interactive' | 'list';
@@ -211,58 +212,100 @@ const GearItemCard: React.FC<{
 
       {item.explicits.length > 0 && (
         <ul className="affix-list">
-          {item.explicits.map((aff, idx) => (
-            <li key={`${aff.nid}-${idx}`} className={`affix-item ${aff.isGreater ? 'greater' : ''}`}>
-              <span className="affix-bullet">{aff.isGreater ? '★' : '◆'}</span>
-              <span>
-                {aff.text}
-                {aff.masterworkCrits && aff.masterworkCrits > 0 ? (
-                  <span className="mw-pill" title={`Maximización (crítico x${aff.masterworkCrits})`}>
-                    MW{aff.masterworkCrits > 1 ? `×${aff.masterworkCrits}` : ''}
-                  </span>
-                ) : null}
-              </span>
-            </li>
-          ))}
+          {item.explicits.map((aff, idx) => {
+            const isMw = (aff.masterworkCrits || 0) > 0;
+            return (
+              <li
+                key={`${aff.nid}-${idx}`}
+                className={`affix-item ${aff.isGreater ? 'greater' : ''} ${isMw ? 'masterwork' : ''}`}
+                title={isMw ? 'Afijo prioritario al Maximizar (Masterworking)' : undefined}
+              >
+                <span className="affix-bullet">{isMw ? '↑' : aff.isGreater ? '★' : '◆'}</span>
+                <span>
+                  {aff.text}
+                  {isMw && (
+                    <span className="mw-pill" title={`Maximización prioritaria (crítico ×${aff.masterworkCrits})`}>
+                      ↑ Maximizar{(aff.masterworkCrits || 0) > 1 ? ` ×${aff.masterworkCrits}` : ''}
+                    </span>
+                  )}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       )}
 
       {item.tempered.length > 0 && (
         <ul className="affix-list" style={{ paddingTop: 4, borderTop: '1px dashed rgba(56,189,248,0.2)' }}>
-          {item.tempered.map((aff, idx) => (
-            <li key={`temp-${aff.nid}-${idx}`} className="affix-item tempered">
-              <span className="affix-bullet">{aff.isGreater ? '★' : '❖'}</span>
-              <span>
-                <strong style={{ color: '#7dd3fc', fontWeight: 600 }}>Templado: </strong>
-                {aff.text}
-              </span>
-            </li>
-          ))}
+          {item.tempered.map((aff, idx) => {
+            const isMw = (aff.masterworkCrits || 0) > 0;
+            return (
+              <li
+                key={`temp-${aff.nid}-${idx}`}
+                className={`affix-item tempered ${isMw ? 'masterwork' : ''}`}
+                title={isMw ? 'Afijo templado prioritario al Maximizar (Masterworking)' : 'Afijo templado'}
+              >
+                <span className="affix-bullet">{isMw ? '⚒' : aff.isGreater ? '★' : '⚒'}</span>
+                <span>
+                  <strong style={{ color: isMw ? '#fb923c' : '#7dd3fc', fontWeight: 700 }}>Templado: </strong>
+                  {aff.text}
+                  {isMw && (
+                    <span className="mw-pill" title={`Maximización prioritaria (crítico ×${aff.masterworkCrits})`}>
+                      ↑ Maximizar{(aff.masterworkCrits || 0) > 1 ? ` ×${aff.masterworkCrits}` : ''}
+                    </span>
+                  )}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       )}
 
       {item.horadricAffix && (
-        <div className="gear-horadric-box">
-          <div className="gear-horadric-label">✦ Afijo Horádrico</div>
+        <div className={`gear-horadric-box ${(item.horadricAffix.masterworkCrits || 0) > 0 ? 'masterwork' : ''}`}>
+          <div className="gear-horadric-label">
+            ✦ Afijo Horádrico
+            {(item.horadricAffix.masterworkCrits || 0) > 0 && (
+              <span className="mw-pill">
+                ↑ Maximizar{(item.horadricAffix.masterworkCrits || 0) > 1 ? ` ×${item.horadricAffix.masterworkCrits}` : ''}
+              </span>
+            )}
+          </div>
           <div className="gear-horadric-text">{item.horadricAffix.text}</div>
         </div>
       )}
 
       {item.seasonalAffixes && item.seasonalAffixes.length > 0 && (
         <div className="gear-seasonal-list">
-          {item.seasonalAffixes.map((sa, idx) => (
-            <div key={`seas-${sa.affix.nid}-${idx}`} className="gear-seasonal-box">
-              <span className="gear-seasonal-label">✦ {sa.label}: </span>
-              <span>{sa.affix.text}</span>
-            </div>
-          ))}
+          {item.seasonalAffixes.map((sa, idx) => {
+            const isMw = (sa.affix.masterworkCrits || 0) > 0;
+            return (
+              <div key={`seas-${sa.affix.nid}-${idx}`} className={`gear-seasonal-box ${isMw ? 'masterwork' : ''}`}>
+                <span className="gear-seasonal-label">✦ {sa.label}: </span>
+                <span>{sa.affix.text}</span>
+                {isMw && (
+                  <span className="mw-pill">
+                    ↑ Maximizar{(sa.affix.masterworkCrits || 0) > 1 ? ` ×${sa.affix.masterworkCrits}` : ''}
+                  </span>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 
       {item.backupExplicits && item.backupExplicits.length > 0 && (
         <div className="gear-backup-row" title="Estadísticas alternativas recomendadas por Maxroll">
           <span>Alt: </span>
-          {item.backupExplicits.map((b) => b.name).join(' · ')}
+          {item.backupExplicits.map((b, i) => (
+            <React.Fragment key={`${b.nid}-${i}`}>
+              {i > 0 && ' · '}
+              <span style={(b.masterworkCrits || 0) > 0 ? { color: '#fb923c', fontWeight: 700 } : undefined}>
+                {b.name}
+                {(b.masterworkCrits || 0) > 0 ? ' ↑' : ''}
+              </span>
+            </React.Fragment>
+          ))}
         </div>
       )}
 
@@ -284,6 +327,86 @@ const GearItemCard: React.FC<{
   );
 });
 
+const GearPriorityCard: React.FC<{ item: ResolvedGearItem }> = React.memo(({ item }) => {
+  const orderedExplicits = [...item.explicits, ...(item.backupExplicits || [])];
+  return (
+    <div className="stat-priority-card">
+      <div className="stat-priority-head">
+        {item.iconUrl ? (
+          <img src={item.iconUrl} alt={item.name} className="stat-priority-icon" loading="lazy" decoding="async" />
+        ) : (
+          <div className="stat-priority-icon" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Shield size={16} color="#706980" />
+          </div>
+        )}
+        <div style={{ minWidth: 0 }}>
+          <div className="stat-priority-slot">{item.slotName}</div>
+          <div className={`stat-priority-item rarity-${item.rarity}`}>
+            {item.aspect?.name || item.name}
+          </div>
+        </div>
+      </div>
+
+      <div className="stat-priority-rows">
+        {orderedExplicits.map((aff, idx) => {
+          const isMw = (aff.masterworkCrits || 0) > 0;
+          return (
+            <div
+              key={`pr-ex-${aff.nid}-${idx}`}
+              className={`stat-priority-row ${isMw ? 'masterwork' : ''}`}
+              title={isMw ? 'Afijo prioritario al Maximizar (Masterworking)' : undefined}
+            >
+              <span className="stat-priority-idx">{idx + 1}</span>
+              <span className="stat-priority-name">
+                {aff.isGreater && <span style={{ color: '#f5c76b', marginRight: 5 }}>★</span>}
+                {aff.name || aff.text}
+                {isMw && (
+                  <span className="stat-priority-mw-arrow">
+                    ↑{(aff.masterworkCrits || 0) > 1 ? ` ×${aff.masterworkCrits}` : ''}
+                  </span>
+                )}
+              </span>
+            </div>
+          );
+        })}
+
+        {item.tempered.map((aff, idx) => {
+          const isMw = (aff.masterworkCrits || 0) > 0;
+          return (
+            <div
+              key={`pr-tm-${aff.nid}-${idx}`}
+              className={`stat-priority-row tempered ${isMw ? 'masterwork' : ''}`}
+              title={isMw ? 'Templado prioritario al Maximizar (Masterworking)' : 'Afijo templado'}
+            >
+              <span className="stat-priority-idx">⚒</span>
+              <span className="stat-priority-name">
+                {aff.name || aff.text}
+                {isMw && (
+                  <span className="stat-priority-mw-arrow">
+                    ↑{(aff.masterworkCrits || 0) > 1 ? ` ×${aff.masterworkCrits}` : ''}
+                  </span>
+                )}
+              </span>
+            </div>
+          );
+        })}
+
+        {item.horadricAffix && (
+          <div
+            className={`stat-priority-row horadric ${(item.horadricAffix.masterworkCrits || 0) > 0 ? 'masterwork' : ''}`}
+          >
+            <span className="stat-priority-idx">✦</span>
+            <span className="stat-priority-name">
+              {item.horadricAffix.text}
+              {(item.horadricAffix.masterworkCrits || 0) > 0 && <span className="stat-priority-mw-arrow">↑</span>}
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});
+
 export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
   buildNameFallback,
   data,
@@ -300,6 +423,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
   const [paragonStepIdx, setParagonStepIdx] = useState(0);
   const [warPlanIdx, setWarPlanIdx] = useState(0);
 
+  const [gearView, setGearView] = useState<'cards' | 'priority'>('cards');
   const [paragonView, setParagonView] = useState<'interactive' | 'cards'>('interactive');
   const [skillView, setSkillView] = useState<'interactive' | 'list'>('interactive');
   const [mercView, setMercView] = useState<'interactive' | 'list'>('interactive');
@@ -323,6 +447,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
     skipNextWriteRef.current = true;
     setVariantIdx(nextVariant);
     setSection(saved?.section && VALID_DETAIL_SECTIONS.has(saved.section) ? saved.section : 'overview');
+    if (saved?.gearView === 'cards' || saved?.gearView === 'priority') setGearView(saved.gearView);
     if (saved?.paragonView === 'interactive' || saved?.paragonView === 'cards') setParagonView(saved.paragonView);
     if (saved?.skillView === 'interactive' || saved?.skillView === 'list') setSkillView(saved.skillView);
     if (saved?.mercView === 'interactive' || saved?.mercView === 'list') setMercView(saved.mercView);
@@ -359,12 +484,13 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
       variantIdx,
       section,
       warPlanIdx,
+      gearView,
       paragonView,
       skillView,
       mercView,
       warPlanView,
     });
-  }, [data?.slug, variantIdx, section, warPlanIdx, paragonView, skillView, mercView, warPlanView]);
+  }, [data?.slug, variantIdx, section, warPlanIdx, gearView, paragonView, skillView, mercView, warPlanView]);
 
   if (!data && loading) {
     return (
@@ -783,14 +909,54 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
           {section === 'gear' && (
             <>
               <div className="section-card">
-                <div className="section-title">
-                  <Shield size={16} /> Equipamiento Principal — {activeVariant.name}
+                <div className="section-header-row" style={{ marginBottom: 10 }}>
+                  <div className="section-title" style={{ marginBottom: 0 }}>
+                    <Shield size={16} /> Equipamiento Principal — {activeVariant.name}
+                  </div>
+                  <div className="step-pills">
+                    <button
+                      className={`step-pill ${gearView === 'cards' ? 'active' : ''}`}
+                      onClick={() => setGearView('cards')}
+                    >
+                      <LayoutGrid size={12} /> Tarjetas de Equipo
+                    </button>
+                    <button
+                      className={`step-pill ${gearView === 'priority' ? 'active' : ''}`}
+                      onClick={() => setGearView('priority')}
+                    >
+                      <BarChart3 size={12} /> Prioridad por Ranura
+                    </button>
+                  </div>
                 </div>
-                <div className="gear-grid">
-                  {activeVariant.gear.map((item) => (
-                    <GearItemCard key={item.slotId} item={item} onFindFarmSource={onFindFarmSource} />
-                  ))}
+
+                {renderBoardSelectors()}
+
+                <div className="gear-legend-bar">
+                  <span className="gear-legend-title">LEYENDA:</span>
+                  <span className="gear-legend-item mw">
+                    <strong>↑ Maximización</strong> afijo prioritario al maximizar
+                  </span>
+                  <span className="gear-legend-item temp">
+                    <strong>⚒ Templado</strong> afijo templado
+                  </span>
+                  <span className="gear-legend-item ga">
+                    <strong>★ Superior</strong> afijo superior (GA)
+                  </span>
                 </div>
+
+                {gearView === 'cards' ? (
+                  <div className="gear-grid">
+                    {activeVariant.gear.map((item) => (
+                      <GearItemCard key={item.slotId} item={item} onFindFarmSource={onFindFarmSource} />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="stat-priority-grid">
+                    {activeVariant.gear.map((item) => (
+                      <GearPriorityCard key={`prio-${item.slotId}`} item={item} />
+                    ))}
+                  </div>
+                )}
               </div>
 
               {activeVariant.talisman.length > 0 && (
