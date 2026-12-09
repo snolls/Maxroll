@@ -68,10 +68,12 @@ export class AppUpdaterManager {
       isPackaged: app.isPackaged,
     };
 
-    // Always ask the user before downloading or installing updates
+    // Always ask the user before downloading; apply updates silently in-place (no installer wizard)
     autoUpdater.autoDownload = false;
     autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.autoRunAppAfterInstall = true;
     autoUpdater.allowPrerelease = false;
+    autoUpdater.disableDifferentialDownload = false;
 
     autoUpdater.on('checking-for-update', () => {
       this.emit({
@@ -240,7 +242,9 @@ export class AppUpdaterManager {
 
   quitAndInstall(): void {
     if (app.isPackaged && this.state.status === 'downloaded') {
-      autoUpdater.quitAndInstall(false, true);
+      // isSilent = true -> applies update silently in-place without re-running the NSIS wizard
+      // isForceRunAfter = true -> automatically relaunches Sanctuary Codex right after patching
+      autoUpdater.quitAndInstall(true, true);
     }
   }
 }

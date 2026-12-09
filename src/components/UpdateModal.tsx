@@ -102,7 +102,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           {state.status === 'downloading' && (
             <>
               <div style={{ fontSize: 13, color: '#d4cfe0' }}>
-                Descargando instalador oficial desde GitHub Releases...
+                Descargando actualización desde GitHub Releases...
               </div>
               <div className="update-progress-track">
                 <div
@@ -120,15 +120,15 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           {state.status === 'downloaded' && (
             <>
               <div style={{ fontSize: 13, color: '#d4cfe0', lineHeight: 1.55 }}>
-                La versión <strong>v{state.availableVersion}</strong> se ha descargado y verificado correctamente.
-                Reinicia Sanctuary Codex para aplicar la actualización.
+                La versión <strong>v{state.availableVersion}</strong> está lista. Al pulsar el botón, Sanctuary Codex
+                se actualizará automáticamente en segundos y se volverá a abrir sin mostrar el asistente de instalación.
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
                 <button className="btn" onClick={onDismiss}>
-                  Instalar al cerrar
+                  Actualizar al cerrar
                 </button>
                 <button className="btn btn-gold" onClick={onInstall}>
-                  <RefreshCw size={14} /> Reiniciar e instalar ahora
+                  <RefreshCw size={14} /> Reiniciar y actualizar ahora
                 </button>
               </div>
             </>
