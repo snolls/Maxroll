@@ -3058,10 +3058,47 @@ input {
   margin-bottom: 10px;
 }
 
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.filter-pill:hover {
+  background: var(--bg-elevated);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: var(--text-primary);
+}
+
+.filter-pill.active {
+  background: rgba(224, 169, 76, 0.18);
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
+.filter-pill.farm-pill-obtained:hover {
+  border-color: rgba(74, 222, 128, 0.5);
+  color: #86efac;
+}
+
 .filter-pill.farm-pill-obtained.active {
   background: rgba(22, 163, 74, 0.25);
   border-color: rgba(74, 222, 128, 0.65);
   color: #86efac;
+}
+
+.filter-pill.farm-pill-maxed:hover {
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fde68a;
 }
 
 .filter-pill.farm-pill-maxed.active {
@@ -3235,6 +3272,11 @@ input {
 .farm-select {
   min-width: 170px;
   cursor: pointer;
+}
+
+.farm-select option {
+  background: #14111d;
+  color: #f3f1f6;
 }
 
 .farm-templates-row {
