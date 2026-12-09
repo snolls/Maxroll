@@ -28,6 +28,7 @@ import {
   BuildDetailData,
   FarmItemStatus,
   FarmingTrackerState,
+  GameLanguage,
   ResolvedGearItem,
   ResolvedParagonBoard,
   TrackedBuildVariantMeta,
@@ -36,6 +37,7 @@ import { CLASS_COLORS } from './BuildCard';
 import { InteractiveParagonBoard } from './InteractiveParagonBoard';
 import { InteractiveNodeTree } from './InteractiveNodeTree';
 import { makeGearKey } from '../utils/farmingTracker';
+import { getClassLabel, tr } from '../i18n/ui';
 
 interface BuildDetailViewProps {
   buildNameFallback: string;
@@ -43,6 +45,7 @@ interface BuildDetailViewProps {
   loading: boolean;
   isFavorite: boolean;
   farmingTracker: FarmingTrackerState;
+  lang: GameLanguage;
   onBack: () => void;
   onToggleFavorite: (slug: string) => void;
   onOpenExternal: (url: string) => void;
@@ -126,13 +129,17 @@ function writeSavedBuildView(slug: string, state: SavedBuildViewState): void {
   }
 }
 
-const RARITY_LABELS: Record<ResolvedGearItem['rarity'], string> = {
-  mythic: 'Mítico Único',
-  unique: 'Único',
-  set: 'Conjunto',
-  legendary: 'Legendario',
-  rare: 'Raro',
-};
+function getRarityLabel(lang: GameLanguage, rarity: ResolvedGearItem['rarity']): string {
+  const map: Record<ResolvedGearItem['rarity'], [string, string]> = {
+    mythic: ['Mítico Único', 'Mythic Unique'],
+    unique: ['Único', 'Unique'],
+    set: ['Conjunto', 'Set'],
+    legendary: ['Legendario', 'Legendary'],
+    rare: ['Raro', 'Rare'],
+  };
+  const pair = map[rarity] || map.legendary;
+  return tr(lang, pair[0], pair[1]);
+}
 
 const CELL_COLORS: Record<string, { active: string; inactive: string }> = {
   start: { active: '#f5c76b', inactive: '#473a1b' },
@@ -186,10 +193,11 @@ const GearItemCard: React.FC<{
   item: ResolvedGearItem;
   farmStatus: FarmItemStatus;
   inFarmList: boolean;
+  lang: GameLanguage;
   onSetStatus: (status: FarmItemStatus) => void;
   onToggleFarmList: () => void;
   onFindFarmSource?: (itemName: string) => void;
-}> = React.memo(({ item, farmStatus, inFarmList, onSetStatus, onToggleFarmList, onFindFarmSource }) => {
+}> = React.memo(({ item, farmStatus, inFarmList, lang, onSetStatus, onToggleFarmList, onFindFarmSource }) => {
   return (
     <div className={`gear-card rarity-${item.rarity} farm-status-${farmStatus}`}>
       <div className="gear-tracker-bar">
@@ -198,19 +206,19 @@ const GearItemCard: React.FC<{
             type="button"
             className={`gear-st-btn obtained ${farmStatus === 'obtained' ? 'active' : ''}`}
             onClick={() => onSetStatus(farmStatus === 'obtained' ? 'pending' : 'obtained')}
-            title="Marcar pieza como obtenida"
+            title={tr(lang, 'Marcar pieza como obtenida', 'Mark item as obtained')}
           >
             <Check size={12} />
-            <span>Obtenido</span>
+            <span>{tr(lang, 'Obtenido', 'Obtained')}</span>
           </button>
           <button
             type="button"
             className={`gear-st-btn maxed ${farmStatus === 'maxed' ? 'active' : ''}`}
             onClick={() => onSetStatus(farmStatus === 'maxed' ? 'pending' : 'maxed')}
-            title="Marcar pieza como obtenida y maxeada (GA / Maximización perfecta)"
+            title={tr(lang, 'Marcar pieza como obtenida y maxeada (GA / Maximización perfecta)', 'Mark item as obtained & maxed (GA / Masterworked)')}
           >
             <Crown size={12} />
-            <span>Maxeado</span>
+            <span>{tr(lang, 'Maxeado', 'Maxed')}</span>
           </button>
         </div>
 
@@ -218,10 +226,14 @@ const GearItemCard: React.FC<{
           type="button"
           className={`gear-list-btn ${inFarmList ? 'in-list' : ''}`}
           onClick={onToggleFarmList}
-          title={inFarmList ? 'Quitar de tu Lista de Farmeo' : 'Añadir a tu Lista de Farmeo'}
+          title={
+            inFarmList
+              ? tr(lang, 'Quitar de tu Lista de Farmeo', 'Remove from your Farming Checklist')
+              : tr(lang, 'Añadir a tu Lista de Farmeo', 'Add to your Farming Checklist')
+          }
         >
           {inFarmList ? <Check size={12} /> : <Plus size={12} />}
-          <span>{inFarmList ? 'En farmeo' : 'Farmeo'}</span>
+          <span>{inFarmList ? tr(lang, 'En farmeo', 'In list') : tr(lang, 'Farmeo', 'Farm')}</span>
         </button>
       </div>
 
@@ -238,9 +250,9 @@ const GearItemCard: React.FC<{
         )}
         <div style={{ minWidth: 0, flex: 1 }}>
           <div className="gear-slot-label">
-            {item.slotName} · {RARITY_LABELS[item.rarity]}
+            {item.slotName} · {getRarityLabel(lang, item.rarity)}
             {item.power > 0 ? ` · ${item.power} IP` : ''}
-            {item.quality ? ` · Calidad ${item.quality}` : ''}
+            {item.quality ? ` · ${tr(lang, 'Calidad', 'Quality')} ${item.quality}` : ''}
           </div>
           <div className={`gear-item-name rarity-${item.rarity}`} title={item.name}>
             {item.name}
@@ -248,7 +260,7 @@ const GearItemCard: React.FC<{
           {(item.baseType || item.setName) && (
             <div style={{ fontSize: 11.5, color: '#706980', marginTop: 1 }}>
               {item.baseType}
-              {item.setName ? `${item.baseType ? ' · ' : ''}Conjunto: ${item.setName}` : ''}
+              {item.setName ? `${item.baseType ? ' · ' : ''}${tr(lang, 'Conjunto:', 'Set:')} ${item.setName}` : ''}
             </div>
           )}
         </div>
@@ -259,10 +271,12 @@ const GearItemCard: React.FC<{
           type="button"
           className="farm-source-btn"
           onClick={() => onFindFarmSource?.(item.name)}
-          title="Ver en tabla de Jefes y Target Farming"
+          title={tr(lang, 'Ver en tabla de Jefes y Target Farming', 'View in Bosses & Target Farming table')}
         >
           <Crosshair size={12} />
-          <span>Farmear en: {item.farmSources.join(' · ')}</span>
+          <span>
+            {tr(lang, 'Farmear en:', 'Farm at:')} {item.farmSources.join(' · ')}
+          </span>
         </button>
       )}
 
@@ -283,14 +297,22 @@ const GearItemCard: React.FC<{
               <li
                 key={`${aff.nid}-${idx}`}
                 className={`affix-item ${aff.isGreater ? 'greater' : ''} ${isMw ? 'masterwork' : ''}`}
-                title={isMw ? 'Afijo prioritario al Maximizar (Masterworking)' : undefined}
+                title={isMw ? tr(lang, 'Afijo prioritario al Maximizar (Masterworking)', 'Priority Masterworking affix') : undefined}
               >
                 <span className="affix-bullet">{isMw ? '↑' : aff.isGreater ? '★' : '◆'}</span>
                 <span>
                   {aff.text}
                   {isMw && (
-                    <span className="mw-pill" title={`Maximización prioritaria (crítico ×${aff.masterworkCrits})`}>
-                      ↑ Maximizar{(aff.masterworkCrits || 0) > 1 ? ` ×${aff.masterworkCrits}` : ''}
+                    <span
+                      className="mw-pill"
+                      title={tr(
+                        lang,
+                        `Maximización prioritaria (crítico ×${aff.masterworkCrits})`,
+                        `Masterworking priority (crit ×${aff.masterworkCrits})`
+                      )}
+                    >
+                      ↑ {tr(lang, 'Maximizar', 'Masterwork')}
+                      {(aff.masterworkCrits || 0) > 1 ? ` ×${aff.masterworkCrits}` : ''}
                     </span>
                   )}
                 </span>
@@ -308,15 +330,29 @@ const GearItemCard: React.FC<{
               <li
                 key={`temp-${aff.nid}-${idx}`}
                 className={`affix-item tempered ${isMw ? 'masterwork' : ''}`}
-                title={isMw ? 'Afijo templado prioritario al Maximizar (Masterworking)' : 'Afijo templado'}
+                title={
+                  isMw
+                    ? tr(lang, 'Afijo templado prioritario al Maximizar (Masterworking)', 'Priority Masterworking tempered affix')
+                    : tr(lang, 'Afijo templado', 'Tempered affix')
+                }
               >
                 <span className="affix-bullet">{isMw ? '⚒' : aff.isGreater ? '★' : '⚒'}</span>
                 <span>
-                  <strong style={{ color: isMw ? '#fb923c' : '#7dd3fc', fontWeight: 700 }}>Templado: </strong>
+                  <strong style={{ color: isMw ? '#fb923c' : '#7dd3fc', fontWeight: 700 }}>
+                    {tr(lang, 'Templado: ', 'Tempered: ')}
+                  </strong>
                   {aff.text}
                   {isMw && (
-                    <span className="mw-pill" title={`Maximización prioritaria (crítico ×${aff.masterworkCrits})`}>
-                      ↑ Maximizar{(aff.masterworkCrits || 0) > 1 ? ` ×${aff.masterworkCrits}` : ''}
+                    <span
+                      className="mw-pill"
+                      title={tr(
+                        lang,
+                        `Maximización prioritaria (crítico ×${aff.masterworkCrits})`,
+                        `Masterworking priority (crit ×${aff.masterworkCrits})`
+                      )}
+                    >
+                      ↑ {tr(lang, 'Maximizar', 'Masterwork')}
+                      {(aff.masterworkCrits || 0) > 1 ? ` ×${aff.masterworkCrits}` : ''}
                     </span>
                   )}
                 </span>
@@ -329,10 +365,11 @@ const GearItemCard: React.FC<{
       {item.horadricAffix && (
         <div className={`gear-horadric-box ${(item.horadricAffix.masterworkCrits || 0) > 0 ? 'masterwork' : ''}`}>
           <div className="gear-horadric-label">
-            ✦ Afijo Horádrico
+            ✦ {tr(lang, 'Afijo Horádrico', 'Horadric Affix')}
             {(item.horadricAffix.masterworkCrits || 0) > 0 && (
               <span className="mw-pill">
-                ↑ Maximizar{(item.horadricAffix.masterworkCrits || 0) > 1 ? ` ×${item.horadricAffix.masterworkCrits}` : ''}
+                ↑ {tr(lang, 'Maximizar', 'Masterwork')}
+                {(item.horadricAffix.masterworkCrits || 0) > 1 ? ` ×${item.horadricAffix.masterworkCrits}` : ''}
               </span>
             )}
           </div>
@@ -350,7 +387,8 @@ const GearItemCard: React.FC<{
                 <span>{sa.affix.text}</span>
                 {isMw && (
                   <span className="mw-pill">
-                    ↑ Maximizar{(sa.affix.masterworkCrits || 0) > 1 ? ` ×${sa.affix.masterworkCrits}` : ''}
+                    ↑ {tr(lang, 'Maximizar', 'Masterwork')}
+                    {(sa.affix.masterworkCrits || 0) > 1 ? ` ×${sa.affix.masterworkCrits}` : ''}
                   </span>
                 )}
               </div>
@@ -360,7 +398,10 @@ const GearItemCard: React.FC<{
       )}
 
       {item.backupExplicits && item.backupExplicits.length > 0 && (
-        <div className="gear-backup-row" title="Estadísticas alternativas recomendadas por Maxroll">
+        <div
+          className="gear-backup-row"
+          title={tr(lang, 'Estadísticas alternativas recomendadas por Maxroll', 'Alternative stats recommended by Maxroll')}
+        >
           <span>Alt: </span>
           {item.backupExplicits.map((b, i) => (
             <React.Fragment key={`${b.nid}-${i}`}>
@@ -396,9 +437,10 @@ const GearPriorityCard: React.FC<{
   item: ResolvedGearItem;
   farmStatus: FarmItemStatus;
   inFarmList: boolean;
+  lang: GameLanguage;
   onSetStatus: (status: FarmItemStatus) => void;
   onToggleFarmList: () => void;
-}> = React.memo(({ item, farmStatus, inFarmList, onSetStatus, onToggleFarmList }) => {
+}> = React.memo(({ item, farmStatus, inFarmList, lang, onSetStatus, onToggleFarmList }) => {
   const orderedExplicits = [...item.explicits, ...(item.backupExplicits || [])];
   return (
     <div className={`stat-priority-card farm-status-${farmStatus}`}>
@@ -408,29 +450,33 @@ const GearPriorityCard: React.FC<{
             type="button"
             className={`gear-st-btn obtained ${farmStatus === 'obtained' ? 'active' : ''}`}
             onClick={() => onSetStatus(farmStatus === 'obtained' ? 'pending' : 'obtained')}
-            title="Marcar pieza como obtenida"
+            title={tr(lang, 'Marcar pieza como obtenida', 'Mark item as obtained')}
           >
             <Check size={12} />
-            <span>Obtenido</span>
+            <span>{tr(lang, 'Obtenido', 'Obtained')}</span>
           </button>
           <button
             type="button"
             className={`gear-st-btn maxed ${farmStatus === 'maxed' ? 'active' : ''}`}
             onClick={() => onSetStatus(farmStatus === 'maxed' ? 'pending' : 'maxed')}
-            title="Marcar pieza como obtenida y maxeada"
+            title={tr(lang, 'Marcar pieza como obtenida y maxeada', 'Mark item as obtained & maxed')}
           >
             <Crown size={12} />
-            <span>Maxeado</span>
+            <span>{tr(lang, 'Maxeado', 'Maxed')}</span>
           </button>
         </div>
         <button
           type="button"
           className={`gear-list-btn ${inFarmList ? 'in-list' : ''}`}
           onClick={onToggleFarmList}
-          title={inFarmList ? 'Quitar de tu Lista de Farmeo' : 'Añadir a tu Lista de Farmeo'}
+          title={
+            inFarmList
+              ? tr(lang, 'Quitar de tu Lista de Farmeo', 'Remove from your Farming Checklist')
+              : tr(lang, 'Añadir a tu Lista de Farmeo', 'Add to your Farming Checklist')
+          }
         >
           {inFarmList ? <Check size={12} /> : <Plus size={12} />}
-          <span>{inFarmList ? 'En farmeo' : 'Farmeo'}</span>
+          <span>{inFarmList ? tr(lang, 'En farmeo', 'In list') : tr(lang, 'Farmeo', 'Farm')}</span>
         </button>
       </div>
 
@@ -457,7 +503,7 @@ const GearPriorityCard: React.FC<{
             <div
               key={`pr-ex-${aff.nid}-${idx}`}
               className={`stat-priority-row ${isMw ? 'masterwork' : ''}`}
-              title={isMw ? 'Afijo prioritario al Maximizar (Masterworking)' : undefined}
+              title={isMw ? tr(lang, 'Afijo prioritario al Maximizar (Masterworking)', 'Priority Masterworking affix') : undefined}
             >
               <span className="stat-priority-idx">{idx + 1}</span>
               <span className="stat-priority-name">
@@ -479,7 +525,11 @@ const GearPriorityCard: React.FC<{
             <div
               key={`pr-tm-${aff.nid}-${idx}`}
               className={`stat-priority-row tempered ${isMw ? 'masterwork' : ''}`}
-              title={isMw ? 'Templado prioritario al Maximizar (Masterworking)' : 'Afijo templado'}
+              title={
+                isMw
+                  ? tr(lang, 'Templado prioritario al Maximizar (Masterworking)', 'Priority Masterworking tempered affix')
+                  : tr(lang, 'Afijo templado', 'Tempered affix')
+              }
             >
               <span className="stat-priority-idx">⚒</span>
               <span className="stat-priority-name">
@@ -516,6 +566,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
   loading,
   isFavorite,
   farmingTracker,
+  lang,
   onBack,
   onToggleFavorite,
   onOpenExternal,
@@ -607,10 +658,18 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
       <div className="center-state">
         <Loader2 size={32} className="spin" color="#e0a94c" />
         <div style={{ fontSize: 15, fontWeight: 700, color: '#f3f1f6' }}>
-          Cargando guía de {buildNameFallback} desde Maxroll.gg...
+          {tr(
+            lang,
+            `Cargando guía de ${buildNameFallback} desde Maxroll.gg...`,
+            `Loading ${buildNameFallback} guide from Maxroll.gg...`
+          )}
         </div>
         <div style={{ fontSize: 12.5 }}>
-          Descargando equipamiento, árbol de habilidades, paragón, mercenarios y planes de guerra
+          {tr(
+            lang,
+            'Descargando equipamiento, árbol de habilidades, paragón, mercenarios y planes de guerra',
+            'Fetching gear, skill tree, paragon boards, mercenaries, and war plans'
+          )}
         </div>
       </div>
     );
@@ -619,9 +678,11 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
   if (!data) {
     return (
       <div className="center-state">
-        <div style={{ fontSize: 15, fontWeight: 700 }}>No se pudo cargar la guía</div>
+        <div style={{ fontSize: 15, fontWeight: 700 }}>
+          {tr(lang, 'No se pudo cargar la guía', 'Could not load guide')}
+        </div>
         <button className="btn" onClick={onBack}>
-          <ArrowLeft size={14} /> Volver a Tier List
+          <ArrowLeft size={14} /> {tr(lang, 'Volver a Tier List', 'Back to Tier List')}
         </button>
       </div>
     );
@@ -643,7 +704,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
       <div className="board-selectors-bar">
         {showProgression && (
           <div className="board-selector-group">
-            <span className="board-selector-label">Progresión:</span>
+            <span className="board-selector-label">{tr(lang, 'Progresión:', 'Progression:')}</span>
             {data.variants.map((v, i) => (
               <button
                 key={`${v.name}-${i}`}
@@ -731,19 +792,20 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
               style={{ padding: '4px 8px', marginBottom: 8, marginLeft: -8 }}
               onClick={onBack}
             >
-              <ArrowLeft size={14} /> Volver a Tier Lists
+              <ArrowLeft size={14} /> {tr(lang, 'Volver a Tier Lists', 'Back to Tier Lists')}
             </button>
             <h1 className="detail-title">{data.title}</h1>
             <div className="detail-badges">
               <span className="meta-badge" style={{ borderColor: classColor, color: classColor }}>
-                {data.className}
+                {getClassLabel(lang, data.classSlug) || data.className}
               </span>
               {data.season && <span className="meta-badge gold">{data.season}</span>}
               <span className="meta-badge">
                 <User size={12} /> {data.author}
               </span>
               <span className="meta-badge">
-                <Calendar size={12} /> Actualizada: {data.modifiedIso || 'Reciente'}
+                <Calendar size={12} /> {tr(lang, 'Actualizada:', 'Updated:')}{' '}
+                {data.modifiedIso || tr(lang, 'Reciente', 'Recent')}
               </span>
             </div>
           </div>
@@ -754,15 +816,15 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
               onClick={() => onToggleFavorite(data.slug)}
             >
               <Star size={14} fill={isFavorite ? 'currentColor' : 'none'} />
-              {isFavorite ? 'Favorita' : 'Guardar'}
+              {isFavorite ? tr(lang, 'Favorita', 'Favorited') : tr(lang, 'Guardar', 'Save')}
             </button>
             {data.plannerUrl && (
               <button className="btn" onClick={() => onOpenExternal(data.plannerUrl!)}>
-                <Compass size={14} /> Planner Maxroll
+                <Compass size={14} /> {tr(lang, 'Planner Maxroll', 'Maxroll Planner')}
               </button>
             )}
             <button className="btn btn-gold" onClick={() => onOpenExternal(data.url)}>
-              <ExternalLink size={14} /> Guía en Maxroll
+              <ExternalLink size={14} /> {tr(lang, 'Guía en Maxroll', 'Maxroll Guide')}
             </button>
           </div>
         </div>
@@ -770,7 +832,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
         {data.variants.length > 0 && (
           <div className="variant-tabs">
             <span style={{ fontSize: 12, color: '#706980', fontWeight: 700, marginRight: 4 }}>
-              PROGRESIÓN:
+              {tr(lang, 'PROGRESIÓN:', 'PROGRESSION:')}
             </span>
             {data.variants.map((v, idx) => (
               <button
@@ -792,13 +854,13 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
               className={`subnav-btn ${section === 'overview' ? 'active' : ''}`}
               onClick={() => setSection('overview')}
             >
-              <Swords size={14} /> Habilidades & Árbol
+              <Swords size={14} /> {tr(lang, 'Habilidades & Árbol', 'Skills & Tree')}
             </button>
             <button
               className={`subnav-btn ${section === 'gear' ? 'active' : ''}`}
               onClick={() => setSection('gear')}
             >
-              <Shield size={14} /> Equipo ({activeVariant.gear.length})
+              <Shield size={14} /> {tr(lang, 'Equipo', 'Gear')} ({activeVariant.gear.length})
               {gearObtainedCount > 0 && (
                 <span className={`subnav-progress-pill ${gearMaxedCount === totalVariantSlots && totalVariantSlots > 0 ? 'maxed' : 'obtained'}`}>
                   {gearMaxedCount === totalVariantSlots && totalVariantSlots > 0
@@ -811,33 +873,36 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
               className={`subnav-btn ${section === 'paragon' ? 'active' : ''}`}
               onClick={() => setSection('paragon')}
             >
-              <Hexagon size={14} /> Paragón {activeParagonStep ? `(${activeParagonStep.boards.length})` : ''}
+              <Hexagon size={14} /> {tr(lang, 'Paragón', 'Paragon')} {activeParagonStep ? `(${activeParagonStep.boards.length})` : ''}
             </button>
             <button
               className={`subnav-btn ${section === 'mercenary' ? 'active' : ''}`}
               onClick={() => setSection('mercenary')}
             >
-              <Users size={14} /> Mercenarios
+              <Users size={14} /> {tr(lang, 'Mercenarios', 'Mercenaries')}
             </button>
             {hasWarPlansOrSeasonal && (
               <button
                 className={`subnav-btn ${section === 'warplans_season' ? 'active' : ''}`}
                 onClick={() => setSection('warplans_season')}
               >
-                <Flame size={14} /> {warPlans.length > 0 ? `Planes de Guerra (${warPlans.length})` : 'Temporada'}
+                <Flame size={14} />{' '}
+                {warPlans.length > 0
+                  ? `${tr(lang, 'Planes de Guerra', 'War Plans')} (${warPlans.length})`
+                  : tr(lang, 'Temporada', 'Seasonal')}
               </button>
             )}
             <button
               className={`subnav-btn ${section === 'aspects_stats' ? 'active' : ''}`}
               onClick={() => setSection('aspects_stats')}
             >
-              <BarChart3 size={14} /> Aspectos ({activeVariant.aspectsSummary.length}) & Stats
+              <BarChart3 size={14} /> {tr(lang, 'Aspectos', 'Aspects')} ({activeVariant.aspectsSummary.length}) & Stats
             </button>
             <button
               className={`subnav-btn ${section === 'notes' ? 'active' : ''}`}
               onClick={() => setSection('notes')}
             >
-              <BookOpen size={14} /> Notas, FAQs & Cambios
+              <BookOpen size={14} /> {tr(lang, 'Notas, FAQs & Cambios', 'Notes, FAQs & Changelog')}
               {data.translatingNotes && <Loader2 size={12} className="spin" color="#e0a94c" />}
             </button>
           </div>
@@ -846,7 +911,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
             <>
               <div className="section-card">
                 <div className="section-title">
-                  <Swords size={16} /> Barra de Habilidades ({activeVariant.name})
+                  <Swords size={16} /> {tr(lang, 'Barra de Habilidades', 'Skill Bar')} ({activeVariant.name})
                 </div>
                 {activeVariant.skillBar.length > 0 ? (
                   <div className="skills-grid">
@@ -867,7 +932,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                             {sk.name}
                             {sk.ranks ? (
                               <span style={{ color: '#e0a94c', fontSize: 12, marginLeft: 6 }}>
-                                Rango {sk.ranks}
+                                {tr(lang, 'Rango', 'Rank')} {sk.ranks}
                               </span>
                             ) : null}
                           </div>
@@ -879,7 +944,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                   </div>
                 ) : (
                   <div style={{ color: '#706980', fontSize: 13 }}>
-                    Sin habilidades configuradas en esta variante.
+                    {tr(lang, 'Sin habilidades configuradas en esta variante.', 'No skills configured in this variant.')}
                   </div>
                 )}
               </div>
@@ -888,7 +953,8 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                 <div className="section-card">
                   <div className="section-header-row" style={{ marginBottom: 12 }}>
                     <div className="section-title" style={{ marginBottom: 0 }}>
-                      <Sparkles size={16} /> Árbol de Habilidades ({activeSkillStep.totalPoints} puntos)
+                      <Sparkles size={16} /> {tr(lang, 'Árbol de Habilidades', 'Skill Tree')} ({activeSkillStep.totalPoints}{' '}
+                      {tr(lang, 'puntos', 'points')})
                     </div>
                     <div className="step-pills">
                       {skillTreeSteps.length > 1 &&
@@ -907,13 +973,13 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                             className={`step-pill ${skillView === 'interactive' ? 'active' : ''}`}
                             onClick={() => setSkillView('interactive')}
                           >
-                            <Network size={12} /> Árbol interactivo
+                            <Network size={12} /> {tr(lang, 'Árbol interactivo', 'Interactive Tree')}
                           </button>
                           <button
                             className={`step-pill ${skillView === 'list' ? 'active' : ''}`}
                             onClick={() => setSkillView('list')}
                           >
-                            <LayoutGrid size={12} /> Lista
+                            <LayoutGrid size={12} /> {tr(lang, 'Lista', 'List')}
                           </button>
                         </>
                       )}
@@ -924,11 +990,12 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                     <InteractiveNodeTree
                       graph={activeSkillStep.graph}
                       height={680}
-                      title={`Árbol de Habilidades · ${activeVariant.name}`}
+                      lang={lang}
+                      title={`${tr(lang, 'Árbol de Habilidades', 'Skill Tree')} · ${activeVariant.name}`}
                       selectorsBar={renderBoardSelectors(
                         skillTreeSteps.length > 1 ? (
                           <div className="board-selector-group">
-                            <span className="board-selector-label">Paso:</span>
+                            <span className="board-selector-label">{tr(lang, 'Paso:', 'Step:')}</span>
                             {skillTreeSteps.map((st, idx) => (
                               <button
                                 key={`${st.name}-${idx}`}
@@ -946,7 +1013,9 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                     <>
                       {activeSkillStep.actives.length > 0 && (
                         <div style={{ marginTop: 10 }}>
-                          <div className="subsection-label">Habilidades Activas y Mejoras ({activeSkillStep.actives.length})</div>
+                          <div className="subsection-label">
+                            {tr(lang, 'Habilidades Activas y Mejoras', 'Active Skills & Upgrades')} ({activeSkillStep.actives.length})
+                          </div>
                           <div className="skills-grid">
                             {activeSkillStep.actives.map((node) => (
                               <div key={node.id} className="skill-card" style={{ flexDirection: 'column', gap: 8 }}>
@@ -989,7 +1058,9 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
 
                       {activeSkillStep.passives.length > 0 && (
                         <div style={{ marginTop: 16 }}>
-                          <div className="subsection-label">Habilidades Pasivas ({activeSkillStep.passives.length})</div>
+                          <div className="subsection-label">
+                            {tr(lang, 'Habilidades Pasivas', 'Passive Skills')} ({activeSkillStep.passives.length})
+                          </div>
                           <div className="skills-grid">
                             {activeSkillStep.passives.map((node) => (
                               <div key={node.id} className="skill-card">
@@ -1022,7 +1093,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
               {(activeVariant.enchants.length > 0 || (activeVariant.classMechanics && activeVariant.classMechanics.length > 0)) && (
                 <div className="section-card">
                   <div className="section-title">
-                    <Sparkles size={16} /> Mecánica de Clase
+                    <Sparkles size={16} /> {tr(lang, 'Mecánica de Clase', 'Class Mechanic')}
                   </div>
                   {activeVariant.enchants.length > 0 && (
                     <div className="skills-grid" style={{ marginBottom: activeVariant.classMechanics?.length ? 14 : 0 }}>
@@ -1059,7 +1130,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
               {data.introText && (
                 <div className="section-card">
                   <div className="section-title">
-                    <BookOpen size={16} /> Introducción de la Build
+                    <BookOpen size={16} /> {tr(lang, 'Introducción de la Build', 'Build Introduction')}
                   </div>
                   <div className="prose-block">{data.introText}</div>
                 </div>
@@ -1068,7 +1139,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
               {data.summaryText && (
                 <div className="section-card">
                   <div className="section-title">
-                    <Sparkles size={16} /> Resumen Final
+                    <Sparkles size={16} /> {tr(lang, 'Resumen Final', 'Summary')}
                   </div>
                   <div className="prose-block">{data.summaryText}</div>
                 </div>
@@ -1081,20 +1152,20 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
               <div className="section-card">
                 <div className="section-header-row" style={{ marginBottom: 10 }}>
                   <div className="section-title" style={{ marginBottom: 0 }}>
-                    <Shield size={16} /> Equipamiento Principal — {activeVariant.name}
+                    <Shield size={16} /> {tr(lang, 'Equipamiento Principal', 'Main Equipment')} — {activeVariant.name}
                   </div>
                   <div className="step-pills">
                     <button
                       className={`step-pill ${gearView === 'cards' ? 'active' : ''}`}
                       onClick={() => setGearView('cards')}
                     >
-                      <LayoutGrid size={12} /> Tarjetas de Equipo
+                      <LayoutGrid size={12} /> {tr(lang, 'Tarjetas de Equipo', 'Gear Cards')}
                     </button>
                     <button
                       className={`step-pill ${gearView === 'priority' ? 'active' : ''}`}
                       onClick={() => setGearView('priority')}
                     >
-                      <BarChart3 size={12} /> Prioridad por Ranura
+                      <BarChart3 size={12} /> {tr(lang, 'Prioridad por Ranura', 'Stat Priority')}
                     </button>
                   </div>
                 </div>
@@ -1105,15 +1176,21 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                   <div className="build-farm-bar">
                     <div className="build-farm-progress-col">
                       <div className="build-farm-progress-head">
-                        <span className="build-farm-title">PROGRESO DE EQUIPO</span>
+                        <span className="build-farm-title">{tr(lang, 'PROGRESO DE EQUIPO', 'GEAR PROGRESS')}</span>
                         <span className="build-farm-counts">
-                          <strong style={{ color: '#4ade80' }}>✓ {gearObtainedCount}/{totalVariantSlots} obtenidos</strong>
+                          <strong style={{ color: '#4ade80' }}>
+                            ✓ {gearObtainedCount}/{totalVariantSlots} {tr(lang, 'obtenidos', 'obtained')}
+                          </strong>
                           <span>·</span>
-                          <strong style={{ color: '#fbbf24' }}>★ {gearMaxedCount} maxeados</strong>
+                          <strong style={{ color: '#fbbf24' }}>
+                            ★ {gearMaxedCount} {tr(lang, 'maxeados', 'maxed')}
+                          </strong>
                           {gearPendingCount > 0 && (
                             <>
                               <span>·</span>
-                              <span style={{ color: '#a8a2b5' }}>{gearPendingCount} pendientes</span>
+                              <span style={{ color: '#a8a2b5' }}>
+                                {gearPendingCount} {tr(lang, 'pendientes', 'pending')}
+                              </span>
                             </>
                           )}
                         </span>
@@ -1133,9 +1210,13 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                           onClick={() =>
                             onAddPendingBuildGear(data, variantIdx, activeVariant.name, allVariantGear)
                           }
-                          title="Enviar todas las piezas pendientes de esta variante a tu Lista de Farmeo"
+                          title={tr(
+                            lang,
+                            'Enviar todas las piezas pendientes de esta variante a tu Lista de Farmeo',
+                            'Send all pending items from this variant to your Farming Checklist'
+                          )}
                         >
-                          <Plus size={13} /> Enviar pendientes a Farmeo ({gearPendingCount})
+                          <Plus size={13} /> {tr(lang, 'Enviar pendientes a Farmeo', 'Send pending to List')} ({gearPendingCount})
                         </button>
                       )}
                       <button
@@ -1144,7 +1225,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                         style={{ padding: '6px 11px', fontSize: 12 }}
                         onClick={onGoToFarmingList}
                       >
-                        <ClipboardList size={13} /> Lista de Farmeo
+                        <ClipboardList size={13} /> {tr(lang, 'Lista de Farmeo', 'Farming Checklist')}
                       </button>
                     </div>
                   </div>
@@ -1156,53 +1237,59 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                     className={`filter-pill ${gearStatusFilter === 'all' ? 'active' : ''}`}
                     onClick={() => setGearStatusFilter('all')}
                   >
-                    Todas ({totalVariantSlots})
+                    {tr(lang, 'Todas', 'All')} ({totalVariantSlots})
                   </button>
                   <button
                     type="button"
                     className={`filter-pill ${gearStatusFilter === 'pending' ? 'active' : ''}`}
                     onClick={() => setGearStatusFilter('pending')}
                   >
-                    Pendientes ({gearPendingCount})
+                    {tr(lang, 'Pendientes', 'Pending')} ({gearPendingCount})
                   </button>
                   <button
                     type="button"
                     className={`filter-pill farm-pill-obtained ${gearStatusFilter === 'obtained' ? 'active' : ''}`}
                     onClick={() => setGearStatusFilter('obtained')}
                   >
-                    <Check size={12} /> Obtenidos ({gearObtainedOnlyCount})
+                    <Check size={12} /> {tr(lang, 'Obtenidos', 'Obtained')} ({gearObtainedOnlyCount})
                   </button>
                   <button
                     type="button"
                     className={`filter-pill farm-pill-maxed ${gearStatusFilter === 'maxed' ? 'active' : ''}`}
                     onClick={() => setGearStatusFilter('maxed')}
                   >
-                    <Crown size={12} /> Maxeados ({gearMaxedCount})
+                    <Crown size={12} /> {tr(lang, 'Maxeados', 'Maxed')} ({gearMaxedCount})
                   </button>
                 </div>
 
                 <div className="gear-legend-bar">
-                  <span className="gear-legend-title">LEYENDA:</span>
+                  <span className="gear-legend-title">{tr(lang, 'LEYENDA:', 'LEGEND:')}</span>
                   <span className="gear-legend-item mw">
-                    <strong>↑ Maximización</strong> afijo prioritario al maximizar
+                    <strong>↑ {tr(lang, 'Maximización', 'Masterworking')}</strong>{' '}
+                    {tr(lang, 'afijo prioritario al maximizar', 'affix to prioritize when masterworking')}
                   </span>
                   <span className="gear-legend-item temp">
-                    <strong>⚒ Templado</strong> afijo templado
+                    <strong>⚒ {tr(lang, 'Templado', 'Tempering')}</strong> {tr(lang, 'afijo templado', 'tempered affix')}
                   </span>
                   <span className="gear-legend-item ga">
-                    <strong>★ Superior</strong> afijo superior (GA)
+                    <strong>★ {tr(lang, 'Superior', 'Greater')}</strong> {tr(lang, 'afijo superior (GA)', 'greater affix (GA)')}
                   </span>
                   <span className="gear-legend-item obtained">
-                    <strong>✓ Obtenido</strong> pieza conseguida
+                    <strong>✓ {tr(lang, 'Obtenido', 'Obtained')}</strong> {tr(lang, 'pieza conseguida', 'item owned')}
                   </span>
                   <span className="gear-legend-item maxed">
-                    <strong>♛ Maxeado</strong> pieza perfecta / maximizada
+                    <strong>♛ {tr(lang, 'Maxeado', 'Maxed')}</strong>{' '}
+                    {tr(lang, 'pieza perfecta / maximizada', 'perfected / masterworked item')}
                   </span>
                 </div>
 
                 {filteredMainGear.length === 0 ? (
                   <div style={{ padding: '20px 12px', textAlign: 'center', color: '#a8a2b5', fontSize: 13 }}>
-                    No hay piezas de equipamiento principal con este filtro.
+                    {tr(
+                      lang,
+                      'No hay piezas de equipamiento principal con este filtro.',
+                      'No main equipment items match this filter.'
+                    )}
                   </div>
                 ) : gearView === 'cards' ? (
                   <div className="gear-grid">
@@ -1214,6 +1301,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                           item={item}
                           farmStatus={getItemStatus(item.slotId)}
                           inFarmList={isItemInFarmList(item.slotId)}
+                          lang={lang}
                           onSetStatus={(st) => buildVariantMeta && onSetGearStatus(gKey, st, buildVariantMeta)}
                           onToggleFarmList={() =>
                             onToggleBuildGearTask(data, variantIdx, activeVariant.name, totalVariantSlots, item)
@@ -1233,6 +1321,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                           item={item}
                           farmStatus={getItemStatus(item.slotId)}
                           inFarmList={isItemInFarmList(item.slotId)}
+                          lang={lang}
                           onSetStatus={(st) => buildVariantMeta && onSetGearStatus(gKey, st, buildVariantMeta)}
                           onToggleFarmList={() =>
                             onToggleBuildGearTask(data, variantIdx, activeVariant.name, totalVariantSlots, item)
@@ -1247,7 +1336,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
               {activeVariant.talisman.length > 0 && filteredTalisman.length > 0 && (
                 <div className="section-card">
                   <div className="section-title">
-                    <Gem size={16} /> Talismán, Sellos y Amuletos ({filteredTalisman.length})
+                    <Gem size={16} /> {tr(lang, 'Talismán, Sellos y Amuletos', 'Talisman, Seals & Charms')} ({filteredTalisman.length})
                   </div>
                   <div className="gear-grid">
                     {filteredTalisman.map((item) => {
@@ -1258,6 +1347,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                           item={item}
                           farmStatus={getItemStatus(item.slotId)}
                           inFarmList={isItemInFarmList(item.slotId)}
+                          lang={lang}
                           onSetStatus={(st) => buildVariantMeta && onSetGearStatus(gKey, st, buildVariantMeta)}
                           onToggleFarmList={() =>
                             onToggleBuildGearTask(data, variantIdx, activeVariant.name, totalVariantSlots, item)
@@ -1279,15 +1369,16 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                   <div className="section-header-row" style={{ marginBottom: 12 }}>
                     <div>
                       <div className="section-title" style={{ marginBottom: 4 }}>
-                        <Hexagon size={16} /> Tableros de Paragón — {activeVariant.name}
+                        <Hexagon size={16} /> {tr(lang, 'Tableros de Paragón', 'Paragon Boards')} — {activeVariant.name}
                       </div>
                       <div style={{ fontSize: 12.5, color: '#a8a2b5' }}>
-                        <strong>{activeParagonStep?.boards.length || 0}</strong> tableros · <strong>{activeParagonStep?.totalPoints || 0}</strong> puntos asignados
+                        <strong>{activeParagonStep?.boards.length || 0}</strong> {tr(lang, 'tableros', 'boards')} ·{' '}
+                        <strong>{activeParagonStep?.totalPoints || 0}</strong> {tr(lang, 'puntos asignados', 'points spent')}
                         <span className="paragon-legend">
-                          <span><i style={{ background: '#c084fc' }} />Glifo</span>
-                          <span><i style={{ background: '#f97316' }} />Legendario</span>
-                          <span><i style={{ background: '#facc15' }} />Raro</span>
-                          <span><i style={{ background: '#38bdf8' }} />Mágico</span>
+                          <span><i style={{ background: '#c084fc' }} />{tr(lang, 'Glifo', 'Glyph')}</span>
+                          <span><i style={{ background: '#f97316' }} />{tr(lang, 'Legendario', 'Legendary')}</span>
+                          <span><i style={{ background: '#facc15' }} />{tr(lang, 'Raro', 'Rare')}</span>
+                          <span><i style={{ background: '#38bdf8' }} />{tr(lang, 'Mágico', 'Magic')}</span>
                         </span>
                       </div>
                     </div>
@@ -1306,13 +1397,13 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                         className={`step-pill ${paragonView === 'interactive' ? 'active' : ''}`}
                         onClick={() => setParagonView('interactive')}
                       >
-                        <Network size={12} /> Tablero interactivo
+                        <Network size={12} /> {tr(lang, 'Tablero interactivo', 'Interactive Board')}
                       </button>
                       <button
                         className={`step-pill ${paragonView === 'cards' ? 'active' : ''}`}
                         onClick={() => setParagonView('cards')}
                       >
-                        <LayoutGrid size={12} /> Resumen por tablero
+                        <LayoutGrid size={12} /> {tr(lang, 'Resumen por tablero', 'Board Summary')}
                       </button>
                     </div>
                   </div>
@@ -1321,11 +1412,12 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                     <>
                       <InteractiveParagonBoard
                         boards={activeParagonStep?.boards || []}
-                        title={`Tableros de Paragón · ${activeVariant.name}`}
+                        lang={lang}
+                        title={`${tr(lang, 'Tableros de Paragón', 'Paragon Boards')} · ${activeVariant.name}`}
                         selectorsBar={renderBoardSelectors(
                           paragonSteps.length > 1 ? (
                             <div className="board-selector-group">
-                              <span className="board-selector-label">Paso:</span>
+                              <span className="board-selector-label">{tr(lang, 'Paso:', 'Step:')}</span>
                               {paragonSteps.map((st, idx) => (
                                 <button
                                   key={`${st.name}-${idx}`}
@@ -1340,7 +1432,6 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                         )}
                       />
 
-                      {/* Compact Glyph & Legendary summary bar underneath */}
                       {activeParagonStep && activeParagonStep.boards.length > 0 && (
                         <div className="paragon-summary-strip">
                           {activeParagonStep.boards.map((board) => (
@@ -1361,7 +1452,9 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                                   )}
                                   <div className="paragon-glyph-name">
                                     {board.glyph.name}
-                                    <span className="rank-badge">Niv. {board.glyph.level}</span>
+                                    <span className="rank-badge">
+                                      {tr(lang, 'Niv.', 'Lvl')} {board.glyph.level}
+                                    </span>
                                   </div>
                                 </div>
                               )}
@@ -1381,7 +1474,9 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                         <div key={`${board.id}-${board.order}`} className="paragon-board-card">
                           <div className="paragon-board-top">
                             <div>
-                              <div className="paragon-board-order">Tablero #{board.order} · {board.pointsSpent} pts</div>
+                              <div className="paragon-board-order">
+                                {tr(lang, 'Tablero', 'Board')} #{board.order} · {board.pointsSpent} pts
+                              </div>
                               <div className="paragon-board-name">{board.name}</div>
                             </div>
                           </div>
@@ -1403,8 +1498,10 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                                       />
                                     )}
                                     <div className="paragon-glyph-name">
-                                      Glifo: {board.glyph.name}
-                                      <span className="rank-badge">Niv. {board.glyph.level}</span>
+                                      {tr(lang, 'Glifo:', 'Glyph:')} {board.glyph.name}
+                                      <span className="rank-badge">
+                                        {tr(lang, 'Niv.', 'Lvl')} {board.glyph.level}
+                                      </span>
                                     </div>
                                   </div>
                                   {board.glyph.effects.length > 0 && (
@@ -1420,9 +1517,11 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                               {board.legendaryNode && (
                                 <div className={`paragon-leg-box ${board.legendaryNode.allocated ? 'allocated' : ''}`}>
                                   <div className="paragon-leg-name">
-                                    ★ Nodo Legendario: {board.legendaryNode.name}
+                                    ★ {tr(lang, 'Nodo Legendario:', 'Legendary Node:')} {board.legendaryNode.name}
                                     {!board.legendaryNode.allocated && (
-                                      <span style={{ fontSize: 11, color: '#706980', marginLeft: 6 }}>(No asignado)</span>
+                                      <span style={{ fontSize: 11, color: '#706980', marginLeft: 6 }}>
+                                        ({tr(lang, 'No asignado', 'Not allocated')})
+                                      </span>
                                     )}
                                   </div>
                                   {board.legendaryNode.description && (
@@ -1433,7 +1532,9 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
 
                               {board.rareNodes.length > 0 && (
                                 <div className="paragon-rares-row">
-                                  <span style={{ fontSize: 11, color: '#a8a2b5', fontWeight: 700 }}>Nodos raros:</span>
+                                  <span style={{ fontSize: 11, color: '#a8a2b5', fontWeight: 700 }}>
+                                    {tr(lang, 'Nodos raros:', 'Rare nodes:')}
+                                  </span>
                                   {board.rareNodes.map((rn) => (
                                     <span key={rn} className="paragon-rare-chip">{rn}</span>
                                   ))}
@@ -1448,16 +1549,24 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                 </div>
               ) : (
                 <div className="section-card">
-                  <div className="section-title"><Hexagon size={16} /> Paragón</div>
+                  <div className="section-title">
+                    <Hexagon size={16} /> {tr(lang, 'Paragón', 'Paragon')}
+                  </div>
                   <div style={{ fontSize: 13, color: '#706980' }}>
-                    Esta variante no incluye configuración de tableros Paragón en el planner.
+                    {tr(
+                      lang,
+                      'Esta variante no incluye configuración de tableros Paragón en el planner.',
+                      'This variant has no Paragon board setup in the planner.'
+                    )}
                   </div>
                 </div>
               )}
 
               {activeVariant.notes.paragon && (
                 <div className="section-card">
-                  <div className="section-title"><BookOpen size={16} /> Notas de Paragón</div>
+                  <div className="section-title">
+                    <BookOpen size={16} /> {tr(lang, 'Notas de Paragón', 'Paragon Notes')}
+                  </div>
                   <div className="prose-block">{activeVariant.notes.paragon}</div>
                 </div>
               )}
@@ -1472,7 +1581,9 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                     <div className="section-card">
                       <div className="section-header-row" style={{ marginBottom: 12 }}>
                         <div>
-                          <div className="merc-role-label">MERCENARIO CONTRATADO</div>
+                          <div className="merc-role-label">
+                            {tr(lang, 'MERCENARIO CONTRATADO', 'HIRED MERCENARY')}
+                          </div>
                           <div className="section-title" style={{ marginBottom: 0 }}>
                             <Users size={16} /> {activeVariant.mercenary.primary}
                           </div>
@@ -1483,13 +1594,13 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                               className={`step-pill ${mercView === 'interactive' ? 'active' : ''}`}
                               onClick={() => setMercView('interactive')}
                             >
-                              <Network size={12} /> Árbol interactivo
+                              <Network size={12} /> {tr(lang, 'Árbol interactivo', 'Interactive Tree')}
                             </button>
                             <button
                               className={`step-pill ${mercView === 'list' ? 'active' : ''}`}
                               onClick={() => setMercView('list')}
                             >
-                              <LayoutGrid size={12} /> Lista
+                              <LayoutGrid size={12} /> {tr(lang, 'Lista', 'List')}
                             </button>
                           </div>
                         )}
@@ -1499,7 +1610,8 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                         <InteractiveNodeTree
                           graph={activeVariant.mercenary.primaryGraph}
                           height={540}
-                          title={`Mercenario · ${activeVariant.mercenary.primary || 'Principal'}`}
+                          lang={lang}
+                          title={`${tr(lang, 'Mercenario', 'Mercenary')} · ${activeVariant.mercenary.primary || tr(lang, 'Principal', 'Primary')}`}
                           selectorsBar={renderBoardSelectors()}
                         />
                       ) : activeVariant.mercenary.primaryTree && activeVariant.mercenary.primaryTree.length > 0 ? (
@@ -1519,7 +1631,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                         </div>
                       ) : (
                         <div style={{ fontSize: 12.5, color: '#706980' }}>
-                          Sin árbol específico asignado en esta variante.
+                          {tr(lang, 'Sin árbol específico asignado en esta variante.', 'No specific tree assigned in this variant.')}
                         </div>
                       )}
                     </div>
@@ -1527,13 +1639,16 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
 
                   {activeVariant.mercenary.reinforcement && (
                     <div className="section-card">
-                      <div className="merc-role-label">MERCENARIO DE REFUERZO</div>
+                      <div className="merc-role-label">
+                        {tr(lang, 'MERCENARIO DE REFUERZO', 'REINFORCEMENT MERCENARY')}
+                      </div>
                       <div className="section-title" style={{ marginBottom: 8 }}>
                         <Sparkles size={16} /> {activeVariant.mercenary.reinforcement}
                       </div>
                       {activeVariant.mercenary.reinforcementTrigger && (
                         <div className="meta-badge gold" style={{ marginBottom: 12 }}>
-                          Condición de activación: <strong>{activeVariant.mercenary.reinforcementTrigger}</strong>
+                          {tr(lang, 'Condición de activación:', 'Trigger condition:')}{' '}
+                          <strong>{activeVariant.mercenary.reinforcementTrigger}</strong>
                         </div>
                       )}
                       {activeVariant.mercenary.reinforcementSkill && (
@@ -1560,9 +1675,11 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                 </>
               ) : (
                 <div className="section-card">
-                  <div className="section-title"><Users size={16} /> Mercenarios</div>
+                  <div className="section-title">
+                    <Users size={16} /> {tr(lang, 'Mercenarios', 'Mercenaries')}
+                  </div>
                   <div style={{ fontSize: 13, color: '#706980' }}>
-                    Sin mercenarios configurados en esta variante.
+                    {tr(lang, 'Sin mercenarios configurados en esta variante.', 'No mercenaries configured in this variant.')}
                   </div>
                 </div>
               )}
@@ -1575,25 +1692,24 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                 <div className="section-card">
                   <div className="section-header-row" style={{ marginBottom: 12 }}>
                     <div className="section-title" style={{ marginBottom: 0 }}>
-                      <Flame size={16} /> Planes de Guerra — {activeWarPlan.title} ({activeWarPlan.totalPoints} pts)
+                      <Flame size={16} /> {tr(lang, 'Planes de Guerra', 'War Plans')} — {activeWarPlan.title} ({activeWarPlan.totalPoints} pts)
                     </div>
                     <div className="step-pills">
                       <button
                         className={`step-pill ${warPlanView === 'interactive' ? 'active' : ''}`}
                         onClick={() => setWarPlanView('interactive')}
                       >
-                        <Network size={12} /> Árbol interactivo
+                        <Network size={12} /> {tr(lang, 'Árbol interactivo', 'Interactive Tree')}
                       </button>
                       <button
                         className={`step-pill ${warPlanView === 'list' ? 'active' : ''}`}
                         onClick={() => setWarPlanView('list')}
                       >
-                        <LayoutGrid size={12} /> Lista
+                        <LayoutGrid size={12} /> {tr(lang, 'Lista', 'List')}
                       </button>
                     </div>
                   </div>
 
-                  {/* War Plan Category Selector */}
                   <div className="warplan-tabs">
                     {warPlans.map((wp, idx) => (
                       <button
@@ -1614,7 +1730,8 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                     <InteractiveNodeTree
                       graph={activeWarPlan}
                       height={540}
-                      title={`Plan de Guerra · ${activeWarPlan.title}`}
+                      lang={lang}
+                      title={`${tr(lang, 'Plan de Guerra', 'War Plan')} · ${activeWarPlan.title}`}
                       selectorsBar={renderBoardSelectors(
                         warPlans.length > 1 ? (
                           <div className="board-selector-group">
@@ -1661,7 +1778,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
               {activeVariant.seasonalMechanics && activeVariant.seasonalMechanics.length > 0 && (
                 <div className="section-card">
                   <div className="section-title">
-                    <Sparkles size={16} /> Mecánicas de Temporada ({activeVariant.seasonalMechanics.length})
+                    <Sparkles size={16} /> {tr(lang, 'Mecánicas de Temporada', 'Seasonal Mechanics')} ({activeVariant.seasonalMechanics.length})
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                     {activeVariant.seasonalMechanics.map((grp) => (
@@ -1698,7 +1815,13 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                   {data.translatingNotes && (
                     <div className="translating-banner">
                       <Loader2 size={14} className="spin" color="#e0a94c" />
-                      <span>Traduciendo secciones de temporada al español en segundo plano...</span>
+                      <span>
+                        {tr(
+                          lang,
+                          'Traduciendo secciones de temporada al español en segundo plano...',
+                          'Translating seasonal sections in background...'
+                        )}
+                      </span>
                     </div>
                   )}
                   {data.extraGuideSections.map((sec, idx) => (
@@ -1716,7 +1839,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
             <>
               <div className="section-card">
                 <div className="section-title">
-                  <Sparkles size={16} /> Aspectos y Poderes Únicos Requeridos ({activeVariant.name})
+                  <Sparkles size={16} /> {tr(lang, 'Aspectos y Poderes Únicos Requeridos', 'Required Aspects & Unique Powers')} ({activeVariant.name})
                 </div>
                 <div className="gear-grid">
                   {activeVariant.aspectsSummary.map((entry, idx) => (
@@ -1733,7 +1856,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
 
               <div className="section-card">
                 <div className="section-title">
-                  <BarChart3 size={16} /> Prioridad de Estadísticas (Frecuencia en Equipo)
+                  <BarChart3 size={16} /> {tr(lang, 'Prioridad de Estadísticas (Frecuencia en Equipo)', 'Stat Priority (Gear Frequency)')}
                 </div>
                 <div className="stats-grid">
                   {activeVariant.statPriorities.map((st) => (
@@ -1741,7 +1864,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                       <div className="stat-top">
                         <span className="stat-name">{st.name}</span>
                         <span className="stat-count">
-                          {st.count} {st.count === 1 ? 'pieza' : 'piezas'}
+                          {st.count} {st.count === 1 ? tr(lang, 'pieza', 'slot') : tr(lang, 'piezas', 'slots')}
                         </span>
                       </div>
                       <div className="stat-slots">{st.slots.join(' · ')}</div>
@@ -1757,30 +1880,36 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
               {data.translatingNotes && (
                 <div className="translating-banner">
                   <Loader2 size={14} className="spin" color="#e0a94c" />
-                  <span>Traduciendo notas y FAQs al español en segundo plano...</span>
+                  <span>
+                    {tr(
+                      lang,
+                      'Traduciendo notas y FAQs al español en segundo plano...',
+                      'Translating notes and FAQs in background...'
+                    )}
+                  </span>
                 </div>
               )}
               {activeVariant.notes.equipment && (
                 <div className="section-card">
-                  <div className="section-title">Notas de Equipamiento</div>
+                  <div className="section-title">{tr(lang, 'Notas de Equipamiento', 'Equipment Notes')}</div>
                   <div className="prose-block">{activeVariant.notes.equipment}</div>
                 </div>
               )}
               {activeVariant.notes.skills && (
                 <div className="section-card">
-                  <div className="section-title">Notas de Habilidades</div>
+                  <div className="section-title">{tr(lang, 'Notas de Habilidades', 'Skills Notes')}</div>
                   <div className="prose-block">{activeVariant.notes.skills}</div>
                 </div>
               )}
               {activeVariant.notes.paragon && (
                 <div className="section-card">
-                  <div className="section-title">Notas de Paragón</div>
+                  <div className="section-title">{tr(lang, 'Notas de Paragón', 'Paragon Notes')}</div>
                   <div className="prose-block">{activeVariant.notes.paragon}</div>
                 </div>
               )}
               {activeVariant.faqs.length > 0 && (
                 <div className="section-card">
-                  <div className="section-title">Preguntas Frecuentes (FAQ)</div>
+                  <div className="section-title">{tr(lang, 'Preguntas Frecuentes (FAQ)', 'Frequently Asked Questions (FAQ)')}</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                     {activeVariant.faqs.map((faq, idx) => (
                       <div key={idx} className="changelog-entry">
@@ -1793,7 +1922,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
               )}
               {data.changelog.length > 0 && (
                 <div className="section-card">
-                  <div className="section-title">Historial de Cambios</div>
+                  <div className="section-title">{tr(lang, 'Historial de Cambios', 'Changelog')}</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {data.changelog.map((c, idx) => (
                       <div key={idx} className="changelog-entry">
@@ -1808,12 +1937,17 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
           )}
         </>
       ) : (
-        /* Fallback for classic article-based guides without plannerProfile */
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {data.translatingNotes && (
             <div className="translating-banner">
               <Loader2 size={14} className="spin" color="#e0a94c" />
-              <span>Traduciendo contenido de la guía al español en segundo plano...</span>
+              <span>
+                {tr(
+                  lang,
+                  'Traduciendo contenido de la guía al español en segundo plano...',
+                  'Translating guide content in background...'
+                )}
+              </span>
             </div>
           )}
           {data.fallbackSections.map((sec, idx) => (

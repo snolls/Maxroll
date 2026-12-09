@@ -12,14 +12,16 @@ import {
   X,
   Loader2,
 } from 'lucide-react';
-import { TierBuildItem, TierCategoryMeta, TierListData } from '../types/maxroll';
+import { GameLanguage, TierBuildItem, TierCategoryMeta, TierListData } from '../types/maxroll';
 import { BuildCard, CLASS_COLORS } from './BuildCard';
+import { getClassLabel, TIER_CATEGORY_LABELS_BY_LANG, tr } from '../i18n/ui';
 
 interface TierListViewProps {
   meta: TierCategoryMeta;
   data: TierListData | null;
   loading: boolean;
   favorites: string[];
+  lang: GameLanguage;
   onSelectBuild: (item: TierBuildItem) => void;
   onToggleFavorite: (slug: string) => void;
   onOpenExternal: (url: string) => void;
@@ -32,6 +34,7 @@ export const TierListView: React.FC<TierListViewProps> = ({
   data,
   loading,
   favorites,
+  lang,
   onSelectBuild,
   onToggleFavorite,
   onOpenExternal,
@@ -43,6 +46,9 @@ export const TierListView: React.FC<TierListViewProps> = ({
   const [showChangelog, setShowChangelog] = useState(false);
 
   const favSet = useMemo(() => new Set(favorites), [favorites]);
+  const localizedMeta = TIER_CATEGORY_LABELS_BY_LANG[lang]?.[meta.key];
+  const metaLabel = localizedMeta?.label || meta.label;
+  const metaDescription = localizedMeta?.description || meta.description;
 
   const classOptions = useMemo(() => {
     if (!data) return [];
@@ -50,14 +56,14 @@ export const TierListView: React.FC<TierListViewProps> = ({
     for (const item of data.items) {
       const cur = map.get(item.classSlug) || {
         slug: item.classSlug,
-        name: item.className,
+        name: getClassLabel(lang, item.classSlug) || item.className,
         count: 0,
       };
       cur.count += 1;
       map.set(item.classSlug, cur);
     }
     return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
-  }, [data]);
+  }, [data, lang]);
 
   const filteredItems = useMemo(() => {
     if (!data) return [];
@@ -69,12 +75,12 @@ export const TierListView: React.FC<TierListViewProps> = ({
       if (trendFilter === 'up' && item.trend !== 'isUp1' && item.trend !== 'isUp2') return false;
       if (trendFilter === 'down' && item.trend !== 'isDown1' && item.trend !== 'isDown2') return false;
       if (q) {
-        const hay = `${item.name} ${item.enName || ''} ${item.className} ${item.classSlug}`.toLowerCase();
+        const hay = `${item.name} ${item.enName || ''} ${item.className} ${item.classSlug} ${getClassLabel(lang, item.classSlug)}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [data, deferredSearch, selectedClass, trendFilter, favSet]);
+  }, [data, deferredSearch, selectedClass, trendFilter, favSet, lang]);
 
   const tierOrder = useMemo(() => {
     if (!data || data.tiers.length === 0) return DEFAULT_TIERS;
@@ -98,9 +104,11 @@ export const TierListView: React.FC<TierListViewProps> = ({
       <div className="center-state">
         <Loader2 size={32} className="spin" color="#e0a94c" />
         <div style={{ fontSize: 15, fontWeight: 700, color: '#f3f1f6' }}>
-          Cargando {meta.label} desde Maxroll.gg...
+          {tr(lang, `Cargando ${metaLabel} desde Maxroll.gg...`, `Loading ${metaLabel} from Maxroll.gg...`)}
         </div>
-        <div style={{ fontSize: 12.5 }}>Extrayendo builds, tiers y tendencias en vivo</div>
+        <div style={{ fontSize: 12.5 }}>
+          {tr(lang, 'Extrayendo builds, tiers y tendencias en vivo', 'Fetching live builds, tiers and trends')}
+        </div>
       </div>
     );
   }
@@ -108,8 +116,12 @@ export const TierListView: React.FC<TierListViewProps> = ({
   if (!data) {
     return (
       <div className="center-state">
-        <div style={{ fontSize: 15, fontWeight: 700 }}>No hay datos disponibles aún</div>
-        <div style={{ fontSize: 12.5 }}>Pulsa "Actualizar" para sincronizar con Maxroll.gg</div>
+        <div style={{ fontSize: 15, fontWeight: 700 }}>
+          {tr(lang, 'No hay datos disponibles aún', 'No data available yet')}
+        </div>
+        <div style={{ fontSize: 12.5 }}>
+          {tr(lang, 'Pulsa "Actualizar" para sincronizar con Maxroll.gg', 'Click "Refresh" to sync with Maxroll.gg')}
+        </div>
       </div>
     );
   }
@@ -123,7 +135,8 @@ export const TierListView: React.FC<TierListViewProps> = ({
             <div className="tier-meta-row">
               <span className="tier-meta-item">
                 <Calendar size={13} color="#e0a94c" />
-                Actualizado en Maxroll: <strong>{data.modifiedIso || 'Reciente'}</strong>
+                {tr(lang, 'Actualizado en Maxroll:', 'Updated on Maxroll:')}{' '}
+                <strong>{data.modifiedIso || tr(lang, 'Reciente', 'Recent')}</strong>
               </span>
               <span className="tier-meta-item">
                 <Layers size={13} color="#e0a94c" />
@@ -139,12 +152,12 @@ export const TierListView: React.FC<TierListViewProps> = ({
               </button>
             )}
             <button className="btn" onClick={() => onOpenExternal(data.url)}>
-              <ExternalLink size={14} /> Ver en Maxroll
+              <ExternalLink size={14} /> {tr(lang, 'Ver en Maxroll', 'View on Maxroll')}
             </button>
           </div>
         </div>
 
-        <p className="tier-intro">{meta.description}</p>
+        <p className="tier-intro">{metaDescription}</p>
       </div>
 
       <div className="filters-bar">
@@ -154,7 +167,11 @@ export const TierListView: React.FC<TierListViewProps> = ({
             <input
               type="text"
               className="search-input"
-              placeholder="Buscar build o clase (ej: Ball Lightning, Paladin...)"
+              placeholder={tr(
+                lang,
+                'Buscar build o clase (ej: Ball Lightning, Paladín...)',
+                'Search build or class (e.g. Ball Lightning, Paladin...)'
+              )}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -164,31 +181,31 @@ export const TierListView: React.FC<TierListViewProps> = ({
             className={`class-chip ${trendFilter === 'all' ? 'active' : ''}`}
             onClick={() => setTrendFilter('all')}
           >
-            Todas
+            {tr(lang, 'Todas', 'All')}
           </button>
           <button
             className={`class-chip ${trendFilter === 'fav' ? 'active' : ''}`}
             onClick={() => setTrendFilter(trendFilter === 'fav' ? 'all' : 'fav')}
           >
-            <Star size={12} /> Favoritas
+            <Star size={12} /> {tr(lang, 'Favoritas', 'Favorites')}
           </button>
           <button
             className={`class-chip ${trendFilter === 'up' ? 'active' : ''}`}
             onClick={() => setTrendFilter(trendFilter === 'up' ? 'all' : 'up')}
           >
-            <TrendingUp size={12} color="#4ade80" /> Subiendo
+            <TrendingUp size={12} color="#4ade80" /> {tr(lang, 'Subiendo', 'Rising')}
           </button>
           <button
             className={`class-chip ${trendFilter === 'new' ? 'active' : ''}`}
             onClick={() => setTrendFilter(trendFilter === 'new' ? 'all' : 'new')}
           >
-            <Sparkles size={12} color="#f5c76b" /> Nuevas
+            <Sparkles size={12} color="#f5c76b" /> {tr(lang, 'Nuevas', 'New')}
           </button>
           <button
             className={`class-chip ${trendFilter === 'down' ? 'active' : ''}`}
             onClick={() => setTrendFilter(trendFilter === 'down' ? 'all' : 'down')}
           >
-            <TrendingDown size={12} color="#f87171" /> Bajando
+            <TrendingDown size={12} color="#f87171" /> {tr(lang, 'Bajando', 'Falling')}
           </button>
         </div>
 
@@ -197,7 +214,7 @@ export const TierListView: React.FC<TierListViewProps> = ({
             className={`class-chip ${selectedClass === 'all' ? 'active' : ''}`}
             onClick={() => setSelectedClass('all')}
           >
-            Todas las clases <span className="chip-count">({data.items.length})</span>
+            {tr(lang, 'Todas las clases', 'All classes')} <span className="chip-count">({data.items.length})</span>
           </button>
 
           {classOptions.map((cls) => (
@@ -233,7 +250,7 @@ export const TierListView: React.FC<TierListViewProps> = ({
               <div className="tier-builds-grid">
                 {items.length === 0 ? (
                   <div style={{ color: '#706980', fontSize: 12.5, padding: '12px 4px' }}>
-                    Sin builds en este tier
+                    {tr(lang, 'Sin builds en este tier', 'No builds in this tier')}
                   </div>
                 ) : (
                   items.map((item) => (
@@ -241,6 +258,7 @@ export const TierListView: React.FC<TierListViewProps> = ({
                       key={item.id}
                       item={item}
                       isFavorite={favSet.has(item.slug || item.id)}
+                      lang={lang}
                       onSelect={onSelectBuild}
                       onToggleFavorite={onToggleFavorite}
                     />
@@ -253,7 +271,9 @@ export const TierListView: React.FC<TierListViewProps> = ({
 
         {filteredItems.length === 0 && (
           <div className="center-state">
-            <div style={{ fontSize: 15, fontWeight: 700 }}>No hay builds que coincidan con el filtro</div>
+            <div style={{ fontSize: 15, fontWeight: 700 }}>
+              {tr(lang, 'No hay builds que coincidan con el filtro', 'No builds match the current filter')}
+            </div>
             <button
               className="btn"
               onClick={() => {
@@ -262,7 +282,7 @@ export const TierListView: React.FC<TierListViewProps> = ({
                 setTrendFilter('all');
               }}
             >
-              Limpiar filtros
+              {tr(lang, 'Limpiar filtros', 'Clear filters')}
             </button>
           </div>
         )}
@@ -272,7 +292,9 @@ export const TierListView: React.FC<TierListViewProps> = ({
         <div className="modal-backdrop" onClick={() => setShowChangelog(false)}>
           <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <div style={{ fontWeight: 800, fontSize: 16 }}>Historial de cambios · {data.title}</div>
+              <div style={{ fontWeight: 800, fontSize: 16 }}>
+                {tr(lang, 'Historial de cambios', 'Changelog')} · {data.title}
+              </div>
               <button className="btn btn-ghost" style={{ padding: 4 }} onClick={() => setShowChangelog(false)}>
                 <X size={16} />
               </button>
@@ -280,7 +302,7 @@ export const TierListView: React.FC<TierListViewProps> = ({
             <div className="modal-body">
               {data.changelog.map((c, idx) => (
                 <div key={idx} className="changelog-entry">
-                  <div className="changelog-date">{c.date || c.title || 'Actualización'}</div>
+                  <div className="changelog-date">{c.date || c.title || tr(lang, 'Actualización', 'Update')}</div>
                   <div className="prose-block">{c.text}</div>
                 </div>
               ))}

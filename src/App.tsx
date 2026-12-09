@@ -28,6 +28,7 @@ import { BossLootView } from './components/BossLootView';
 import { HubResourcesView } from './components/HubResourcesView';
 import { FarmingChecklistView } from './components/FarmingChecklistView';
 import { UpdateModal } from './components/UpdateModal';
+import { TIER_CATEGORY_LABELS_BY_LANG, tr } from './i18n/ui';
 import {
   addCustomFarmingTask,
   addPendingBuildGearToTasks,
@@ -189,8 +190,13 @@ export const App: React.FC = () => {
         if (!mounted || !st) return;
         setUpdateState(st);
         if (st.justUpdatedFrom) {
+          const curLang = prefsRef.current.language;
           setToast({
-            message: `¡Actualización completada! Sanctuary Codex se ha actualizado a v${st.currentVersion} correctamente.`,
+            message: tr(
+              curLang,
+              `¡Actualización completada! Sanctuary Codex se ha actualizado a v${st.currentVersion} correctamente.`,
+              `Update complete! Sanctuary Codex has been updated to v${st.currentVersion}.`
+            ),
             changes: [],
           });
         }
@@ -207,8 +213,13 @@ export const App: React.FC = () => {
           setUpdateDismissed(false);
         }
       } else if (st.status === 'not-available' && st.manual) {
+        const curLang = prefsRef.current.language;
         setToast({
-          message: `Sanctuary Codex v${st.currentVersion} está actualizado (última versión en GitHub Releases).`,
+          message: tr(
+            curLang,
+            `Sanctuary Codex v${st.currentVersion} está actualizado (última versión en GitHub Releases).`,
+            `Sanctuary Codex v${st.currentVersion} is up to date (latest GitHub Release).`
+          ),
           changes: [],
         });
       }
@@ -258,19 +269,31 @@ export const App: React.FC = () => {
           setToast({
             message:
               count > 0
-                ? `Estado actualizado en ${res.data.title}: ${count} cambio${count === 1 ? '' : 's'} detectado${count === 1 ? '' : 's'}`
-                : `Nueva versión detectada en ${res.data.title} (${res.data.modifiedIso})`,
+                ? tr(
+                    lang,
+                    `Estado actualizado en ${res.data.title}: ${count} cambio${count === 1 ? '' : 's'} detectado${count === 1 ? '' : 's'}`,
+                    `Updated ${res.data.title}: ${count} change${count === 1 ? '' : 's'} detected`
+                  )
+                : tr(
+                    lang,
+                    `Nueva versión detectada en ${res.data.title} (${res.data.modifiedIso})`,
+                    `New version detected in ${res.data.title} (${res.data.modifiedIso})`
+                  ),
             changes: res.changes,
           });
         } else if (force) {
           setToast({
-            message: `${res.data.title} verificada con Maxroll.gg — sin cambios pendientes.`,
+            message: tr(
+              lang,
+              `${res.data.title} verificada con Maxroll.gg — sin cambios pendientes.`,
+              `${res.data.title} verified with Maxroll.gg — up to date.`
+            ),
             changes: [],
           });
         }
       } catch (err: any) {
         if (seq !== syncSeqRef.current) return;
-        const msg = err?.message || 'Error al conectar con Maxroll.gg';
+        const msg = err?.message || tr(lang, 'Error al conectar con Maxroll.gg', 'Error connecting to Maxroll.gg');
         setOfflineError(msg);
         setToast({ message: msg, changes: [], isError: true });
       } finally {
@@ -309,18 +332,26 @@ export const App: React.FC = () => {
           setToast({ message: res.error, changes: [], isError: true });
         } else if (res.updated) {
           setToast({
-            message: `Build "${res.data.title}" actualizada automáticamente desde Maxroll (${res.data.modifiedIso}).`,
+            message: tr(
+              lang,
+              `Build "${res.data.title}" actualizada automáticamente desde Maxroll (${res.data.modifiedIso}).`,
+              `Build "${res.data.title}" automatically updated from Maxroll (${res.data.modifiedIso}).`
+            ),
             changes: [],
           });
         } else if (force) {
           setToast({
-            message: `Guía "${res.data.title}" al día con Maxroll.gg.`,
+            message: tr(
+              lang,
+              `Guía "${res.data.title}" al día con Maxroll.gg.`,
+              `Guide "${res.data.title}" is up to date with Maxroll.gg.`
+            ),
             changes: [],
           });
         }
       } catch (err: any) {
         if (seq !== syncSeqRef.current) return;
-        const msg = err?.message || 'Error al cargar guía desde Maxroll.gg';
+        const msg = err?.message || tr(lang, 'Error al cargar guía desde Maxroll.gg', 'Error loading guide from Maxroll.gg');
         setOfflineError(msg);
         setToast({ message: msg, changes: [], isError: true });
       } finally {
@@ -358,18 +389,26 @@ export const App: React.FC = () => {
           setToast({ message: res.error, changes: [], isError: true });
         } else if (res.updated) {
           setToast({
-            message: `Tabla de Jefes y Target Farming actualizada desde Maxroll (${res.data.modifiedIso}).`,
+            message: tr(
+              lang,
+              `Tabla de Jefes y Target Farming actualizada desde Maxroll (${res.data.modifiedIso}).`,
+              `Bosses & Target Farming table updated from Maxroll (${res.data.modifiedIso}).`
+            ),
             changes: [],
           });
         } else if (force) {
           setToast({
-            message: 'Tabla de Jefes y Target Farming al día con Maxroll.gg.',
+            message: tr(
+              lang,
+              'Tabla de Jefes y Target Farming al día con Maxroll.gg.',
+              'Bosses & Target Farming table is up to date with Maxroll.gg.'
+            ),
             changes: [],
           });
         }
       } catch (err: any) {
         if (seq !== syncSeqRef.current) return;
-        const msg = err?.message || 'Error al cargar tabla de Jefes desde Maxroll.gg';
+        const msg = err?.message || tr(lang, 'Error al cargar tabla de Jefes desde Maxroll.gg', 'Error loading Boss Loot table from Maxroll.gg');
         setOfflineError(msg);
         setToast({ message: msg, changes: [], isError: true });
       } finally {
@@ -405,11 +444,18 @@ export const App: React.FC = () => {
         setOfflineError(res.error);
         setToast({ message: res.error, changes: [], isError: true });
       } else if (force) {
-        setToast({ message: 'Noticias y recursos de Maxroll D4 actualizados.', changes: [] });
+        setToast({
+          message: tr(
+            lang,
+            'Noticias y recursos de Maxroll D4 actualizados.',
+            'Maxroll D4 news & resources updated.'
+          ),
+          changes: [],
+        });
       }
     } catch (err: any) {
       if (seq !== syncSeqRef.current) return;
-      const msg = err?.message || 'Error al cargar Maxroll D4';
+      const msg = err?.message || tr(lang, 'Error al cargar Maxroll D4', 'Error loading Maxroll D4');
       setOfflineError(msg);
       setToast({ message: msg, changes: [], isError: true });
     } finally {
@@ -503,7 +549,15 @@ export const App: React.FC = () => {
       item: ResolvedGearItem
     ) => {
       setFarmingTracker((prev) => {
-        const res = toggleBuildGearTask(prev, build, variantIdx, variantName, totalSlots, item);
+        const res = toggleBuildGearTask(
+          prev,
+          build,
+          variantIdx,
+          variantName,
+          totalSlots,
+          item,
+          prefsRef.current.language
+        );
         return res.next;
       });
     },
@@ -519,16 +573,32 @@ export const App: React.FC = () => {
     ) => {
       let addedCount = 0;
       setFarmingTracker((prev) => {
-        const res = addPendingBuildGearToTasks(prev, build, variantIdx, variantName, items);
+        const res = addPendingBuildGearToTasks(
+          prev,
+          build,
+          variantIdx,
+          variantName,
+          items,
+          prefsRef.current.language
+        );
         addedCount = res.addedCount;
         return res.next;
       });
       setTimeout(() => {
+        const curLang = prefsRef.current.language;
         setToast({
           message:
             addedCount > 0
-              ? `Añadidas ${addedCount} piezas pendientes de ${variantName} a tu Lista de Farmeo.`
-              : `Todas las piezas pendientes de ${variantName} ya estaban en tu Lista de Farmeo.`,
+              ? tr(
+                  curLang,
+                  `Añadidas ${addedCount} piezas pendientes de ${variantName} a tu Lista de Farmeo.`,
+                  `Added ${addedCount} pending items from ${variantName} to your Farming Checklist.`
+                )
+              : tr(
+                  curLang,
+                  `Todas las piezas pendientes de ${variantName} ya estaban en tu Lista de Farmeo.`,
+                  `All pending items from ${variantName} were already in your Farming Checklist.`
+                ),
           changes: [],
         });
       }, 0);
@@ -537,7 +607,7 @@ export const App: React.FC = () => {
   );
 
   const handleToggleBossLootTask = useCallback((boss: BossLootEntry, item: BossLootItem) => {
-    setFarmingTracker((prev) => toggleBossLootTask(prev, boss, item).next);
+    setFarmingTracker((prev) => toggleBossLootTask(prev, boss, item, prefsRef.current.language).next);
   }, []);
 
   const handleSetTaskStatus = useCallback((taskId: string, status: FarmItemStatus) => {
@@ -631,7 +701,14 @@ export const App: React.FC = () => {
     } else if (activeTab.kind === 'bossloot') {
       loadAndCheckBossLootTab(prefs.language, true, true);
     } else if (activeTab.kind === 'farming') {
-      setToast({ message: 'Lista de Farmeo guardada localmente al instante.', changes: [] });
+      setToast({
+        message: tr(
+          prefs.language,
+          'Lista de Farmeo guardada localmente al instante.',
+          'Farming Checklist is saved locally in real time.'
+        ),
+        changes: [],
+      });
     } else if (activeTab.kind === 'hub') {
       loadAndCheckHubTab(prefs.language, true, true);
     } else {
@@ -677,7 +754,14 @@ export const App: React.FC = () => {
     setBuildDataMap({});
     setBossLootMap({});
     setHubDataMap({});
-    setToast({ message: 'Caché local borrada. Recargando pestaña actual...', changes: [] });
+    setToast({
+      message: tr(
+        prefs.language,
+        'Caché local borrada. Recargando pestaña actual...',
+        'Local cache cleared. Reloading current tab...'
+      ),
+      changes: [],
+    });
     handleManualRefresh();
   };
 
@@ -703,6 +787,8 @@ export const App: React.FC = () => {
     ? buildDataMap[`${activeBuildTab.slug}_${prefs.language}`] || null
     : null;
 
+  const lang = prefs.language;
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -712,7 +798,13 @@ export const App: React.FC = () => {
           </div>
           <div>
             <div className="brand-title">SANCTUARY CODEX</div>
-            <div className="brand-subtitle">Diablo 4 Builds, Tierlists & Target Farming · Mirror vivo de Maxroll.gg</div>
+            <div className="brand-subtitle">
+              {tr(
+                lang,
+                'Diablo 4 Builds, Tierlists & Target Farming · Mirror vivo de Maxroll.gg',
+                'Diablo 4 Builds, Tierlists & Target Farming · Live Maxroll.gg Mirror'
+              )}
+            </div>
           </div>
         </div>
 
@@ -721,18 +813,32 @@ export const App: React.FC = () => {
             syncing={syncing}
             lastCheckedAt={lastCheckedAt}
             offlineError={offlineError}
+            lang={lang}
           />
 
           <button
             className={`toggle-chip ${prefs.autoCheckOnTabChange ? 'active' : ''}`}
             onClick={handleToggleAutoCheck}
-            title="Revisa automáticamente si hay cambios en Maxroll cada vez que cambias de pestaña"
+            title={tr(
+              lang,
+              'Revisa automáticamente si hay cambios en Maxroll cada vez que cambias de pestaña',
+              'Automatically check Maxroll for updates whenever you switch tabs'
+            )}
           >
             <Radio size={13} />
-            <span>Auto-sync pestañas: {prefs.autoCheckOnTabChange ? 'ON' : 'OFF'}</span>
+            <span>
+              {tr(lang, 'Auto-sync pestañas:', 'Auto-sync tabs:')} {prefs.autoCheckOnTabChange ? 'ON' : 'OFF'}
+            </span>
           </button>
 
-          <div className="lang-switch" title="Idioma de objetos, aspectos y habilidades de Diablo 4">
+          <div
+            className="lang-switch"
+            title={tr(
+              lang,
+              'Idioma de interfaz, objetos, aspectos y habilidades de Diablo 4',
+              'UI, items, aspects, and skills language for Diablo 4'
+            )}
+          >
             <button
               className={prefs.language === 'eses' ? 'active' : ''}
               onClick={() => handleChangeLanguage('eses')}
@@ -749,7 +855,7 @@ export const App: React.FC = () => {
 
           <button className="btn btn-gold" onClick={handleManualRefresh} disabled={syncing}>
             <RefreshCw size={14} className={syncing ? 'spin' : ''} />
-            Actualizar
+            {tr(lang, 'Actualizar', 'Refresh')}
           </button>
 
           <button
@@ -762,16 +868,20 @@ export const App: React.FC = () => {
             }`}
             onClick={handleCheckForUpdates}
             disabled={updateState.status === 'checking'}
-            title="Comprobar o ver progreso de actualización en GitHub Releases"
+            title={tr(
+              lang,
+              'Comprobar o ver progreso de actualización en GitHub Releases',
+              'Check or view update progress on GitHub Releases'
+            )}
           >
             <Download size={13} />
             <span>
               {updateState.status === 'checking'
-                ? 'Buscando...'
+                ? tr(lang, 'Buscando...', 'Checking...')
                 : updateState.status === 'downloading'
-                  ? `Actualizando ${updateState.progress ?? 0}%`
+                  ? `${tr(lang, 'Actualizando', 'Updating')} ${updateState.progress ?? 0}%`
                   : updateState.status === 'downloaded'
-                    ? `✓ v${updateState.availableVersion} lista`
+                    ? `✓ v${updateState.availableVersion} ${tr(lang, 'lista', 'ready')}`
                     : updateState.status === 'available'
                       ? `v${updateState.availableVersion}`
                       : `v${updateState.currentVersion}`}
@@ -782,7 +892,7 @@ export const App: React.FC = () => {
             className="btn btn-ghost"
             onClick={handleClearCache}
             disabled={syncing}
-            title="Vaciar caché local y volver a descargar"
+            title={tr(lang, 'Vaciar caché local y volver a descargar', 'Clear local cache and re-download')}
           >
             <Trash2 size={14} />
           </button>
@@ -792,13 +902,14 @@ export const App: React.FC = () => {
       <nav className="tabs-bar">
         {categories.map((cat) => {
           const isActive = activeTab.kind === 'tier' && activeTab.category === cat.key;
+          const catLabel = TIER_CATEGORY_LABELS_BY_LANG[lang]?.[cat.key]?.label || cat.label;
           return (
             <button
               key={cat.key}
               className={`tab-btn ${isActive ? 'active' : ''}`}
               onClick={() => handleSelectTierTab(cat.key)}
             >
-              {cat.label}
+              {catLabel}
             </button>
           );
         })}
@@ -810,7 +921,7 @@ export const App: React.FC = () => {
           onClick={() => handleSelectBossLootTab()}
         >
           <Skull size={14} />
-          Jefes & Target Farming
+          {tr(lang, 'Jefes & Target Farming', 'Bosses & Target Farming')}
         </button>
 
         <button
@@ -818,7 +929,7 @@ export const App: React.FC = () => {
           onClick={handleSelectFarmingTab}
         >
           <ClipboardList size={14} />
-          Lista de Farmeo
+          {tr(lang, 'Lista de Farmeo', 'Farming Checklist')}
           {pendingFarmCount > 0 && <span className="tab-count-badge">{pendingFarmCount}</span>}
         </button>
 
@@ -827,13 +938,15 @@ export const App: React.FC = () => {
           onClick={handleSelectHubTab}
         >
           <Newspaper size={14} />
-          Noticias & Recursos
+          {tr(lang, 'Noticias & Recursos', 'News & Resources')}
         </button>
 
         {openBuilds.length > 0 && <div className="tab-divider" />}
 
         {openBuilds.map((tab) => {
           const isActive = activeTab.kind === 'build' && activeTab.tabId === tab.id;
+          const loadedTitle = buildDataMap[`${tab.slug}_${lang}`]?.title;
+          const tabLabel = loadedTitle ? loadedTitle.replace(/^(Guía\s+(?:Endgame|Leveling)\s*·\s*)/i, '') : tab.name;
           return (
             <div
               key={tab.id}
@@ -847,13 +960,13 @@ export const App: React.FC = () => {
                   handleSelectBuildTab(tab);
                 }
               }}
-              title={tab.name}
+              title={tabLabel}
             >
-              <span className="build-tab-name">{tab.name}</span>
+              <span className="build-tab-name">{tabLabel}</span>
               <button
                 className="tab-close"
                 onClick={(e) => handleCloseBuildTab(tab.id, e)}
-                aria-label="Cerrar pestaña"
+                aria-label={tr(lang, 'Cerrar pestaña', 'Close tab')}
               >
                 <X size={13} />
               </button>
@@ -868,6 +981,7 @@ export const App: React.FC = () => {
             message={toast.message}
             changes={toast.changes}
             isError={toast.isError}
+            lang={lang}
             onDismiss={() => setToast(null)}
           />
         )}
@@ -879,6 +993,7 @@ export const App: React.FC = () => {
             data={tierDataMap[`${activeTab.category}_${prefs.language}`] || null}
             loading={syncing}
             favorites={prefs.favorites}
+            lang={lang}
             onSelectBuild={handleOpenBuildFromTier}
             onToggleFavorite={handleToggleFavorite}
             onOpenExternal={(url) => window.d4Api.openExternal(url)}
@@ -892,6 +1007,7 @@ export const App: React.FC = () => {
             loading={syncing}
             initialSearch={bossLootSearchQuery}
             farmingTracker={farmingTracker}
+            lang={lang}
             onToggleBossTask={handleToggleBossLootTask}
             onSetTaskStatus={handleSetTaskStatus}
             onOpenExternal={(url) => window.d4Api.openExternal(url)}
@@ -901,6 +1017,7 @@ export const App: React.FC = () => {
         {activeTab.kind === 'farming' && (
           <FarmingChecklistView
             tracker={farmingTracker}
+            lang={lang}
             onSetTaskStatus={handleSetTaskStatus}
             onAddCustomTask={handleAddCustomTask}
             onRemoveTask={handleRemoveTask}
@@ -915,6 +1032,7 @@ export const App: React.FC = () => {
           <HubResourcesView
             data={hubDataMap[prefs.language] || null}
             loading={syncing}
+            lang={lang}
             onOpenExternal={(url) => window.d4Api.openExternal(url)}
             onGoToBossLoot={() => handleSelectBossLootTab('')}
           />
@@ -928,6 +1046,7 @@ export const App: React.FC = () => {
             loading={syncing}
             isFavorite={prefs.favorites.includes(activeBuildTab.slug)}
             farmingTracker={farmingTracker}
+            lang={lang}
             onBack={() => handleSelectTierTab('endgame')}
             onToggleFavorite={handleToggleFavorite}
             onOpenExternal={(url) => window.d4Api.openExternal(url)}
@@ -942,6 +1061,7 @@ export const App: React.FC = () => {
       <UpdateModal
         state={updateState}
         dismissed={updateDismissed}
+        lang={lang}
         onDownload={() => void window.d4Api.downloadUpdate()}
         onInstall={() => void window.d4Api.installUpdate()}
         onDismiss={() => {

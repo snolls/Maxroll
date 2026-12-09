@@ -1,10 +1,12 @@
 import React from 'react';
 import { Download, RefreshCw, Sparkles, X, ExternalLink, CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react';
-import { AppUpdateState } from '../types/maxroll';
+import { AppUpdateState, GameLanguage } from '../types/maxroll';
+import { tr } from '../i18n/ui';
 
 interface UpdateModalProps {
   state: AppUpdateState;
   dismissed: boolean;
+  lang: GameLanguage;
   onDownload: () => void;
   onInstall: () => void;
   onDismiss: () => void;
@@ -25,6 +27,7 @@ function formatMb(bytes?: number): string {
 export const UpdateModal: React.FC<UpdateModalProps> = ({
   state,
   dismissed,
+  lang,
   onDownload,
   onInstall,
   onDismiss,
@@ -40,7 +43,6 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
     return null;
   }
 
-  // NON-BLOCKING floating widget during download & once completed so the user NEVER has to stop using the app!
   if (state.status === 'downloading' || state.status === 'downloaded') {
     const pct = Math.min(100, Math.max(2, state.progress || 0));
     const sizeText =
@@ -60,16 +62,16 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             )}
             <span>
               {state.status === 'downloading'
-                ? `Actualizando a v${state.availableVersion}...`
-                : `¡Actualización v${state.availableVersion} completada!`}
+                ? tr(lang, `Actualizando a v${state.availableVersion}...`, `Updating to v${state.availableVersion}...`)
+                : tr(lang, `¡Actualización v${state.availableVersion} completada!`, `Update v${state.availableVersion} ready!`)}
             </span>
           </div>
           <button
             className="btn btn-ghost"
             style={{ padding: 3 }}
             onClick={onDismiss}
-            aria-label="Ocultar aviso"
-            title="Minimizar (puedes seguir usando la app)"
+            aria-label={tr(lang, 'Ocultar aviso', 'Hide notice')}
+            title={tr(lang, 'Minimizar (puedes seguir usando la app)', 'Minimize (you can keep using the app)')}
           >
             <X size={14} />
           </button>
@@ -82,10 +84,14 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             </div>
             <div className="update-floating-meta">
               <span>{state.progress ?? 0}% {sizeText ? `· ${sizeText}` : ''}</span>
-              <span>{speedText || 'Descargando en segundo plano'}</span>
+              <span>{speedText || tr(lang, 'Descargando en segundo plano', 'Downloading in background')}</span>
             </div>
             <div className="update-floating-sub">
-              Puedes seguir usando Sanctuary Codex con normalidad mientras se descarga.
+              {tr(
+                lang,
+                'Puedes seguir usando Sanctuary Codex con normalidad mientras se descarga.',
+                'You can keep using Sanctuary Codex normally while it downloads.'
+              )}
             </div>
           </>
         ) : (
@@ -94,15 +100,18 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               <div className="update-progress-fill complete" style={{ width: '100%' }} />
             </div>
             <div className="update-floating-sub" style={{ color: '#d4cfe0' }}>
-              Descarga verificada sin cerrar la app. Se aplicará automáticamente en silencio cuando cierres
-              Sanctuary Codex, o reinicia 2 s para estrenarla ya.
+              {tr(
+                lang,
+                'Descarga verificada sin cerrar la app. Se aplicará automáticamente en silencio cuando cierres Sanctuary Codex, o reinicia 2 s para estrenarla ya.',
+                'Download verified without closing the app. It will apply silently when you close Sanctuary Codex, or restart now (~2s).'
+              )}
             </div>
             <div className="update-floating-actions">
               <button className="btn" style={{ padding: '5px 10px', fontSize: 12 }} onClick={onDismiss}>
-                Seguir usando la app
+                {tr(lang, 'Seguir usando la app', 'Keep using app')}
               </button>
               <button className="btn btn-gold" style={{ padding: '5px 11px', fontSize: 12 }} onClick={onInstall}>
-                <RefreshCw size={13} /> Aplicar y reabrir (2 s)
+                <RefreshCw size={13} /> {tr(lang, 'Aplicar y reabrir (2 s)', 'Apply & reopen (2s)')}
               </button>
             </div>
           </>
@@ -122,12 +131,14 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               <Sparkles size={18} color="#f5c76b" />
             )}
             <span>
-              {state.status === 'available' && `Nueva versión disponible: v${state.availableVersion}`}
-              {state.status === 'error' && 'Error al comprobar actualizaciones'}
+              {state.status === 'available' &&
+                tr(lang, `Nueva versión disponible: v${state.availableVersion}`, `New version available: v${state.availableVersion}`)}
+              {state.status === 'error' &&
+                tr(lang, 'Error al comprobar actualizaciones', 'Error checking for updates')}
             </span>
           </div>
 
-          <button className="btn btn-ghost" style={{ padding: 4 }} onClick={onDismiss} aria-label="Cerrar">
+          <button className="btn btn-ghost" style={{ padding: 4 }} onClick={onDismiss} aria-label={tr(lang, 'Cerrar', 'Close')}>
             <X size={16} />
           </button>
         </div>
@@ -136,15 +147,25 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           {state.status === 'available' && (
             <>
               <div style={{ fontSize: 13, color: '#d4cfe0', lineHeight: 1.55 }}>
-                Hay una nueva versión de <strong>Sanctuary Codex</strong> disponible (actual:{' '}
-                <code>v{state.currentVersion}</code> → nueva: <code>v{state.availableVersion}</code>).
-                Se descargará en segundo plano con barra de progreso sin cerrar la aplicación.
+                {lang === 'enus' ? (
+                  <>
+                    A new version of <strong>Sanctuary Codex</strong> is available (current:{' '}
+                    <code>v{state.currentVersion}</code> → new: <code>v{state.availableVersion}</code>).
+                    It will download in the background with a progress bar without closing the app.
+                  </>
+                ) : (
+                  <>
+                    Hay una nueva versión de <strong>Sanctuary Codex</strong> disponible (actual:{' '}
+                    <code>v{state.currentVersion}</code> → nueva: <code>v{state.availableVersion}</code>).
+                    Se descargará en segundo plano con barra de progreso sin cerrar la aplicación.
+                  </>
+                )}
               </div>
 
               {state.releaseNotes && (
                 <div className="update-notes-box">
                   <div style={{ fontSize: 11.5, fontWeight: 700, color: '#f5c76b', marginBottom: 6 }}>
-                    Novedades de v{state.availableVersion}
+                    {tr(lang, `Novedades de v${state.availableVersion}`, `What's new in v${state.availableVersion}`)}
                   </div>
                   <div className="prose-block" style={{ fontSize: 12.5 }}>
                     {state.releaseNotes}
@@ -155,15 +176,17 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
                 {state.releaseUrl && (
                   <button className="btn btn-ghost" onClick={() => onOpenRelease(state.releaseUrl!)}>
-                    <ExternalLink size={13} /> Ver en GitHub
+                    <ExternalLink size={13} /> {tr(lang, 'Ver en GitHub', 'View on GitHub')}
                   </button>
                 )}
                 <button className="btn" onClick={onDismiss}>
-                  Más tarde
+                  {tr(lang, 'Más tarde', 'Later')}
                 </button>
                 <button className="btn btn-gold" onClick={onDownload}>
                   <Download size={14} />
-                  {state.isPackaged ? 'Actualizar en segundo plano' : 'Abrir descarga en GitHub'}
+                  {state.isPackaged
+                    ? tr(lang, 'Actualizar en segundo plano', 'Update in background')
+                    : tr(lang, 'Abrir descarga en GitHub', 'Open GitHub download')}
                 </button>
               </div>
             </>
@@ -174,7 +197,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               <div style={{ fontSize: 13, color: '#fde68a', lineHeight: 1.5 }}>{state.error}</div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 <button className="btn" onClick={onDismiss}>
-                  Cerrar
+                  {tr(lang, 'Cerrar', 'Close')}
                 </button>
               </div>
             </>

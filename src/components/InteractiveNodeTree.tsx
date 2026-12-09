@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ZoomIn, ZoomOut, Maximize2, Minimize2, Filter, Expand } from 'lucide-react';
-import { ResolvedTreeGraph, ResolvedTreeGraphNode } from '../types/maxroll';
+import { GameLanguage, ResolvedTreeGraph, ResolvedTreeGraphNode } from '../types/maxroll';
+import { tr } from '../i18n/ui';
 
 interface InteractiveNodeTreeProps {
   graph: ResolvedTreeGraph;
@@ -9,6 +10,7 @@ interface InteractiveNodeTreeProps {
   defaultAllocatedOnly?: boolean;
   title?: string;
   selectorsBar?: React.ReactNode;
+  lang?: GameLanguage;
 }
 
 interface HoveredTreeNode {
@@ -25,12 +27,14 @@ const BLIZZ_SCALE_Y = 0.2437424455;
 const BLIZZ_OFFSET_X = 1277.46;
 const BLIZZ_OFFSET_Y = 2558.42;
 
-const KIND_META: Record<ResolvedTreeGraphNode['kind'], { label: string; color: string }> = {
-  root: { label: 'Núcleo', color: '#f5c76b' },
-  active: { label: 'Habilidad Activa', color: '#fb923c' },
-  upgrade: { label: 'Mejora / Modificador', color: '#e0a94c' },
-  passive: { label: 'Habilidad Pasiva', color: '#60a5fa' },
-};
+function getKindMeta(lang: GameLanguage): Record<ResolvedTreeGraphNode['kind'], { label: string; color: string }> {
+  return {
+    root: { label: tr(lang, 'Núcleo', 'Cluster'), color: '#f5c76b' },
+    active: { label: tr(lang, 'Habilidad Activa', 'Active Skill'), color: '#fb923c' },
+    upgrade: { label: tr(lang, 'Mejora / Modificador', 'Upgrade / Modifier'), color: '#e0a94c' },
+    passive: { label: tr(lang, 'Habilidad Pasiva', 'Passive Skill'), color: '#60a5fa' },
+  };
+}
 
 const CLASS_BG_URLS: Record<string, string> = {
   barbarian: 'https://assets-ng.maxroll.gg/d4-tools/static/media/bg-barbarian.84d5d99b.webp',
@@ -200,7 +204,9 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
   defaultAllocatedOnly = false,
   title,
   selectorsBar,
+  lang = 'eses',
 }) => {
+  const kindMeta = useMemo(() => getKindMeta(lang), [lang]);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [allocatedOnly, setAllocatedOnly] = useState(defaultAllocatedOnly);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -457,29 +463,46 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
       <div className="interactive-toolbar">
         <div className="interactive-focus-pills">
           {isFullscreen && (
-            <span className="fullscreen-board-title">{title || graph.title || 'Tablero Interactivo'}</span>
+            <span className="fullscreen-board-title">
+              {title || graph.title || tr(lang, 'Tablero Interactivo', 'Interactive Board')}
+            </span>
           )}
           <button
             className={`step-pill ${allocatedOnly ? 'active' : ''}`}
             onClick={() => setAllocatedOnly((v) => !v)}
           >
-            <Filter size={12} /> {allocatedOnly ? 'Mostrando solo asignados' : 'Ver solo asignados'}
+            <Filter size={12} />{' '}
+            {allocatedOnly
+              ? tr(lang, 'Mostrando solo asignados', 'Showing allocated only')
+              : tr(lang, 'Ver solo asignados', 'Allocated only')}
           </button>
           <button className="step-pill" onClick={() => (theme === 'skill' ? fitSkillTop() : fitBox(allocatedBounds))}>
-            {theme === 'skill' ? 'Ajustar al ancho (arriba)' : 'Centrar asignados'}
+            {theme === 'skill'
+              ? tr(lang, 'Ajustar al ancho (arriba)', 'Fit width (top)')
+              : tr(lang, 'Centrar asignados', 'Center allocated')}
           </button>
           <button className="step-pill" onClick={() => fitBox(bounds)}>
-            <Maximize2 size={12} /> Ver árbol completo
+            <Maximize2 size={12} /> {tr(lang, 'Ver árbol completo', 'Fit full tree')}
           </button>
         </div>
 
         <div className="interactive-toolbar-right">
           <div className="interactive-zoom-controls">
-            <button className="btn btn-ghost" style={{ padding: '4px 8px' }} onClick={() => zoomStep(0.8)} title="Alejar">
+            <button
+              className="btn btn-ghost"
+              style={{ padding: '4px 8px' }}
+              onClick={() => zoomStep(0.8)}
+              title={tr(lang, 'Alejar', 'Zoom out')}
+            >
               <ZoomOut size={14} />
             </button>
             <span className="zoom-readout">{Math.round(transform.scale * 100)}%</span>
-            <button className="btn btn-ghost" style={{ padding: '4px 8px' }} onClick={() => zoomStep(1.25)} title="Acercar">
+            <button
+              className="btn btn-ghost"
+              style={{ padding: '4px 8px' }}
+              onClick={() => zoomStep(1.25)}
+              title={tr(lang, 'Acercar', 'Zoom in')}
+            >
               <ZoomIn size={14} />
             </button>
           </div>
@@ -487,15 +510,19 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
           <button
             className={`step-pill fullscreen-toggle-btn ${isFullscreen ? 'active' : ''}`}
             onClick={toggleFullscreen}
-            title={isFullscreen ? 'Salir de pantalla completa (Esc)' : 'Ver a pantalla completa'}
+            title={
+              isFullscreen
+                ? tr(lang, 'Salir de pantalla completa (Esc)', 'Exit fullscreen (Esc)')
+                : tr(lang, 'Ver a pantalla completa', 'View fullscreen')
+            }
           >
             {isFullscreen ? (
               <>
-                <Minimize2 size={13} /> Salir (Esc)
+                <Minimize2 size={13} /> {tr(lang, 'Salir (Esc)', 'Exit (Esc)')}
               </>
             ) : (
               <>
-                <Expand size={13} /> Pantalla completa
+                <Expand size={13} /> {tr(lang, 'Pantalla completa', 'Fullscreen')}
               </>
             )}
           </button>
@@ -529,8 +556,12 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
         </div>
 
         <div className="canvas-hint">
-          Arrastra para mover · Rueda para zoom · Pasa el cursor sobre cualquier nodo para ver su descripción
-          {isFullscreen ? ' · Pulsa Esc para salir' : ''}
+          {tr(
+            lang,
+            'Arrastra para mover · Rueda para zoom · Pasa el cursor sobre cualquier nodo para ver su descripción',
+            'Drag to pan · Scroll to zoom · Hover any node to view its description'
+          )}
+          {isFullscreen ? tr(lang, ' · Pulsa Esc para salir', ' · Press Esc to exit') : ''}
         </div>
       </div>
     </div>
@@ -551,9 +582,9 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
               <div>
                 <div
                   className="d4-tt-rarity"
-                  style={{ color: KIND_META[activeTooltip.node.kind]?.color }}
+                  style={{ color: kindMeta[activeTooltip.node.kind]?.color }}
                 >
-                  {KIND_META[activeTooltip.node.kind]?.label}
+                  {kindMeta[activeTooltip.node.kind]?.label}
                   {activeTooltip.node.category ? ` · ${activeTooltip.node.category}` : ''}
                 </div>
                 <div className="d4-tt-title">
@@ -570,8 +601,8 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
 
             <div className={`d4-tt-status ${activeTooltip.node.ranks > 0 ? 'active' : ''}`}>
               {activeTooltip.node.ranks > 0 || activeTooltip.node.kind === 'root'
-                ? '● Asignado en esta build'
-                : '○ No asignado'}
+                ? tr(lang, '● Asignado en esta build', '● Allocated in this build')
+                : tr(lang, '○ No asignado', '○ Not allocated')}
             </div>
 
             {activeTooltip.node.description && (

@@ -6,6 +6,7 @@ import {
   FarmTaskCategory,
   FarmingTask,
   FarmingTrackerState,
+  GameLanguage,
   ResolvedGearItem,
   TrackedBuildVariantMeta,
 } from '../types/maxroll';
@@ -244,7 +245,8 @@ export function toggleBuildGearTask(
   variantIdx: number,
   variantName: string,
   totalSlots: number,
-  item: ResolvedGearItem
+  item: ResolvedGearItem,
+  lang: GameLanguage = 'eses'
 ): { next: FarmingTrackerState; added: boolean } {
   const gearKey = makeGearKey(build.slug, variantIdx, item.slotId);
   const taskId = `gear::${gearKey}`;
@@ -272,7 +274,10 @@ export function toggleBuildGearTask(
     category: 'gear',
     status: currentStatus,
     source: item.farmSources && item.farmSources.length > 0 ? item.farmSources.join(' · ') : undefined,
-    notes: mwAffixes.length > 0 ? `Maximizar: ${mwAffixes.slice(0, 2).join(', ')}` : undefined,
+    notes:
+      mwAffixes.length > 0
+        ? `${lang === 'enus' ? 'Masterwork' : 'Maximizar'}: ${mwAffixes.slice(0, 2).join(', ')}`
+        : undefined,
     iconUrl: item.iconUrl,
     rarity: item.rarity,
     slotName: item.slotName,
@@ -321,7 +326,8 @@ export function addPendingBuildGearToTasks(
   build: BuildDetailData,
   variantIdx: number,
   variantName: string,
-  items: ResolvedGearItem[]
+  items: ResolvedGearItem[],
+  lang: GameLanguage = 'eses'
 ): { next: FarmingTrackerState; addedCount: number } {
   const existingIds = new Set(state.tasks.map((t) => t.id));
   const now = Date.now();
@@ -344,7 +350,10 @@ export function addPendingBuildGearToTasks(
       category: 'gear',
       status: 'pending',
       source: item.farmSources && item.farmSources.length > 0 ? item.farmSources.join(' · ') : undefined,
-      notes: mwAffixes.length > 0 ? `Maximizar: ${mwAffixes.slice(0, 2).join(', ')}` : undefined,
+      notes:
+      mwAffixes.length > 0
+        ? `${lang === 'enus' ? 'Masterwork' : 'Maximizar'}: ${mwAffixes.slice(0, 2).join(', ')}`
+        : undefined,
       iconUrl: item.iconUrl,
       rarity: item.rarity,
       slotName: item.slotName,
@@ -394,7 +403,8 @@ export function addPendingBuildGearToTasks(
 export function toggleBossLootTask(
   state: FarmingTrackerState,
   boss: BossLootEntry,
-  item: BossLootItem
+  item: BossLootItem,
+  lang: GameLanguage = 'eses'
 ): { next: FarmingTrackerState; added: boolean } {
   const taskId = `boss::${item.nid}`;
   const exists = state.tasks.some((t) => t.id === taskId);
@@ -410,7 +420,7 @@ export function toggleBossLootTask(
 
   const now = Date.now();
   const sourceParts = [boss.name];
-  if (boss.summonKey) sourceParts.push(`Llave: ${boss.summonKey}`);
+  if (boss.summonKey) sourceParts.push(`${lang === 'enus' ? 'Key' : 'Llave'}: ${boss.summonKey}`);
 
   const newTask: FarmingTask = {
     id: taskId,
@@ -421,7 +431,15 @@ export function toggleBossLootTask(
     notes: item.baseType || undefined,
     iconUrl: item.iconUrl,
     rarity: item.rarity,
-    slotName: item.baseType || (item.rarity === 'mythic' ? 'Mítico Único' : 'Único'),
+    slotName:
+      item.baseType ||
+      (item.rarity === 'mythic'
+        ? lang === 'enus'
+          ? 'Mythic Unique'
+          : 'Mítico Único'
+        : lang === 'enus'
+          ? 'Unique'
+          : 'Único'),
     itemNid: item.nid,
     createdAt: now,
     updatedAt: now,

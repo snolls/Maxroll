@@ -1,6 +1,7 @@
 import React from 'react';
 import { Star, ArrowUp, ChevronsUp, ArrowDown, ChevronsDown, Sparkles } from 'lucide-react';
-import { TierBuildItem } from '../types/maxroll';
+import { GameLanguage, TierBuildItem } from '../types/maxroll';
+import { getClassLabel, tr } from '../i18n/ui';
 
 export const CLASS_COLORS: Record<string, string> = {
   barbarian: '#ef4444',
@@ -16,42 +17,43 @@ export const CLASS_COLORS: Record<string, string> = {
 interface BuildCardProps {
   item: TierBuildItem;
   isFavorite: boolean;
+  lang: GameLanguage;
   onSelect: (item: TierBuildItem) => void;
   onToggleFavorite: (slug: string) => void;
 }
 
-const TrendBadge: React.FC<{ item: TierBuildItem }> = ({ item }) => {
+const TrendBadge: React.FC<{ item: TierBuildItem; lang: GameLanguage }> = ({ item, lang }) => {
   if (item.isNew || item.trend === 'isNew') {
     return (
       <span className="trend-badge trend-isNew">
-        <Sparkles size={10} /> NEW
+        <Sparkles size={10} /> {tr(lang, 'NUEVA', 'NEW')}
       </span>
     );
   }
   if (item.trend === 'isUp2') {
     return (
-      <span className="trend-badge trend-isUp2" title="Subió 2+ tiers">
+      <span className="trend-badge trend-isUp2" title={tr(lang, 'Subió 2+ tiers', 'Up 2+ tiers')}>
         <ChevronsUp size={12} /> ++
       </span>
     );
   }
   if (item.trend === 'isUp1') {
     return (
-      <span className="trend-badge trend-isUp1" title="Subió de tier">
+      <span className="trend-badge trend-isUp1" title={tr(lang, 'Subió de tier', 'Moved up a tier')}>
         <ArrowUp size={11} /> +
       </span>
     );
   }
   if (item.trend === 'isDown1') {
     return (
-      <span className="trend-badge trend-isDown1" title="Bajó de tier">
+      <span className="trend-badge trend-isDown1" title={tr(lang, 'Bajó de tier', 'Moved down a tier')}>
         <ArrowDown size={11} /> -
       </span>
     );
   }
   if (item.trend === 'isDown2') {
     return (
-      <span className="trend-badge trend-isDown2" title="Bajó 2+ tiers">
+      <span className="trend-badge trend-isDown2" title={tr(lang, 'Bajó 2+ tiers', 'Down 2+ tiers')}>
         <ChevronsDown size={12} /> --
       </span>
     );
@@ -62,10 +64,12 @@ const TrendBadge: React.FC<{ item: TierBuildItem }> = ({ item }) => {
 export const BuildCard: React.FC<BuildCardProps> = React.memo(({
   item,
   isFavorite,
+  lang,
   onSelect,
   onToggleFavorite,
 }) => {
   const accent = CLASS_COLORS[item.classSlug] || '#94a3b8';
+  const classLabel = getClassLabel(lang, item.classSlug) || item.className;
 
   return (
     <div
@@ -83,10 +87,10 @@ export const BuildCard: React.FC<BuildCardProps> = React.memo(({
     >
       <div className="build-icon-wrap">
         {item.iconUrl ? (
-          <img src={item.iconUrl} alt={item.className} loading="lazy" decoding="async" />
+          <img src={item.iconUrl} alt={classLabel} loading="lazy" decoding="async" />
         ) : (
           <span style={{ color: accent, fontWeight: 800, fontSize: 15 }}>
-            {item.className.slice(0, 2).toUpperCase()}
+            {classLabel.slice(0, 2).toUpperCase()}
           </span>
         )}
       </div>
@@ -96,14 +100,18 @@ export const BuildCard: React.FC<BuildCardProps> = React.memo(({
           {item.name}
         </div>
         <div className="build-card-sub">
-          <span style={{ color: accent, fontWeight: 600 }}>{item.className}</span>
-          <TrendBadge item={item} />
+          <span style={{ color: accent, fontWeight: 600 }}>{classLabel}</span>
+          <TrendBadge item={item} lang={lang} />
         </div>
       </div>
 
       <button
         className={`fav-btn ${isFavorite ? 'active' : ''}`}
-        title={isFavorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
+        title={
+          isFavorite
+            ? tr(lang, 'Quitar de favoritos', 'Remove from favorites')
+            : tr(lang, 'Añadir a favoritos', 'Add to favorites')
+        }
         onClick={(e) => {
           e.stopPropagation();
           onToggleFavorite(item.slug || item.id);

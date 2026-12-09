@@ -24,13 +24,16 @@ import {
   FarmTaskCategory,
   FarmingTask,
   FarmingTrackerState,
+  GameLanguage,
   TrackedBuildVariantMeta,
 } from '../types/maxroll';
 import { CLASS_COLORS } from './BuildCard';
 import { getBuildVariantCounts } from '../utils/farmingTracker';
+import { tr } from '../i18n/ui';
 
 interface FarmingChecklistViewProps {
   tracker: FarmingTrackerState;
+  lang: GameLanguage;
   onSetTaskStatus: (taskId: string, status: FarmItemStatus) => void;
   onAddCustomTask: (input: {
     title: string;
@@ -50,52 +53,57 @@ interface FarmingChecklistViewProps {
   onFindFarmSource: (query: string) => void;
 }
 
-const CATEGORY_META: Record<
+function getCategoryMeta(lang: GameLanguage): Record<
   FarmTaskCategory,
   { label: string; color: string; icon: React.ReactNode }
-> = {
-  gear: { label: 'Equipo / Único', color: '#e0a94c', icon: <Shield size={13} /> },
-  boss: { label: 'Jefe de Guarida', color: '#f87171', icon: <Skull size={13} /> },
-  glyph: { label: 'Foso / Glifos', color: '#c084fc', icon: <Hexagon size={13} /> },
-  crafting: { label: 'Templado / Maximización', color: '#fb923c', icon: <Hammer size={13} /> },
-  materials: { label: 'Materiales / Susurros', color: '#38bdf8', icon: <Package size={13} /> },
-  custom: { label: 'Personalizada', color: '#a8a2b5', icon: <Sparkles size={13} /> },
-};
+> {
+  return {
+    gear: { label: tr(lang, 'Equipo / Único', 'Gear / Unique'), color: '#e0a94c', icon: <Shield size={13} /> },
+    boss: { label: tr(lang, 'Jefe de Guarida', 'Lair Boss'), color: '#f87171', icon: <Skull size={13} /> },
+    glyph: { label: tr(lang, 'Foso / Glifos', 'Pit / Glyphs'), color: '#c084fc', icon: <Hexagon size={13} /> },
+    crafting: { label: tr(lang, 'Templado / Maximización', 'Tempering / Masterworking'), color: '#fb923c', icon: <Hammer size={13} /> },
+    materials: { label: tr(lang, 'Materiales / Susurros', 'Materials / Whispers'), color: '#38bdf8', icon: <Package size={13} /> },
+    custom: { label: tr(lang, 'Personalizada', 'Custom'), color: '#a8a2b5', icon: <Sparkles size={13} /> },
+  };
+}
 
-const QUICK_TEMPLATES: {
+function getQuickTemplates(lang: GameLanguage): {
   title: string;
   category: FarmTaskCategory;
   source: string;
-}[] = [
-  {
-    title: 'Subir Glifos principales al nivel 46',
-    category: 'glyph',
-    source: 'El Foso (The Pit)',
-  },
-  {
-    title: 'Farmear Obducita para Maximización (12/12)',
-    category: 'crafting',
-    source: 'Hordas Infernales / Mazmorras de Pesadilla',
-  },
-  {
-    title: 'Rotación de Jefes de Guarida (Únicos / Míticos)',
-    category: 'boss',
-    source: 'Duriel / Andariel / Belial',
-  },
-  {
-    title: 'Farmear llaves y materiales de invocación',
-    category: 'materials',
-    source: 'Mareas Infernales / Susurros',
-  },
-  {
-    title: 'Conseguir Runas y Gemas Reales de la build',
-    category: 'gear',
-    source: 'Inframundo de Kurast / Jefes',
-  },
-];
+}[] {
+  return [
+    {
+      title: tr(lang, 'Subir Glifos principales al nivel 46', 'Level core Glyphs to 46'),
+      category: 'glyph',
+      source: tr(lang, 'El Foso (The Pit)', 'The Pit'),
+    },
+    {
+      title: tr(lang, 'Farmear Obducita para Maximización (12/12)', 'Farm Obducite for Masterworking (12/12)'),
+      category: 'crafting',
+      source: tr(lang, 'Hordas Infernales / Mazmorras de Pesadilla', 'Infernal Hordes / Nightmare Dungeons'),
+    },
+    {
+      title: tr(lang, 'Rotación de Jefes de Guarida (Únicos / Míticos)', 'Lair Boss Rotation (Uniques / Mythics)'),
+      category: 'boss',
+      source: 'Duriel / Andariel / Belial',
+    },
+    {
+      title: tr(lang, 'Farmear llaves y materiales de invocación', 'Farm summoning keys & boss materials'),
+      category: 'materials',
+      source: tr(lang, 'Mareas Infernales / Susurros', 'Helltides / Whispers'),
+    },
+    {
+      title: tr(lang, 'Conseguir Runas y Gemas Reales de la build', 'Craft Runes & Royal Gems for build'),
+      category: 'gear',
+      source: tr(lang, 'Inframundo de Kurast / Jefes', 'Kurast Undercity / Bosses'),
+    },
+  ];
+}
 
 export const FarmingChecklistView: React.FC<FarmingChecklistViewProps> = ({
   tracker,
+  lang,
   onSetTaskStatus,
   onAddCustomTask,
   onRemoveTask,
@@ -113,6 +121,9 @@ export const FarmingChecklistView: React.FC<FarmingChecklistViewProps> = ({
   const [categoryFilter, setCategoryFilter] = useState<'all' | FarmTaskCategory>('all');
   const [buildFilter, setBuildFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
+
+  const categoryMeta = useMemo(() => getCategoryMeta(lang), [lang]);
+  const quickTemplates = useMemo(() => getQuickTemplates(lang), [lang]);
 
   const stats = useMemo(() => {
     let pending = 0;
@@ -206,43 +217,54 @@ export const FarmingChecklistView: React.FC<FarmingChecklistViewProps> = ({
       <div className="tier-header-card">
         <div className="tier-header-top">
           <div>
-            <h1 className="tier-title">Lista de Farmeo & Progreso de Builds</h1>
+            <h1 className="tier-title">
+              {tr(lang, 'Lista de Farmeo & Progreso de Builds', 'Farming Checklist & Build Progress')}
+            </h1>
             <div className="tier-meta-row">
               <span className="tier-meta-item">
                 <ClipboardList size={13} color="#e0a94c" />
-                <strong>{stats.pending}</strong> pendientes
+                <strong>{stats.pending}</strong> {tr(lang, 'pendientes', 'pending')}
               </span>
               <span className="tier-meta-item" style={{ color: '#4ade80' }}>
                 <CheckCircle2 size={13} />
-                <strong>{stats.obtained}</strong> obtenidos
+                <strong>{stats.obtained}</strong> {tr(lang, 'obtenidos', 'obtained')}
               </span>
               <span className="tier-meta-item" style={{ color: '#fbbf24' }}>
                 <Crown size={13} />
-                <strong>{stats.maxed}</strong> maxeados
+                <strong>{stats.maxed}</strong> {tr(lang, 'maxeados', 'maxed')}
               </span>
               <span className="tier-meta-item">
-                Total: <strong>{stats.total}</strong> tareas
+                {tr(lang, 'Total:', 'Total:')} <strong>{stats.total}</strong> {tr(lang, 'tareas', 'tasks')}
               </span>
             </div>
           </div>
 
           <div className="farm-status-legend">
             <span className="farm-legend-pill pending">
-              <Circle size={11} /> Pendiente
+              <Circle size={11} /> {tr(lang, 'Pendiente', 'Pending')}
             </span>
             <span className="farm-legend-pill obtained">
-              <Check size={12} /> Obtenido
+              <Check size={12} /> {tr(lang, 'Obtenido', 'Obtained')}
             </span>
             <span className="farm-legend-pill maxed">
-              <Crown size={12} /> Obtenido · Maxeado
+              <Crown size={12} /> {tr(lang, 'Obtenido · Maxeado', 'Obtained · Maxed')}
             </span>
           </div>
         </div>
 
         <p className="tier-intro">
-          Organiza tus objetivos de farmeo y marca cada objeto como <strong>Obtenido</strong> (verde) o{' '}
-          <strong>Maxeado</strong> (dorado). Cualquier pieza añadida desde una Build queda sincronizada
-          automáticamente en ambas vistas.
+          {lang === 'enus' ? (
+            <>
+              Organize your farming goals and mark each item as <strong>Obtained</strong> (green) or{' '}
+              <strong>Maxed</strong> (gold). Any gear added from a Build stays synced automatically across both views.
+            </>
+          ) : (
+            <>
+              Organiza tus objetivos de farmeo y marca cada objeto como <strong>Obtenido</strong> (verde) o{' '}
+              <strong>Maxeado</strong> (dorado). Cualquier pieza añadida desde una Build queda sincronizada
+              automáticamente en ambas vistas.
+            </>
+          )}
         </p>
 
         {stats.total > 0 && (
@@ -251,16 +273,17 @@ export const FarmingChecklistView: React.FC<FarmingChecklistViewProps> = ({
               <div
                 className="farm-progress-seg maxed"
                 style={{ width: `${maxedPct}%` }}
-                title={`Maxeados: ${stats.maxed}`}
+                title={`${tr(lang, 'Maxeados:', 'Maxed:')} ${stats.maxed}`}
               />
               <div
                 className="farm-progress-seg obtained"
                 style={{ width: `${obtainedOnlyPct}%` }}
-                title={`Obtenidos: ${stats.obtained}`}
+                title={`${tr(lang, 'Obtenidos:', 'Obtained:')} ${stats.obtained}`}
               />
             </div>
             <span className="farm-progress-label">
-              {stats.obtainedTotal}/{stats.total} completadas ({stats.maxed} maxeadas)
+              {stats.obtainedTotal}/{stats.total} {tr(lang, 'completadas', 'completed')} ({stats.maxed}{' '}
+              {tr(lang, 'maxeadas', 'maxed')})
             </span>
           </div>
         )}
@@ -270,11 +293,12 @@ export const FarmingChecklistView: React.FC<FarmingChecklistViewProps> = ({
         <div className="section-card">
           <div className="section-header-row" style={{ marginBottom: 12 }}>
             <div className="section-title" style={{ marginBottom: 0 }}>
-              <Flame size={16} /> Progreso de Builds en Seguimiento ({trackedBuildCards.length})
+              <Flame size={16} />{' '}
+              {tr(lang, 'Progreso de Builds en Seguimiento', 'Tracked Builds Progress')} ({trackedBuildCards.length})
             </div>
             {buildFilter !== 'all' && (
               <button className="btn btn-ghost" onClick={() => setBuildFilter('all')}>
-                Mostrar todas las builds
+                {tr(lang, 'Mostrar todas las builds', 'Show all builds')}
               </button>
             )}
           </div>
@@ -298,7 +322,7 @@ export const FarmingChecklistView: React.FC<FarmingChecklistViewProps> = ({
                         {meta.title}
                       </div>
                       <div className="tracked-build-sub">
-                        <span>{meta.variantName || 'Variante'}</span>
+                        <span>{meta.variantName || tr(lang, 'Variante', 'Variant')}</span>
                         <span>·</span>
                         <span style={{ color: '#4ade80', fontWeight: 700 }}>
                           ✓ {obtained}/{total || '?'}
@@ -320,15 +344,15 @@ export const FarmingChecklistView: React.FC<FarmingChecklistViewProps> = ({
                             classSlug: meta.classSlug,
                           })
                         }
-                        title="Abrir esta build"
+                        title={tr(lang, 'Abrir esta build', 'Open this build')}
                       >
-                        Abrir <ArrowUpRight size={12} />
+                        {tr(lang, 'Abrir', 'Open')} <ArrowUpRight size={12} />
                       </button>
                       <button
                         className="btn btn-ghost"
                         style={{ padding: '4px 6px' }}
                         onClick={() => onResetBuildVariant(meta.slug, meta.variantIdx)}
-                        title="Reiniciar progreso de esta variante"
+                        title={tr(lang, 'Reiniciar progreso de esta variante', 'Reset progress for this variant')}
                       >
                         <RotateCcw size={12} />
                       </button>
@@ -348,14 +372,18 @@ export const FarmingChecklistView: React.FC<FarmingChecklistViewProps> = ({
 
       <div className="section-card">
         <div className="section-title">
-          <Plus size={16} /> Añadir objetivo a la Lista de Farmeo
+          <Plus size={16} /> {tr(lang, 'Añadir objetivo a la Lista de Farmeo', 'Add goal to Farming Checklist')}
         </div>
 
         <form className="farm-add-form" onSubmit={handleSubmit}>
           <input
             type="text"
             className="farm-input farm-input-main"
-            placeholder="¿Qué quieres farmear? (ej: Corona de Harlequín, 50 Acero viviente, Glifo al 46...)"
+            placeholder={tr(
+              lang,
+              '¿Qué quieres farmear? (ej: Corona de Harlequín, 50 Acero viviente, Glifo al 46...)',
+              'What do you want to farm? (e.g. Harlequin Crest, 50 Living Steel, Glyph to 46...)'
+            )}
             value={titleInput}
             onChange={(e) => setTitleInput(e.target.value)}
           />
@@ -364,34 +392,36 @@ export const FarmingChecklistView: React.FC<FarmingChecklistViewProps> = ({
             value={categoryInput}
             onChange={(e) => setCategoryInput(e.target.value as FarmTaskCategory)}
           >
-            {(Object.keys(CATEGORY_META) as FarmTaskCategory[]).map((cat) => (
+            {(Object.keys(categoryMeta) as FarmTaskCategory[]).map((cat) => (
               <option key={cat} value={cat}>
-                {CATEGORY_META[cat].label}
+                {categoryMeta[cat].label}
               </option>
             ))}
           </select>
           <input
             type="text"
             className="farm-input"
-            placeholder="Dónde farmear (ej: Duriel, El Foso...)"
+            placeholder={tr(lang, 'Dónde farmear (ej: Duriel, El Foso...)', 'Where to farm (e.g. Duriel, The Pit...)')}
             value={sourceInput}
             onChange={(e) => setSourceInput(e.target.value)}
           />
           <input
             type="text"
             className="farm-input"
-            placeholder="Nota (ej: Buscar GA en CDR)"
+            placeholder={tr(lang, 'Nota (ej: Buscar GA en CDR)', 'Note (e.g. Look for GA on CDR)')}
             value={notesInput}
             onChange={(e) => setNotesInput(e.target.value)}
           />
           <button type="submit" className="btn btn-gold" disabled={!titleInput.trim()}>
-            <Plus size={14} /> Añadir
+            <Plus size={14} /> {tr(lang, 'Añadir', 'Add')}
           </button>
         </form>
 
         <div className="farm-templates-row">
-          <span className="farm-templates-label">Plantillas rápidas D4:</span>
-          {QUICK_TEMPLATES.map((tpl) => (
+          <span className="farm-templates-label">
+            {tr(lang, 'Plantillas rápidas D4:', 'Quick D4 templates:')}
+          </span>
+          {quickTemplates.map((tpl) => (
             <button
               key={tpl.title}
               type="button"
@@ -417,7 +447,7 @@ export const FarmingChecklistView: React.FC<FarmingChecklistViewProps> = ({
             <input
               type="text"
               className="search-input"
-              placeholder="Filtrar tareas, objetos, jefes o builds..."
+              placeholder={tr(lang, 'Filtrar tareas, objetos, jefes o builds...', 'Filter tasks, items, bosses or builds...')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -427,25 +457,25 @@ export const FarmingChecklistView: React.FC<FarmingChecklistViewProps> = ({
             className={`filter-pill ${statusFilter === 'all' ? 'active' : ''}`}
             onClick={() => setStatusFilter('all')}
           >
-            Todas ({stats.total})
+            {tr(lang, 'Todas', 'All')} ({stats.total})
           </button>
           <button
             className={`filter-pill ${statusFilter === 'pending' ? 'active' : ''}`}
             onClick={() => setStatusFilter('pending')}
           >
-            <Circle size={12} /> Pendientes ({stats.pending})
+            <Circle size={12} /> {tr(lang, 'Pendientes', 'Pending')} ({stats.pending})
           </button>
           <button
             className={`filter-pill farm-pill-obtained ${statusFilter === 'obtained' ? 'active' : ''}`}
             onClick={() => setStatusFilter('obtained')}
           >
-            <Check size={12} /> Obtenidos ({stats.obtained})
+            <Check size={12} /> {tr(lang, 'Obtenidos', 'Obtained')} ({stats.obtained})
           </button>
           <button
             className={`filter-pill farm-pill-maxed ${statusFilter === 'maxed' ? 'active' : ''}`}
             onClick={() => setStatusFilter('maxed')}
           >
-            <Crown size={12} /> Maxeados ({stats.maxed})
+            <Crown size={12} /> {tr(lang, 'Maxeados', 'Maxed')} ({stats.maxed})
           </button>
 
           {stats.obtainedTotal > 0 && (
@@ -455,18 +485,26 @@ export const FarmingChecklistView: React.FC<FarmingChecklistViewProps> = ({
                   className="btn btn-ghost"
                   style={{ fontSize: 12, padding: '5px 10px' }}
                   onClick={() => onClearCompleted(true)}
-                  title="Quitar de la lista las tareas ya maxeadas (mantiene el estado en tus builds)"
+                  title={tr(
+                    lang,
+                    'Quitar de la lista las tareas ya maxeadas (mantiene el estado en tus builds)',
+                    'Remove maxed tasks from list (keeps status on your builds)'
+                  )}
                 >
-                  <Trash2 size={12} /> Limpiar maxeadas
+                  <Trash2 size={12} /> {tr(lang, 'Limpiar maxeadas', 'Clear maxed')}
                 </button>
               )}
               <button
                 className="btn btn-ghost"
                 style={{ fontSize: 12, padding: '5px 10px' }}
                 onClick={() => onClearCompleted(false)}
-                title="Quitar de la lista todas las tareas obtenidas y maxeadas"
+                title={tr(
+                  lang,
+                  'Quitar de la lista todas las tareas obtenidas y maxeadas',
+                  'Remove all obtained and maxed tasks from list'
+                )}
               >
-                <Trash2 size={12} /> Limpiar completadas
+                <Trash2 size={12} /> {tr(lang, 'Limpiar completadas', 'Clear completed')}
               </button>
             </div>
           )}
@@ -477,18 +515,18 @@ export const FarmingChecklistView: React.FC<FarmingChecklistViewProps> = ({
             className={`class-chip ${categoryFilter === 'all' ? 'active' : ''}`}
             onClick={() => setCategoryFilter('all')}
           >
-            Todas las categorías
+            {tr(lang, 'Todas las categorías', 'All categories')}
           </button>
-          {(Object.keys(CATEGORY_META) as FarmTaskCategory[]).map((cat) => (
+          {(Object.keys(categoryMeta) as FarmTaskCategory[]).map((cat) => (
             <button
               key={cat}
               className={`class-chip ${categoryFilter === cat ? 'active' : ''}`}
               onClick={() => setCategoryFilter(categoryFilter === cat ? 'all' : cat)}
             >
-              <span style={{ color: CATEGORY_META[cat].color, display: 'inline-flex' }}>
-                {CATEGORY_META[cat].icon}
+              <span style={{ color: categoryMeta[cat].color, display: 'inline-flex' }}>
+                {categoryMeta[cat].icon}
               </span>
-              {CATEGORY_META[cat].label}
+              {categoryMeta[cat].label}
             </button>
           ))}
 
@@ -499,7 +537,7 @@ export const FarmingChecklistView: React.FC<FarmingChecklistViewProps> = ({
                 className={`class-chip ${buildFilter === 'all' ? 'active' : ''}`}
                 onClick={() => setBuildFilter('all')}
               >
-                Todas las builds
+                {tr(lang, 'Todas las builds', 'All builds')}
               </button>
               {uniqueBuildsInTasks.map((b) => (
                 <button
@@ -520,13 +558,21 @@ export const FarmingChecklistView: React.FC<FarmingChecklistViewProps> = ({
           <ClipboardList size={34} color="#e0a94c" />
           <div style={{ fontSize: 15.5, fontWeight: 700, color: '#f3f1f6' }}>
             {tracker.tasks.length === 0
-              ? 'Tu Lista de Farmeo está vacía'
-              : 'No hay tareas que coincidan con este filtro'}
+              ? tr(lang, 'Tu Lista de Farmeo está vacía', 'Your Farming Checklist is empty')
+              : tr(lang, 'No hay tareas que coincidan con este filtro', 'No tasks match this filter')}
           </div>
           <div style={{ fontSize: 12.5, maxWidth: 480, textAlign: 'center' }}>
             {tracker.tasks.length === 0
-              ? 'Añade tareas personalizadas arriba, usa una plantilla rápida o entra en cualquier Build o Jefe de Guarida y pulsa "+ Farmeo" en las piezas que necesites.'
-              : 'Prueba a cambiar el filtro de estado o limpiar el texto de búsqueda.'}
+              ? tr(
+                  lang,
+                  'Añade tareas personalizadas arriba, usa una plantilla rápida o entra en cualquier Build o Jefe de Guarida y pulsa "+ Farmeo" en las piezas que necesites.',
+                  'Add custom tasks above, use a quick template, or open any Build or Lair Boss and click "+ Farm" on the items you need.'
+                )
+              : tr(
+                  lang,
+                  'Prueba a cambiar el filtro de estado o limpiar el texto de búsqueda.',
+                  'Try changing the status filter or clearing the search box.'
+                )}
           </div>
         </div>
       ) : (
@@ -535,6 +581,8 @@ export const FarmingChecklistView: React.FC<FarmingChecklistViewProps> = ({
             <FarmTaskRow
               key={task.id}
               task={task}
+              lang={lang}
+              categoryMeta={categoryMeta}
               onSetStatus={(st) => onSetTaskStatus(task.id, st)}
               onRemove={() => onRemoveTask(task.id)}
               onOpenBuildRef={onOpenBuildRef}
@@ -549,12 +597,14 @@ export const FarmingChecklistView: React.FC<FarmingChecklistViewProps> = ({
 
 const FarmTaskRow: React.FC<{
   task: FarmingTask;
+  lang: GameLanguage;
+  categoryMeta: Record<FarmTaskCategory, { label: string; color: string; icon: React.ReactNode }>;
   onSetStatus: (status: FarmItemStatus) => void;
   onRemove: () => void;
   onOpenBuildRef: (ref: { slug: string; url: string; title: string; classSlug: string }) => void;
   onFindFarmSource: (query: string) => void;
-}> = React.memo(({ task, onSetStatus, onRemove, onOpenBuildRef, onFindFarmSource }) => {
-  const catMeta = CATEGORY_META[task.category] || CATEGORY_META.custom;
+}> = React.memo(({ task, lang, categoryMeta, onSetStatus, onRemove, onOpenBuildRef, onFindFarmSource }) => {
+  const catMeta = categoryMeta[task.category] || categoryMeta.custom;
   const rarityClass = task.rarity ? `rarity-${task.rarity}` : '';
 
   return (
@@ -573,12 +623,12 @@ const FarmTaskRow: React.FC<{
             <span className={`farm-task-title ${rarityClass}`}>{task.title}</span>
             {task.status === 'obtained' && (
               <span className="status-badge-inline obtained">
-                <Check size={11} /> Obtenido
+                <Check size={11} /> {tr(lang, 'Obtenido', 'Obtained')}
               </span>
             )}
             {task.status === 'maxed' && (
               <span className="status-badge-inline maxed">
-                <Crown size={11} /> Maxeado
+                <Crown size={11} /> {tr(lang, 'Maxeado', 'Maxed')}
               </span>
             )}
             {task.slotName && <span className="farm-meta-chip">{task.slotName}</span>}
@@ -600,7 +650,7 @@ const FarmTaskRow: React.FC<{
                     classSlug: task.buildRef!.classSlug,
                   })
                 }
-                title="Ir a esta build"
+                title={tr(lang, 'Ir a esta build', 'Go to this build')}
               >
                 <Flame size={11} />
                 {task.buildRef.title} · {task.buildRef.variantName}
@@ -612,7 +662,7 @@ const FarmTaskRow: React.FC<{
                 type="button"
                 className="farm-link-chip source"
                 onClick={() => onFindFarmSource(task.itemNid ? task.title : task.source!)}
-                title="Buscar en Jefes & Target Farming"
+                title={tr(lang, 'Buscar en Jefes & Target Farming', 'Search in Bosses & Target Farming')}
               >
                 <Crosshair size={11} />
                 {task.source}
@@ -625,33 +675,33 @@ const FarmTaskRow: React.FC<{
       </div>
 
       <div className="farm-task-actions">
-        <div className="farm-status-toggle" role="group" aria-label="Estado de farmeo">
+        <div className="farm-status-toggle" role="group" aria-label={tr(lang, 'Estado de farmeo', 'Farming status')}>
           <button
             type="button"
             className={`farm-st-btn pending ${task.status === 'pending' ? 'active' : ''}`}
             onClick={() => onSetStatus('pending')}
-            title="Marcar como pendiente"
+            title={tr(lang, 'Marcar como pendiente', 'Mark as pending')}
           >
             <Circle size={12} />
-            <span>Pendiente</span>
+            <span>{tr(lang, 'Pendiente', 'Pending')}</span>
           </button>
           <button
             type="button"
             className={`farm-st-btn obtained ${task.status === 'obtained' ? 'active' : ''}`}
             onClick={() => onSetStatus(task.status === 'obtained' ? 'pending' : 'obtained')}
-            title="Marcar como obtenido"
+            title={tr(lang, 'Marcar como obtenido', 'Mark as obtained')}
           >
             <Check size={13} />
-            <span>Obtenido</span>
+            <span>{tr(lang, 'Obtenido', 'Obtained')}</span>
           </button>
           <button
             type="button"
             className={`farm-st-btn maxed ${task.status === 'maxed' ? 'active' : ''}`}
             onClick={() => onSetStatus(task.status === 'maxed' ? 'pending' : 'maxed')}
-            title="Marcar como obtenido y maxeado (GA / Maximización perfecta)"
+            title={tr(lang, 'Marcar como obtenido y maxeado (GA / Maximización perfecta)', 'Mark as obtained & maxed (GA / Masterworked)')}
           >
             <Crown size={12} />
-            <span>Maxeado</span>
+            <span>{tr(lang, 'Maxeado', 'Maxed')}</span>
           </button>
         </div>
 
@@ -659,8 +709,8 @@ const FarmTaskRow: React.FC<{
           type="button"
           className="farm-delete-btn"
           onClick={onRemove}
-          title="Eliminar de la lista de farmeo"
-          aria-label="Eliminar tarea"
+          title={tr(lang, 'Eliminar de la lista de farmeo', 'Remove from farming checklist')}
+          aria-label={tr(lang, 'Eliminar tarea', 'Remove task')}
         >
           <Trash2 size={14} />
         </button>

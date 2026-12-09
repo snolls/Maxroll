@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ZoomIn, ZoomOut, Maximize2, Minimize2, Crosshair, Expand } from 'lucide-react';
-import { ResolvedParagonBoard, ResolvedParagonBoardCell } from '../types/maxroll';
+import { GameLanguage, ResolvedParagonBoard, ResolvedParagonBoardCell } from '../types/maxroll';
+import { tr } from '../i18n/ui';
 
 interface InteractiveParagonBoardProps {
   boards: ResolvedParagonBoard[];
   title?: string;
   selectorsBar?: React.ReactNode;
+  lang?: GameLanguage;
 }
 
 interface HoveredNodeInfo {
@@ -18,15 +20,17 @@ interface HoveredNodeInfo {
 
 const TILE_PX = 64; // Native Maxroll Paragon tile size (21 * 64 = 1344px per board)
 
-const KIND_LABELS: Record<ResolvedParagonBoardCell['kind'], { label: string; color: string }> = {
-  start: { label: 'Nodo Inicial', color: '#f5c76b' },
-  normal: { label: 'Nodo Normal', color: '#d6d0e4' },
-  magic: { label: 'Nodo Mágico', color: '#60a5fa' },
-  rare: { label: 'Nodo Raro', color: '#facc15' },
-  legendary: { label: 'Nodo Legendario', color: '#fb923c' },
-  socket: { label: 'Engarce de Glifo', color: '#c084fc' },
-  gate: { label: 'Portal de Tablero', color: '#f8fafc' },
-};
+function getKindLabels(lang: GameLanguage): Record<ResolvedParagonBoardCell['kind'], { label: string; color: string }> {
+  return {
+    start: { label: tr(lang, 'Nodo Inicial', 'Start Node'), color: '#f5c76b' },
+    normal: { label: tr(lang, 'Nodo Normal', 'Normal Node'), color: '#d6d0e4' },
+    magic: { label: tr(lang, 'Nodo Mágico', 'Magic Node'), color: '#60a5fa' },
+    rare: { label: tr(lang, 'Nodo Raro', 'Rare Node'), color: '#facc15' },
+    legendary: { label: tr(lang, 'Nodo Legendario', 'Legendary Node'), color: '#fb923c' },
+    socket: { label: tr(lang, 'Engarce de Glifo', 'Glyph Socket'), color: '#c084fc' },
+    gate: { label: tr(lang, 'Portal de Tablero', 'Board Attachment Gate'), color: '#f8fafc' },
+  };
+}
 
 function getNodeClasses(cell: ResolvedParagonBoardCell): string {
   const parts = ['d4orig-node'];
@@ -160,7 +164,9 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
   boards,
   title,
   selectorsBar,
+  lang = 'eses',
 }) => {
+  const kindLabels = useMemo(() => getKindLabels(lang), [lang]);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [transform, setTransform] = useState({ x: 0, y: 0, scale: 0.25 });
@@ -389,13 +395,15 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
       <div className="interactive-toolbar">
         <div className="interactive-focus-pills">
           {isFullscreen && (
-            <span className="fullscreen-board-title">{title || 'Tableros de Paragón'}</span>
+            <span className="fullscreen-board-title">
+              {title || tr(lang, 'Tableros de Paragón', 'Paragon Boards')}
+            </span>
           )}
           <button
             className={`step-pill ${focusedOrder === null ? 'active' : ''}`}
             onClick={fitAll}
           >
-            <Maximize2 size={12} /> Vista completa
+            <Maximize2 size={12} /> {tr(lang, 'Vista completa', 'Fit all')}
           </button>
           {boards.map((b) => (
             <button
@@ -410,11 +418,21 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
 
         <div className="interactive-toolbar-right">
           <div className="interactive-zoom-controls">
-            <button className="btn btn-ghost" style={{ padding: '4px 8px' }} onClick={() => zoomStep(0.8)} title="Alejar">
+            <button
+              className="btn btn-ghost"
+              style={{ padding: '4px 8px' }}
+              onClick={() => zoomStep(0.8)}
+              title={tr(lang, 'Alejar', 'Zoom out')}
+            >
               <ZoomOut size={14} />
             </button>
             <span className="zoom-readout">{Math.round(transform.scale * 100)}%</span>
-            <button className="btn btn-ghost" style={{ padding: '4px 8px' }} onClick={() => zoomStep(1.25)} title="Acercar">
+            <button
+              className="btn btn-ghost"
+              style={{ padding: '4px 8px' }}
+              onClick={() => zoomStep(1.25)}
+              title={tr(lang, 'Acercar', 'Zoom in')}
+            >
               <ZoomIn size={14} />
             </button>
           </div>
@@ -422,15 +440,19 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
           <button
             className={`step-pill fullscreen-toggle-btn ${isFullscreen ? 'active' : ''}`}
             onClick={toggleFullscreen}
-            title={isFullscreen ? 'Salir de pantalla completa (Esc)' : 'Ver a pantalla completa'}
+            title={
+              isFullscreen
+                ? tr(lang, 'Salir de pantalla completa (Esc)', 'Exit fullscreen (Esc)')
+                : tr(lang, 'Ver a pantalla completa', 'View fullscreen')
+            }
           >
             {isFullscreen ? (
               <>
-                <Minimize2 size={13} /> Salir (Esc)
+                <Minimize2 size={13} /> {tr(lang, 'Salir (Esc)', 'Exit (Esc)')}
               </>
             ) : (
               <>
-                <Expand size={13} /> Pantalla completa
+                <Expand size={13} /> {tr(lang, 'Pantalla completa', 'Fullscreen')}
               </>
             )}
           </button>
@@ -460,14 +482,30 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
 
         {boards.length === 0 && (
           <div className="board-empty-overlay">
-            <strong>Esta variante de progresión no incluye tableros de Paragón.</strong>
-            <span>Selecciona otra variante en la barra de Progresión superior (p. ej. Juego medio o Endgame).</span>
+            <strong>
+              {tr(
+                lang,
+                'Esta variante de progresión no incluye tableros de Paragón.',
+                'This progression variant has no Paragon boards.'
+              )}
+            </strong>
+            <span>
+              {tr(
+                lang,
+                'Selecciona otra variante en la barra de Progresión superior (p. ej. Juego medio o Endgame).',
+                'Select another variant in the Progression bar above (e.g. Midgame or Endgame).'
+              )}
+            </span>
           </div>
         )}
 
         <div className="canvas-hint">
-          Arrastra para mover · Rueda del ratón para zoom · Pasa el cursor sobre cualquier nodo
-          {isFullscreen ? ' · Pulsa Esc para salir' : ''}
+          {tr(
+            lang,
+            'Arrastra para mover · Rueda del ratón para zoom · Pasa el cursor sobre cualquier nodo',
+            'Drag to pan · Scroll to zoom · Hover any node for details'
+          )}
+          {isFullscreen ? tr(lang, ' · Pulsa Esc para salir', ' · Press Esc to exit') : ''}
         </div>
       </div>
     </div>
@@ -495,18 +533,21 @@ export const InteractiveParagonBoard: React.FC<InteractiveParagonBoardProps> = (
               <div>
                 <div
                   className="d4-tt-rarity"
-                  style={{ color: KIND_LABELS[activeTooltip.cell.kind]?.color }}
+                  style={{ color: kindLabels[activeTooltip.cell.kind]?.color }}
                 >
-                  {KIND_LABELS[activeTooltip.cell.kind]?.label} · Tablero #{activeTooltip.board.order} ({activeTooltip.board.name})
+                  {kindLabels[activeTooltip.cell.kind]?.label} · {tr(lang, 'Tablero', 'Board')} #
+                  {activeTooltip.board.order} ({activeTooltip.board.name})
                 </div>
                 <div className="d4-tt-title">
-                  {activeTooltip.cell.name || KIND_LABELS[activeTooltip.cell.kind]?.label}
+                  {activeTooltip.cell.name || kindLabels[activeTooltip.cell.kind]?.label}
                 </div>
               </div>
             </div>
 
             <div className={`d4-tt-status ${activeTooltip.cell.active ? 'active' : ''}`}>
-              {activeTooltip.cell.active ? '● Nodo asignado' : '○ No asignado'}
+              {activeTooltip.cell.active
+                ? tr(lang, '● Nodo asignado', '● Allocated node')
+                : tr(lang, '○ No asignado', '○ Not allocated')}
             </div>
 
             {activeTooltip.cell.stats && activeTooltip.cell.stats.length > 0 && (
