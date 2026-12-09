@@ -1,4 +1,5 @@
-## 🌐 Novedades de Sanctuary Codex v1.0.23
+## 🏆 Novedades de Sanctuary Codex v1.0.24
 
-### 🇬🇧 / 🇪🇸 Interfaz 100% bilingüe (ES / EN)
-- **Traducción completa de toda la interfaz al cambiar a EN o ES**: pestañas, barra superior, estado de sincronización, filtros, Tier Lists, guías de Builds, tarjetas de Equipo y Prioridad por Ranura, Árbol de Habilidades, Paragón, Mercenarios, Planes de Guerra, tooltips interactivos, **Lista de Farmeo** (incluidas plantillas rápidas D4), **Jefes & Target Farming**, **Noticias & Recursos** y avisos de actualización.
+### 🔥 Soporte visual para tiers `S+` / `SS` y variantes (`A+`, `B-`, etc.)
+- **Estilo propio para `S+` / `SS`**: cuando aparezcan tiers superiores como **S+** o **SS** en cualquier Tier List, se muestran con bloque dorado-carmesí y borde iluminado para destacar por encima de **S**.
+- **Mapeo flexible de sub-tiers**: variantes como `A+`, `A-`, `B+`, `C-`, etc. heredan automáticamente el color de su tier base.

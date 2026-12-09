@@ -569,6 +569,17 @@ input {
   border-right: 1px solid rgba(0, 0, 0, 0.25);
 }
 
+.tier-row.tier-row-Splus {
+  border-color: rgba(251, 191, 36, 0.55);
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.14);
+}
+
+.tier-badge-col.tier-Splus {
+  background: linear-gradient(180deg, #fbbf24 0%, #ea580c 52%, #991b1b 100%);
+  color: #fffbeb;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.72);
+  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.65);
+}
 .tier-badge-col.tier-S {
   background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
 }

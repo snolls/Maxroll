@@ -29,6 +29,17 @@ interface TierListViewProps {
 
 const DEFAULT_TIERS = ['S', 'A', 'B', 'C', 'D', 'F'];
 
+function resolveTierClass(rawName: string): string {
+  const norm = rawName.trim().toUpperCase().replace(/\s+/g, '');
+  if (/^(S\+|SS|S\+\+|GOD|META)/.test(norm)) return 'tier-Splus';
+  if (norm.startsWith('S')) return 'tier-S';
+  if (norm.startsWith('A')) return 'tier-A';
+  if (norm.startsWith('B')) return 'tier-B';
+  if (norm.startsWith('C')) return 'tier-C';
+  if (norm.startsWith('D')) return 'tier-D';
+  return 'tier-F';
+}
+
 export const TierListView: React.FC<TierListViewProps> = ({
   meta,
   data,
@@ -238,11 +249,9 @@ export const TierListView: React.FC<TierListViewProps> = ({
           if (items.length === 0 && (search || selectedClass !== 'all' || trendFilter !== 'all')) {
             return null;
           }
-          const tierClass = ['S', 'A', 'B', 'C', 'D', 'F'].includes(tierName)
-            ? `tier-${tierName}`
-            : 'tier-F';
+          const tierClass = resolveTierClass(tierName);
           return (
-            <div key={tierName} className="tier-row">
+            <div key={tierName} className={`tier-row ${tierClass === 'tier-Splus' ? 'tier-row-Splus' : ''}`}>
               <div className={`tier-badge-col ${tierClass}`}>
                 <span>{tierName}</span>
                 <span className="tier-count-label">{items.length}</span>
