@@ -286,7 +286,11 @@ app.whenReady().then(() => {
   cache = new DiskCache();
   db = new D4GameDatabase(cache);
   const translator = new D4Translator(cache);
-  scraper = new MaxrollScraper(cache, db, translator);
+  scraper = new MaxrollScraper(cache, db, translator, (updatedBuild) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('d4:build-updated', updatedBuild);
+    }
+  });
   updater = new AppUpdaterManager(() => mainWindow);
 
   registerIpcHandlers();

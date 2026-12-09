@@ -175,6 +175,7 @@ export interface BuildDetailData {
   fetchedAt: number;
   lastCheckedAt: number;
   language: GameLanguage;
+  translatingNotes?: boolean;
 }
 
 export interface BossLootItem {
@@ -284,6 +285,7 @@ export interface D4DesktopApi {
   downloadUpdate: () => Promise<void>;
   installUpdate: () => Promise<void>;
   onUpdateState: (cb: (state: AppUpdateState) => void) => () => void;
+  onBuildUpdated: (cb: (build: BuildDetailData) => void) => () => void;
 }
 
 declare global {

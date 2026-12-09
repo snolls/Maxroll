@@ -26,4 +26,9 @@ contextBridge.exposeInMainWorld('d4Api', {
     ipcRenderer.on('d4:update-state', listener);
     return () => ipcRenderer.removeListener('d4:update-state', listener);
   },
+  onBuildUpdated: (cb: (build: any) => void) => {
+    const listener = (_ev: unknown, build: any) => cb(build);
+    ipcRenderer.on('d4:build-updated', listener);
+    return () => ipcRenderer.removeListener('d4:build-updated', listener);
+  },
 });

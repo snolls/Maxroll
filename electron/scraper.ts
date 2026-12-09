@@ -98,6 +98,7 @@ export interface BuildDetailData {
   fetchedAt: number;
   lastCheckedAt: number;
   language: GameLanguage;
+  translatingNotes?: boolean;
 }
 
 export interface BossLootItem extends ResolvedCatalogItem {
@@ -377,15 +378,22 @@ export class MaxrollScraper {
   private cache: DiskCache;
   private db: D4GameDatabase;
   private translator: D4Translator;
+  private onBuildUpdated?: (data: BuildDetailData) => void;
   private inFlightTier = new Map<string, Promise<SyncCheckResult<TierListData>>>();
   private inFlightBuild = new Map<string, Promise<SyncCheckResult<BuildDetailData>>>();
   private inFlightBossLoot = new Map<string, Promise<SyncCheckResult<BossLootTableData>>>();
   private inFlightHub = new Map<string, Promise<SyncCheckResult<D4HubData>>>();
 
-  constructor(cache: DiskCache, db: D4GameDatabase, translator?: D4Translator) {
+  constructor(
+    cache: DiskCache,
+    db: D4GameDatabase,
+    translator?: D4Translator,
+    onBuildUpdated?: (data: BuildDetailData) => void
+  ) {
     this.cache = cache;
     this.db = db;
     this.translator = translator || new D4Translator(cache);
+    this.onBuildUpdated = onBuildUpdated;
   }
 
   private async ensureTranslatorGlossary(): Promise<void> {
@@ -758,66 +766,89 @@ export class MaxrollScraper {
       }
 
       let title = String(post.title || slug);
+      let translatingNotes = false;
+      const deferredTasks: { setter: (v: string) => void; text: string }[] = [];
 
-      // Full glossary-protected Spanish translation of prose, notes, FAQs, changelogs & titles
+      // Progressive 2-phase Spanish translation:
+      // Phase 1 (instant, <1s): title, variant names, intro & summary -> UI renders immediately!
+      // Phase 2 (background): heavy variant notes, FAQs & changelog -> pushed live via IPC when done.
       if (lang === 'eses') {
         title = this.translator.translateBuildName(title);
 
-        const toTranslate: { setter: (v: string) => void; text: string }[] = [];
-        const queue = (text: string, setter: (v: string) => void) => {
-          if (text && text.trim()) toTranslate.push({ text, setter });
+        const immediateTexts: string[] = [];
+        if (introText.trim()) immediateTexts.push(introText);
+        if (summaryText.trim()) immediateTexts.push(summaryText);
+
+        if (immediateTexts.length > 0) {
+          const translatedImmediate = await this.translator.translateBatch(immediateTexts);
+          let cursor = 0;
+          if (introText.trim()) introText = translatedImmediate[cursor++] || introText;
+          if (summaryText.trim()) summaryText = translatedImmediate[cursor++] || summaryText;
+        }
+
+        const queueDeferred = (text: string, setter: (v: string) => void) => {
+          if (text && text.trim()) deferredTasks.push({ text, setter });
         };
 
-        queue(introText, (v) => {
-          introText = v;
-        });
-        queue(summaryText, (v) => {
-          summaryText = v;
+        // Prioritize Endgame/Ancestral variant first so the default opened variant finishes fastest
+        const orderedVariants = [...variants].sort((a, b) => {
+          const aPri = /endgame|ancestral/i.test(a.name) ? 0 : 1;
+          const bPri = /endgame|ancestral/i.test(b.name) ? 0 : 1;
+          return aPri - bPri;
         });
 
         for (const v of variants) {
           v.name = translateVariantNameEs(v.name);
-          queue(v.notes.equipment, (resStr) => {
+        }
+
+        for (const v of orderedVariants) {
+          queueDeferred(v.notes.equipment, (resStr) => {
             v.notes.equipment = resStr;
           });
-          queue(v.notes.skills, (resStr) => {
+          queueDeferred(v.notes.skills, (resStr) => {
             v.notes.skills = resStr;
           });
-          queue(v.notes.paragon, (resStr) => {
+          queueDeferred(v.notes.paragon, (resStr) => {
             v.notes.paragon = resStr;
           });
-          queue(v.notes.general, (resStr) => {
+          queueDeferred(v.notes.general, (resStr) => {
             v.notes.general = resStr;
           });
           for (const faq of v.faqs) {
-            queue(faq.title, (resStr) => {
+            queueDeferred(faq.title, (resStr) => {
               faq.title = resStr;
             });
-            queue(faq.answer, (resStr) => {
+            queueDeferred(faq.answer, (resStr) => {
               faq.answer = resStr;
             });
           }
         }
 
         for (const ch of changelog.slice(0, 6)) {
-          queue(ch.text, (resStr) => {
+          queueDeferred(ch.text, (resStr) => {
             ch.text = resStr;
           });
         }
 
         for (const sec of fallbackSections) {
-          queue(sec.heading, (resStr) => {
+          queueDeferred(sec.heading, (resStr) => {
             sec.heading = resStr;
           });
-          queue(sec.text, (resStr) => {
+          queueDeferred(sec.text, (resStr) => {
             sec.text = resStr;
           });
         }
 
-        if (toTranslate.length > 0) {
-          const translatedList = await this.translator.translateBatch(toTranslate.map((x) => x.text));
-          for (let i = 0; i < toTranslate.length; i++) {
-            toTranslate[i].setter(translatedList[i]);
+        if (deferredTasks.length > 0) {
+          const needsNetwork = this.translator.hasPendingUncached(deferredTasks.map((x) => x.text));
+          if (!needsNetwork) {
+            // Already cached on disk/memory -> apply instantly in <5ms
+            const translatedList = await this.translator.translateBatch(deferredTasks.map((x) => x.text));
+            for (let i = 0; i < deferredTasks.length; i++) {
+              deferredTasks[i].setter(translatedList[i]);
+            }
+          } else {
+            translatingNotes = true;
           }
         }
       }
@@ -856,12 +887,31 @@ export class MaxrollScraper {
         fetchedAt: cached && cached.contentHash === contentHash ? cached.fetchedAt : now,
         lastCheckedAt: now,
         language: lang,
+        translatingNotes,
       };
 
       const changed = !cached || cached.contentHash !== contentHash;
-      // Never poison disk cache with half-untranslated ES builds when all translation providers failed
-      if (lang !== 'eses' || !this.translator.lastBatchHadFailures) {
-        this.cache.writeJson('builds', cacheKey, fresh);
+
+      if (translatingNotes && deferredTasks.length > 0) {
+        // Phase 2: translate notes/FAQs in background without blocking initial build display
+        void (async () => {
+          try {
+            const translatedList = await this.translator.translateBatch(deferredTasks.map((x) => x.text));
+            for (let i = 0; i < deferredTasks.length; i++) {
+              deferredTasks[i].setter(translatedList[i]);
+            }
+            fresh.translatingNotes = false;
+            if (!this.translator.lastBatchHadFailures) {
+              void this.cache.writeJsonAsync('builds', cacheKey, fresh);
+            }
+            this.onBuildUpdated?.(fresh);
+          } catch {
+            fresh.translatingNotes = false;
+            this.onBuildUpdated?.(fresh);
+          }
+        })();
+      } else if (lang !== 'eses' || !this.translator.lastBatchHadFailures) {
+        void this.cache.writeJsonAsync('builds', cacheKey, fresh);
       }
 
       return {

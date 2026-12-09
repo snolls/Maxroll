@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import {
   Search,
   ExternalLink,
@@ -37,6 +37,7 @@ export const TierListView: React.FC<TierListViewProps> = ({
   onOpenExternal,
 }) => {
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [selectedClass, setSelectedClass] = useState<string>('all');
   const [trendFilter, setTrendFilter] = useState<'all' | 'up' | 'new' | 'down' | 'fav'>('all');
   const [showChangelog, setShowChangelog] = useState(false);
@@ -60,7 +61,7 @@ export const TierListView: React.FC<TierListViewProps> = ({
 
   const filteredItems = useMemo(() => {
     if (!data) return [];
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return data.items.filter((item) => {
       if (selectedClass !== 'all' && item.classSlug !== selectedClass) return false;
       if (trendFilter === 'fav' && !favSet.has(item.slug || item.id)) return false;
@@ -73,7 +74,7 @@ export const TierListView: React.FC<TierListViewProps> = ({
       }
       return true;
     });
-  }, [data, search, selectedClass, trendFilter, favSet]);
+  }, [data, deferredSearch, selectedClass, trendFilter, favSet]);
 
   const tierOrder = useMemo(() => {
     if (!data || data.tiers.length === 0) return DEFAULT_TIERS;

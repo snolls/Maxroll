@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   Crosshair,
   ExternalLink,
@@ -48,6 +48,7 @@ export const BossLootView: React.FC<BossLootViewProps> = ({
   onOpenExternal,
 }) => {
   const [search, setSearch] = useState(initialSearch || '');
+  const deferredSearch = useDeferredValue(search);
   const [selectedClass, setSelectedClass] = useState<string>('all');
   const [selectedBossId, setSelectedBossId] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'loot' | 'guides'>('loot');
@@ -63,7 +64,7 @@ export const BossLootView: React.FC<BossLootViewProps> = ({
 
   const filteredBosses = useMemo(() => {
     if (!data) return [];
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
 
     return data.bosses
       .filter((boss) => selectedBossId === 'all' || boss.id === selectedBossId)
@@ -88,7 +89,7 @@ export const BossLootView: React.FC<BossLootViewProps> = ({
         return { ...boss, items };
       })
       .filter((boss) => boss.items.length > 0 || (q && boss.name.toLowerCase().includes(q)));
-  }, [data, search, selectedClass, selectedBossId]);
+  }, [data, deferredSearch, selectedClass, selectedBossId]);
 
   const totalUniqueDrops = useMemo(() => {
     return filteredBosses.reduce((acc, b) => acc + b.items.length, 0);
@@ -282,7 +283,7 @@ export const BossLootView: React.FC<BossLootViewProps> = ({
                       <div key={`${boss.id}-${item.nid}`} className={`gear-card rarity-${item.rarity}`}>
                         <div className="gear-card-top">
                           {item.iconUrl ? (
-                            <img src={item.iconUrl} alt={item.name} className="gear-icon" loading="lazy" />
+                            <img src={item.iconUrl} alt={item.name} className="gear-icon" loading="lazy" decoding="async" />
                           ) : (
                             <div
                               className="gear-icon"
@@ -361,7 +362,7 @@ export const BossLootView: React.FC<BossLootViewProps> = ({
             >
               {g.imageUrl && (
                 <div className="news-thumb-wrap">
-                  <img src={g.imageUrl} alt={g.title} className="news-thumb" loading="lazy" />
+                  <img src={g.imageUrl} alt={g.title} className="news-thumb" loading="lazy" decoding="async" />
                   <span className="news-tag-badge">{g.groupTitle}</span>
                 </div>
               )}

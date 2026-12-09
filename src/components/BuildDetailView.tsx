@@ -42,12 +42,12 @@ const RARITY_LABELS: Record<ResolvedGearItem['rarity'], string> = {
 const GearItemCard: React.FC<{
   item: ResolvedGearItem;
   onFindFarmSource?: (itemName: string) => void;
-}> = ({ item, onFindFarmSource }) => {
+}> = React.memo(({ item, onFindFarmSource }) => {
   return (
     <div className={`gear-card rarity-${item.rarity}`}>
       <div className="gear-card-top">
         {item.iconUrl ? (
-          <img src={item.iconUrl} alt={item.name} className="gear-icon" loading="lazy" />
+          <img src={item.iconUrl} alt={item.name} className="gear-icon" loading="lazy" decoding="async" />
         ) : (
           <div
             className="gear-icon"
@@ -127,7 +127,7 @@ const GearItemCard: React.FC<{
               className={`socket-chip ${sock.kind === 'rune' ? 'rune' : ''}`}
               title={sock.description || sock.name}
             >
-              {sock.iconUrl ? <img src={sock.iconUrl} alt={sock.name} /> : <Gem size={12} />}
+              {sock.iconUrl ? <img src={sock.iconUrl} alt={sock.name} loading="lazy" decoding="async" /> : <Gem size={12} />}
               <span>{sock.name}</span>
             </span>
           ))}
@@ -135,7 +135,7 @@ const GearItemCard: React.FC<{
       )}
     </div>
   );
-};
+});
 
 export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
   buildNameFallback,
@@ -275,6 +275,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
               onClick={() => setSection('notes')}
             >
               <BookOpen size={14} /> Notas, FAQs & Cambios
+              {data.translatingNotes && <Loader2 size={12} className="spin" color="#e0a94c" />}
             </button>
           </div>
 
@@ -289,7 +290,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                     {activeVariant.skillBar.map((sk, idx) => (
                       <div key={`${sk.id}-${idx}`} className="skill-card">
                         {sk.iconUrl ? (
-                          <img src={sk.iconUrl} alt={sk.name} className="skill-icon" />
+                          <img src={sk.iconUrl} alt={sk.name} className="skill-icon" loading="lazy" decoding="async" />
                         ) : (
                           <div
                             className="skill-icon"
@@ -328,7 +329,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                   <div className="skills-grid">
                     {activeVariant.enchants.map((sk, idx) => (
                       <div key={`ench-${sk.id}-${idx}`} className="skill-card">
-                        {sk.iconUrl && <img src={sk.iconUrl} alt={sk.name} className="skill-icon" />}
+                        {sk.iconUrl && <img src={sk.iconUrl} alt={sk.name} className="skill-icon" loading="lazy" decoding="async" />}
                         <div>
                           <div className="skill-name">{sk.name}</div>
                           {sk.description && <div className="skill-desc">{sk.description}</div>}
@@ -449,6 +450,12 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
 
           {section === 'notes' && (
             <>
+              {data.translatingNotes && (
+                <div className="translating-banner">
+                  <Loader2 size={14} className="spin" color="#e0a94c" />
+                  <span>Traduciendo notas y FAQs al español en segundo plano...</span>
+                </div>
+              )}
               {activeVariant.notes.equipment && (
                 <div className="section-card">
                   <div className="section-title">Notas de Equipamiento</div>
@@ -499,6 +506,12 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
       ) : (
         /* Fallback for classic article-based guides without plannerProfile */
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {data.translatingNotes && (
+            <div className="translating-banner">
+              <Loader2 size={14} className="spin" color="#e0a94c" />
+              <span>Traduciendo contenido de la guía al español en segundo plano...</span>
+            </div>
+          )}
           {data.fallbackSections.map((sec, idx) => (
             <div key={idx} className="section-card">
               <div className="section-title">{sec.heading}</div>

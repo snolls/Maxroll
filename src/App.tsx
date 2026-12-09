@@ -68,11 +68,14 @@ export const App: React.FC = () => {
     isError?: boolean;
   } | null>(null);
 
-  // Force re-render every 30s so relative "hace Xs" timestamp stays fresh
-  const [, setTick] = useState(0);
+  // Subscribe to background Phase-2 build note translations
   useEffect(() => {
-    const id = setInterval(() => setTick((t) => t + 1), 30_000);
-    return () => clearInterval(id);
+    const unsub = window.d4Api.onBuildUpdated((updated) => {
+      if (!updated?.slug) return;
+      const key = `${updated.slug}_${updated.language}`;
+      setBuildDataMap((prev) => ({ ...prev, [key]: updated }));
+    });
+    return () => unsub();
   }, []);
 
   // Subscribe to GitHub Releases auto-updater events
@@ -105,6 +108,10 @@ export const App: React.FC = () => {
   }, []);
 
   const syncSeqRef = useRef(0);
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
+  const openBuildsRef = useRef(openBuilds);
+  openBuildsRef.current = openBuilds;
 
   const loadAndCheckTierTab = useCallback(
     async (category: TierCategoryKey, lang: GameLanguage, force = false, autoCheck = true) => {
@@ -300,6 +307,7 @@ export const App: React.FC = () => {
   // Bootstrap categories & user preferences
   useEffect(() => {
     let mounted = true;
+    let prewarmTimer: ReturnType<typeof setTimeout> | null = null;
     (async () => {
       const [cats, savedPrefs] = await Promise.all([
         window.d4Api.getCategories(),
@@ -309,15 +317,19 @@ export const App: React.FC = () => {
       setCategories(cats);
       setPrefs(savedPrefs);
       loadAndCheckTierTab('endgame', savedPrefs.language, false, true);
-      // Silent background prewarm of boss loot table so Unique farmSources are ready in 0ms
-      window.d4Api.syncBossLoot(savedPrefs.language, false).then((res) => {
-        if (mounted && res?.data) {
-          setBossLootMap((prev) => ({ ...prev, [savedPrefs.language]: res.data }));
-        }
-      }).catch(() => {});
+      // Defer background boss loot prewarm so initial render and slow CPUs have zero contention
+      prewarmTimer = setTimeout(() => {
+        if (!mounted) return;
+        window.d4Api.syncBossLoot(savedPrefs.language, false).then((res) => {
+          if (mounted && res?.data) {
+            setBossLootMap((prev) => ({ ...prev, [savedPrefs.language]: res.data }));
+          }
+        }).catch(() => {});
+      }, 2500);
     })();
     return () => {
       mounted = false;
+      if (prewarmTimer) clearTimeout(prewarmTimer);
     };
   }, [loadAndCheckTierTab]);
 
@@ -347,22 +359,26 @@ export const App: React.FC = () => {
     loadAndCheckBuildTab(tab, prefs.language, false, prefs.autoCheckOnTabChange);
   };
 
-  const handleOpenBuildFromTier = (item: TierBuildItem) => {
-    if (!item.link) return;
-    const existing = openBuilds.find((b) => b.url === item.link);
-    const tab: OpenBuildTab = existing || {
-      id: item.slug || item.id,
-      name: item.name,
-      url: item.link,
-      slug: item.slug || item.id,
-      classSlug: item.classSlug,
-    };
-    if (!existing) {
-      setOpenBuilds((prev) => [...prev.slice(-5), tab]);
-    }
-    setActiveTab({ kind: 'build', tabId: tab.id });
-    loadAndCheckBuildTab(tab, prefs.language, false, prefs.autoCheckOnTabChange);
-  };
+  const handleOpenBuildFromTier = useCallback(
+    (item: TierBuildItem) => {
+      if (!item.link) return;
+      const existing = openBuildsRef.current.find((b) => b.url === item.link);
+      const tab: OpenBuildTab = existing || {
+        id: item.slug || item.id,
+        name: item.name,
+        url: item.link,
+        slug: item.slug || item.id,
+        classSlug: item.classSlug,
+      };
+      if (!existing) {
+        setOpenBuilds((prev) => [...prev.slice(-5), tab]);
+      }
+      setActiveTab({ kind: 'build', tabId: tab.id });
+      const curPrefs = prefsRef.current;
+      loadAndCheckBuildTab(tab, curPrefs.language, false, curPrefs.autoCheckOnTabChange);
+    },
+    [loadAndCheckBuildTab]
+  );
 
   const handleCloseBuildTab = (tabId: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -385,14 +401,13 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleToggleFavorite = async (slug: string) => {
-    const exists = prefs.favorites.includes(slug);
-    const nextFavs = exists
-      ? prefs.favorites.filter((f) => f !== slug)
-      : [...prefs.favorites, slug];
+  const handleToggleFavorite = useCallback(async (slug: string) => {
+    const curFavs = prefsRef.current.favorites;
+    const exists = curFavs.includes(slug);
+    const nextFavs = exists ? curFavs.filter((f) => f !== slug) : [...curFavs, slug];
     const updated = await window.d4Api.savePreferences({ favorites: nextFavs });
     setPrefs(updated);
-  };
+  }, []);
 
   const handleToggleAutoCheck = async () => {
     const updated = await window.d4Api.savePreferences({

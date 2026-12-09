@@ -130,6 +130,120 @@ export interface ResolvedCatalogItem {
 const CDN_BASE = 'https://assets-ng.maxroll.gg/d4-tools';
 const DB_MAX_AGE_MS = 12 * 60 * 60 * 1000; // 12h soft refresh
 
+/**
+ * Strip unused heavy sections/fields from raw data.min.json (~9.3 MB -> ~2.0 MB)
+ * to drastically cut RAM footprint and JSON parse latency on low-spec PCs.
+ */
+function slimCoreGameData(raw: RawGameData): RawGameData {
+  const slimAffixMap = (src?: Record<string, any>) => {
+    if (!src) return undefined;
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(src)) {
+      if (!v || typeof v !== 'object') continue;
+      const attrs = Array.isArray(v.attributes)
+        ? v.attributes.map((a: any) => {
+            const slimA: Record<string, any> = { id: a.id };
+            if (a.param !== undefined) slimA.param = a.param;
+            if (a.value !== undefined) slimA.value = a.value;
+            return slimA;
+          })
+        : undefined;
+      const entry: Record<string, any> = { id: v.id };
+      if (attrs && attrs.length > 0) entry.attributes = attrs;
+      if (v.icon) entry.icon = v.icon;
+      out[k] = entry;
+    }
+    return out;
+  };
+
+  const slimItems: Record<string, any> = {};
+  for (const [k, v] of Object.entries(raw.items || {})) {
+    if (!v || typeof v !== 'object') continue;
+    const entry: Record<string, any> = { id: v.id };
+    if (v.type) entry.type = v.type;
+    if (v.magicType !== undefined) entry.magicType = v.magicType;
+    if (v.image) entry.image = v.image;
+    if (v.affix) entry.affix = v.affix;
+    if (v.set) entry.set = v.set;
+    if (Array.isArray(v.classFilter)) entry.classFilter = v.classFilter;
+    if (Array.isArray(v.explicits) && v.explicits.length > 0) entry.explicits = [v.explicits[0]];
+    slimItems[k] = entry;
+  }
+
+  const slimSkills: Record<string, any> = {};
+  for (const [k, v] of Object.entries(raw.skills || {})) {
+    if (!v || typeof v !== 'object') continue;
+    const firstIcon = Array.isArray(v.icons) ? v.icons.find((n: number) => n > 0) : undefined;
+    const entry: Record<string, any> = { id: v.id };
+    if (firstIcon) entry.icons = [firstIcon];
+    if (typeof v.category === 'number') entry.category = v.category;
+    if (typeof v.class === 'number') entry.class = v.class;
+    slimSkills[k] = entry;
+  }
+
+  const slimSkillTags: Record<string, any> = {};
+  for (const k of Object.keys(raw.skillTags || {})) {
+    slimSkillTags[k] = 1;
+  }
+
+  return {
+    version: raw.version,
+    affixes: slimAffixMap(raw.affixes),
+    oldAffixes: slimAffixMap(raw.oldAffixes),
+    items: slimItems,
+    skills: slimSkills,
+    attributes: raw.attributes,
+    skillTags: slimSkillTags,
+  };
+}
+
+/**
+ * Strip unused sections from data.<lang>.json (~3.8 MB -> ~2.1 MB) for faster load & lower RAM.
+ */
+function slimStringsData(raw: RawStringsData): RawStringsData {
+  const slimSkills: Record<string, any> = {};
+  for (const [k, v] of Object.entries(raw.skills || {})) {
+    if (!v || typeof v !== 'object') continue;
+    const entry: Record<string, any> = {};
+    if (v.name) entry.name = v.name;
+    if (v.desc) entry.desc = v.desc;
+    slimSkills[k] = entry;
+  }
+
+  const slimItems: Record<string, any> = {};
+  for (const [k, v] of Object.entries(raw.items || {})) {
+    if (!v || typeof v !== 'object') continue;
+    const entry: Record<string, any> = {};
+    if (v.name) entry.name = v.name;
+    if (v.rune?.desc) entry.rune = { desc: v.rune.desc };
+    if (Array.isArray(v.socketedEffects) && v.socketedEffects.length > 0) {
+      entry.socketedEffects = v.socketedEffects.slice(0, 2).map((e: any) => ({ label: e.label }));
+    }
+    slimItems[k] = entry;
+  }
+
+  const slimSkillTags: Record<string, { name?: string }> = {};
+  for (const [k, v] of Object.entries(raw.skillTags || {})) {
+    if (v?.name) slimSkillTags[k] = { name: v.name };
+  }
+
+  return {
+    affixes: raw.affixes,
+    items: slimItems,
+    skills: slimSkills,
+    mercenaries: raw.mercenaries,
+    attributeDescriptions: raw.attributeDescriptions,
+    itemTypes: raw.itemTypes,
+    skillCategories: raw.skillCategories,
+    skillTags: slimSkillTags,
+    itemRequirements: raw.itemRequirements,
+    itemSets: raw.itemSets,
+    paragonGlyphs: raw.paragonGlyphs,
+    paragonBoards: raw.paragonBoards,
+    uiStrings: raw.uiStrings,
+  };
+}
+
 const SLOT_LABELS_ES: Record<string, string> = {
   '4': 'Yelmo',
   '5': 'Pecho',
@@ -727,11 +841,19 @@ export class D4GameDatabase {
   }
 
   /**
-   * Build the official Blizzard Diablo IV EN -> ES glossary from data.enus.json & data.eses.json
-   * (skills, aspects, uniques/mythics/runes, paragon glyphs/boards, item sets, skill tags, mercenaries).
+   * Build (or load from disk cache) the official Blizzard Diablo IV EN -> ES glossary.
+   * Cached to disk (~120 KB) so subsequent launches in ES never need to parse data.enus.json into RAM.
    */
   async buildOfficialGlossaryEnToEs(): Promise<Record<string, string>> {
     if (this.cachedGlossaryEnEs) return this.cachedGlossaryEnEs;
+
+    const cacheKey = 'glossary_en_es_v1';
+    const age = Date.now() - this.cache.getMtimeMs('gamedb', cacheKey);
+    const diskCached = this.cache.readJson<Record<string, string>>('gamedb', cacheKey);
+    if (diskCached && age < DB_MAX_AGE_MS && Object.keys(diskCached).length > 500) {
+      this.cachedGlossaryEnEs = diskCached;
+      return diskCached;
+    }
 
     await Promise.all([this.ensureLoaded('enus', false), this.ensureLoaded('eses', false)]);
     const en = this.stringsByLang.get('enus');
@@ -799,6 +921,7 @@ export class D4GameDatabase {
     }
 
     this.cachedGlossaryEnEs = glossary;
+    void this.cache.writeJsonAsync('gamedb', 'glossary_en_es_v1', glossary);
     return glossary;
   }
 
@@ -824,7 +947,7 @@ export class D4GameDatabase {
   }
 
   private async loadCoreData(forceRefresh: boolean): Promise<void> {
-    const cacheKey = 'data_min';
+    const cacheKey = 'data_min_slim_v1';
     const age = Date.now() - this.cache.getMtimeMs('gamedb', cacheKey);
     const cached = this.cache.readJson<RawGameData>('gamedb', cacheKey);
 
@@ -839,8 +962,8 @@ export class D4GameDatabase {
         signal: AbortSignal.timeout(20_000),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = (await res.json()) as RawGameData;
-      this.cache.writeJson('gamedb', cacheKey, json);
+      const json = slimCoreGameData((await res.json()) as RawGameData);
+      void this.cache.writeJsonAsync('gamedb', cacheKey, json);
       this.setRawData(json);
     } catch (err) {
       if (cached) {
@@ -852,7 +975,7 @@ export class D4GameDatabase {
   }
 
   private async loadStrings(lang: GameLanguage, forceRefresh: boolean): Promise<void> {
-    const cacheKey = `strings_${lang}`;
+    const cacheKey = `strings_slim_v1_${lang}`;
     const age = Date.now() - this.cache.getMtimeMs('gamedb', cacheKey);
     const cached = this.cache.readJson<RawStringsData>('gamedb', cacheKey);
 
@@ -867,8 +990,8 @@ export class D4GameDatabase {
         signal: AbortSignal.timeout(20_000),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = (await res.json()) as RawStringsData;
-      this.cache.writeJson('gamedb', cacheKey, json);
+      const json = slimStringsData((await res.json()) as RawStringsData);
+      void this.cache.writeJsonAsync('gamedb', cacheKey, json);
       this.setStrings(lang, json);
     } catch (err) {
       if (cached) {

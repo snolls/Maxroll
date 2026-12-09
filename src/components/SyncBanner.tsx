@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { RefreshCw, X, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { TierDiffChange } from '../types/maxroll';
 
@@ -27,7 +27,15 @@ export const SyncStatusPill: React.FC<{
   syncing: boolean;
   lastCheckedAt: number | null;
   offlineError: string | null;
-}> = ({ syncing, lastCheckedAt, offlineError }) => {
+}> = React.memo(({ syncing, lastCheckedAt, offlineError }) => {
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    if (syncing || offlineError || !lastCheckedAt) return;
+    const id = setInterval(() => setTick((t) => t + 1), 30_000);
+    return () => clearInterval(id);
+  }, [syncing, offlineError, lastCheckedAt]);
+
   if (syncing) {
     return (
       <div className="sync-pill checking" title="Consultando estado actual en Maxroll.gg">
@@ -50,7 +58,7 @@ export const SyncStatusPill: React.FC<{
       <span>Al día · {formatRelativeTime(lastCheckedAt)}</span>
     </div>
   );
-};
+});
 
 export const SyncToast: React.FC<{
   message: string | null;

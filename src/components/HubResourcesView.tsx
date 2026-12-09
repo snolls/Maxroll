@@ -180,7 +180,7 @@ export const HubResourcesView: React.FC<HubResourcesViewProps> = ({
               >
                 {art.imageUrl && (
                   <div className="news-thumb-wrap">
-                    <img src={art.imageUrl} alt={art.title} className="news-thumb" loading="lazy" />
+                    <img src={art.imageUrl} alt={art.title} className="news-thumb" loading="lazy" decoding="async" />
                     {art.tags[0] && <span className="news-tag-badge">{art.tags[0]}</span>}
                   </div>
                 )}

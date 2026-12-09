@@ -47,6 +47,18 @@ export class DiskCache {
     fs.renameSync(tmp, fp);
   }
 
+  writeJsonAsync<T>(namespace: string, key: string, data: T): Promise<void> {
+    const fp = this.filePath(namespace, key);
+    const tmp = `${fp}.${process.pid}.${Date.now()}.tmp`;
+    const payload = JSON.stringify(data);
+    return fs.promises
+      .writeFile(tmp, payload, 'utf8')
+      .then(() => fs.promises.rename(tmp, fp))
+      .catch(() => {
+        fs.promises.unlink(tmp).catch(() => {});
+      });
+  }
+
   exists(namespace: string, key: string): boolean {
     return fs.existsSync(this.filePath(namespace, key));
   }

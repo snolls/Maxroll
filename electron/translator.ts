@@ -329,9 +329,9 @@ export class D4Translator {
   private flushMemCache(): void {
     if (!this.cacheDirty) return;
     this.cacheDirty = false;
-    // Cap stored cache to 6000 entries to stay fast and lightweight
+    // Cap stored cache to 6000 entries and write asynchronously so main thread never blocks on slow disks
     const entries = [...this.memCache.entries()].slice(-6000);
-    this.cache.writeJson('translations', 'en_to_es_v1', Object.fromEntries(entries));
+    void this.cache.writeJsonAsync('translations', 'en_to_es_v1', Object.fromEntries(entries));
   }
 
   /**
@@ -835,6 +835,24 @@ export class D4Translator {
   async translateText(raw: string): Promise<string> {
     const res = await this.translateBatch([raw]);
     return res[0] ?? raw;
+  }
+
+  /**
+   * Check quickly (0 network) whether any string in `inputs` still requires remote translation.
+   */
+  hasPendingUncached(inputs: string[]): boolean {
+    this.ensureMemCacheLoaded();
+    for (const raw of inputs) {
+      if (!raw || !raw.trim() || !/[A-Za-z]{2,}/.test(raw)) continue;
+      if (this.translateTermExact(raw)) continue;
+      const key = hashText(`${this.glossaryVersion}:${raw}`);
+      if (this.memCache.has(key)) continue;
+      const { masked } = this.protectTerms(raw);
+      if (/[A-Za-z]{2,}/.test(masked.replace(/\[\[D4_\d+\]\]/g, ''))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

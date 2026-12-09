@@ -59,7 +59,7 @@ const TrendBadge: React.FC<{ item: TierBuildItem }> = ({ item }) => {
   return null;
 };
 
-export const BuildCard: React.FC<BuildCardProps> = ({
+export const BuildCard: React.FC<BuildCardProps> = React.memo(({
   item,
   isFavorite,
   onSelect,
@@ -83,7 +83,7 @@ export const BuildCard: React.FC<BuildCardProps> = ({
     >
       <div className="build-icon-wrap">
         {item.iconUrl ? (
-          <img src={item.iconUrl} alt={item.className} loading="lazy" />
+          <img src={item.iconUrl} alt={item.className} loading="lazy" decoding="async" />
         ) : (
           <span style={{ color: accent, fontWeight: 800, fontSize: 15 }}>
             {item.className.slice(0, 2).toUpperCase()}
@@ -113,4 +113,4 @@ export const BuildCard: React.FC<BuildCardProps> = ({
       </button>
     </div>
   );
-};
+});
