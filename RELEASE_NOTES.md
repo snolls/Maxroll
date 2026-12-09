@@ -1,8 +1,11 @@
-## 🌐 Novedades de Sanctuary Codex v1.0.3
+## 🔥 Novedades de Sanctuary Codex v1.0.4
 
-### ✨ Traducción neuronal automática en 3 niveles (sin cortes por 429)
-- **Nuevo motor primario: Microsoft Bing Neural Translator (`ttranslatev3`)**: alta cuota gratuita, sesión cacheada de 1 hora y paralelismo por bloques, eliminando los cortes cuando Google devuelve `HTTP 429` o MyMemory agota su cuota diaria de 5.000 caracteres.
-- **Failover automático completo**: **Bing Neural → Google Translate → MyMemory**, 100% automático para cualquier guía, nota, FAQ o noticia nueva de Maxroll.
-- **Protección intacta de nombres reales de Diablo IV**: objetos únicos/míticos, aspectos, habilidades, glifos y conjuntos conservan sus nombres oficiales en español de Blizzard (`Manto de los grises`, `Voluntad de Tibault`, `Carga con escudo`, `Cubo Horádrico`, etc.).
-- **Renovación automática de caché (`v6`/`v3`)**: al actualizar a `v1.0.3`, las guías que hubieran quedado parcialmente en inglés en `v1.0.2` se vuelven a traducir limpiamente y nunca se guarda en caché una traducción fallida.
-- **Auto-actualizador actualizado** al repositorio oficial `snolls/Sanctuary-Codex`.
+### 🎨 Nuevo icono oficial unificado
+- Nuevo emblema oficial de **Sanctuary Codex** (blasón metálico gótico con llama carmesí) aplicado de forma uniforme en:
+  - **Ejecutable `Sanctuary Codex.exe`** (incrustado en recursos nativos de Windows con icono multi-resolución 16–256px).
+  - **Accesos directos** de Escritorio y Menú Inicio.
+  - **Instalador y desinstalador NSIS** (`Sanctuary-Codex-Setup-1.0.4.exe`).
+  - **Ventana, barra de tareas y cabecera interna** de la aplicación.
+
+### 🌐 Incluye el motor de traducción neuronal en 3 niveles
+- **Bing Neural → Google Translate → MyMemory** con protección de glosario oficial Blizzard (>15.000 términos reales de Diablo IV).

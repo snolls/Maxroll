@@ -99,16 +99,23 @@ input {
 }
 
 .brand-emblem {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: 10px;
-  background: linear-gradient(135deg, #991b1b 0%, #450a0a 100%);
-  border: 1px solid rgba(224, 169, 76, 0.45);
+  background: radial-gradient(circle at center, rgba(153, 27, 27, 0.25), rgba(14, 12, 20, 0.9));
+  border: 1px solid rgba(224, 169, 76, 0.35);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--gold-bright);
-  box-shadow: 0 0 18px rgba(185, 28, 28, 0.35);
+  padding: 2px;
+  box-shadow: 0 0 16px rgba(185, 28, 28, 0.3);
+}
+
+.brand-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
 
 .brand-title {

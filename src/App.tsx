@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Flame, RefreshCw, X, Radio, Trash2, Skull, Newspaper, Download } from 'lucide-react';
+import { RefreshCw, X, Radio, Trash2, Skull, Newspaper, Download } from 'lucide-react';
+import appLogo from './assets/logo.png';
 import {
   AppPreferences,
   AppUpdateState,
@@ -450,7 +451,7 @@ export const App: React.FC = () => {
       <header className="topbar">
         <div className="brand">
           <div className="brand-emblem">
-            <Flame size={20} />
+            <img src={appLogo} alt="Sanctuary Codex" className="brand-logo-img" />
           </div>
           <div>
             <div className="brand-title">SANCTUARY CODEX</div>

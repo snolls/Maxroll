@@ -145,7 +145,7 @@ function createWindow(): void {
     minHeight: 700,
     backgroundColor: '#0c0b0e',
     title: 'Sanctuary Codex — Diablo 4 Builds & Tierlists',
-    icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    icon: path.join(__dirname, '..', 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
