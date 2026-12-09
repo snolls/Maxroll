@@ -291,7 +291,7 @@ app.whenReady().then(() => {
       mainWindow.webContents.send('d4:build-updated', updatedBuild);
     }
   });
-  updater = new AppUpdaterManager(() => mainWindow);
+  updater = new AppUpdaterManager(() => mainWindow, cache);
 
   registerIpcHandlers();
   createWindow();

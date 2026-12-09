@@ -386,6 +386,7 @@ export interface AppPreferences {
 export interface AppUpdateState {
   status: 'idle' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error';
   currentVersion: string;
+  justUpdatedFrom?: string;
   availableVersion?: string;
   releaseNotes?: string;
   releaseUrl?: string;

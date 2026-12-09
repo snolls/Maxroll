@@ -84,14 +84,21 @@ export const App: React.FC = () => {
     window.d4Api
       .getUpdateState()
       .then((st) => {
-        if (mounted && st) setUpdateState(st);
+        if (!mounted || !st) return;
+        setUpdateState(st);
+        if (st.justUpdatedFrom) {
+          setToast({
+            message: `¡Actualización completada! Sanctuary Codex se ha actualizado a v${st.currentVersion} correctamente.`,
+            changes: [],
+          });
+        }
       })
       .catch(() => {});
 
     const unsub = window.d4Api.onUpdateState((st) => {
       if (!mounted) return;
       setUpdateState(st);
-      if (st.status === 'available' || st.status === 'downloaded' || st.status === 'downloading') {
+      if (st.status === 'available' || st.status === 'downloaded') {
         setUpdateDismissed(false);
       } else if (st.status === 'not-available' && st.manual) {
         setToast({
@@ -444,6 +451,9 @@ export const App: React.FC = () => {
 
   const handleCheckForUpdates = async () => {
     setUpdateDismissed(false);
+    if (updateState.status === 'downloading' || updateState.status === 'downloaded') {
+      return;
+    }
     await window.d4Api.checkForUpdates(true);
   };
 
@@ -511,18 +521,28 @@ export const App: React.FC = () => {
           </button>
 
           <button
-            className={`btn ${updateState.status === 'available' || updateState.status === 'downloaded' ? 'btn-gold' : 'btn-ghost'}`}
+            className={`btn ${
+              updateState.status === 'available' ||
+              updateState.status === 'downloaded' ||
+              updateState.status === 'downloading'
+                ? 'btn-gold'
+                : 'btn-ghost'
+            }`}
             onClick={handleCheckForUpdates}
-            disabled={updateState.status === 'checking' || updateState.status === 'downloading'}
-            title="Comprobar si hay una nueva versión en GitHub Releases"
+            disabled={updateState.status === 'checking'}
+            title="Comprobar o ver progreso de actualización en GitHub Releases"
           >
             <Download size={13} />
             <span>
               {updateState.status === 'checking'
                 ? 'Buscando...'
-                : updateState.status === 'available'
-                  ? `v${updateState.availableVersion}`
-                  : `v${updateState.currentVersion}`}
+                : updateState.status === 'downloading'
+                  ? `Actualizando ${updateState.progress ?? 0}%`
+                  : updateState.status === 'downloaded'
+                    ? `✓ v${updateState.availableVersion} lista`
+                    : updateState.status === 'available'
+                      ? `v${updateState.availableVersion}`
+                      : `v${updateState.currentVersion}`}
             </span>
           </button>
 

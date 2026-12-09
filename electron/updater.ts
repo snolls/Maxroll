@@ -1,9 +1,11 @@
-import { app, BrowserWindow, shell } from 'electron';
+import { app, BrowserWindow, Notification, shell } from 'electron';
 import { autoUpdater, UpdateInfo } from 'electron-updater';
+import { DiskCache } from './cache';
 
 export interface AppUpdateState {
   status: 'idle' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error';
   currentVersion: string;
+  justUpdatedFrom?: string;
   availableVersion?: string;
   releaseNotes?: string;
   releaseUrl?: string;
@@ -60,11 +62,25 @@ export class AppUpdaterManager {
   private state: AppUpdateState;
   private manualCheck = false;
 
-  constructor(getWindow: () => BrowserWindow | null) {
+  constructor(getWindow: () => BrowserWindow | null, cache?: DiskCache) {
     this.getWindow = getWindow;
+    const curVer = app.getVersion();
+    let justUpdatedFrom: string | undefined;
+
+    if (cache) {
+      const saved = cache.readJson<{ version?: string }>('prefs', 'app_version');
+      if (saved?.version && compareSemver(curVer, saved.version) > 0) {
+        justUpdatedFrom = saved.version;
+      }
+      if (saved?.version !== curVer) {
+        void cache.writeJsonAsync('prefs', 'app_version', { version: curVer });
+      }
+    }
+
     this.state = {
       status: 'idle',
-      currentVersion: app.getVersion(),
+      currentVersion: curVer,
+      justUpdatedFrom,
       isPackaged: app.isPackaged,
     };
 
@@ -122,6 +138,18 @@ export class AppUpdaterManager {
         progress: 100,
         manual: this.manualCheck,
       });
+
+      try {
+        if (Notification.isSupported()) {
+          const n = new Notification({
+            title: `Sanctuary Codex v${info.version} listo`,
+            body: 'Actualización completada en segundo plano. Se aplicará al cerrar la app o pulsa Reiniciar cuando quieras.',
+          });
+          n.show();
+        }
+      } catch {
+        // Ignore OS notification errors
+      }
     });
 
     autoUpdater.on('error', (err) => {
