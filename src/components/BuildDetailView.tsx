@@ -14,8 +14,15 @@ import {
   Gem,
   Compass,
   Crosshair,
+  Hexagon,
+  Users,
+  Flame,
 } from 'lucide-react';
-import { BuildDetailData, ResolvedGearItem } from '../types/maxroll';
+import {
+  BuildDetailData,
+  ResolvedGearItem,
+  ResolvedParagonBoard,
+} from '../types/maxroll';
 import { CLASS_COLORS } from './BuildCard';
 
 interface BuildDetailViewProps {
@@ -29,7 +36,7 @@ interface BuildDetailViewProps {
   onFindFarmSource?: (itemName: string) => void;
 }
 
-type DetailSection = 'overview' | 'gear' | 'aspects_stats' | 'notes';
+type DetailSection = 'overview' | 'gear' | 'paragon' | 'mercenary_season' | 'aspects_stats' | 'notes';
 
 const RARITY_LABELS: Record<ResolvedGearItem['rarity'], string> = {
   mythic: 'Mítico Único',
@@ -38,6 +45,53 @@ const RARITY_LABELS: Record<ResolvedGearItem['rarity'], string> = {
   legendary: 'Legendario',
   rare: 'Raro',
 };
+
+const CELL_COLORS: Record<string, { active: string; inactive: string }> = {
+  normal: { active: '#d6d2e0', inactive: '#262234' },
+  magic: { active: '#38bdf8', inactive: '#1d3247' },
+  rare: { active: '#facc15', inactive: '#3f351a' },
+  legendary: { active: '#f97316', inactive: '#472617' },
+  socket: { active: '#c084fc', inactive: '#3d2252' },
+  gate: { active: '#f8fafc', inactive: '#333042' },
+};
+
+const ParagonMiniMap: React.FC<{ board: ResolvedParagonBoard }> = React.memo(({ board }) => {
+  const w = board.gridWidth || 21;
+  const step = 10;
+  const size = w * step;
+
+  return (
+    <svg
+      className="paragon-svg"
+      viewBox={`0 0 ${size} ${size}`}
+      width={180}
+      height={180}
+      role="img"
+      aria-label={`Mapa del tablero ${board.name}`}
+    >
+      <rect x={0} y={0} width={size} height={size} rx={8} fill="#0c0a12" />
+      {board.cells.map((c, idx) => {
+        const pal = CELL_COLORS[c.kind] || CELL_COLORS.normal;
+        const fill = c.active ? pal.active : pal.inactive;
+        const isBig = c.kind === 'legendary' || c.kind === 'socket' || c.kind === 'rare';
+        const pad = isBig ? 1.2 : 2.1;
+        const rectSize = step - pad * 2;
+        return (
+          <rect
+            key={idx}
+            x={c.x * step + pad}
+            y={c.y * step + pad}
+            width={rectSize}
+            height={rectSize}
+            rx={c.kind === 'socket' ? 4 : isBig ? 2 : 1.2}
+            fill={fill}
+            opacity={c.active ? 1 : 0.72}
+          />
+        );
+      })}
+    </svg>
+  );
+});
 
 const GearItemCard: React.FC<{
   item: ResolvedGearItem;
@@ -60,6 +114,7 @@ const GearItemCard: React.FC<{
           <div className="gear-slot-label">
             {item.slotName} · {RARITY_LABELS[item.rarity]}
             {item.power > 0 ? ` · ${item.power} IP` : ''}
+            {item.quality ? ` · Calidad ${item.quality}` : ''}
           </div>
           <div className={`gear-item-name rarity-${item.rarity}`} title={item.name}>
             {item.name}
@@ -99,7 +154,14 @@ const GearItemCard: React.FC<{
           {item.explicits.map((aff, idx) => (
             <li key={`${aff.nid}-${idx}`} className={`affix-item ${aff.isGreater ? 'greater' : ''}`}>
               <span className="affix-bullet">{aff.isGreater ? '★' : '◆'}</span>
-              <span>{aff.text}</span>
+              <span>
+                {aff.text}
+                {aff.masterworkCrits && aff.masterworkCrits > 0 ? (
+                  <span className="mw-pill" title={`Maximización (crítico x${aff.masterworkCrits})`}>
+                    MW{aff.masterworkCrits > 1 ? `×${aff.masterworkCrits}` : ''}
+                  </span>
+                ) : null}
+              </span>
             </li>
           ))}
         </ul>
@@ -109,7 +171,7 @@ const GearItemCard: React.FC<{
         <ul className="affix-list" style={{ paddingTop: 4, borderTop: '1px dashed rgba(56,189,248,0.2)' }}>
           {item.tempered.map((aff, idx) => (
             <li key={`temp-${aff.nid}-${idx}`} className="affix-item tempered">
-              <span className="affix-bullet">❖</span>
+              <span className="affix-bullet">{aff.isGreater ? '★' : '❖'}</span>
               <span>
                 <strong style={{ color: '#7dd3fc', fontWeight: 600 }}>Templado: </strong>
                 {aff.text}
@@ -117,6 +179,31 @@ const GearItemCard: React.FC<{
             </li>
           ))}
         </ul>
+      )}
+
+      {item.horadricAffix && (
+        <div className="gear-horadric-box">
+          <div className="gear-horadric-label">✦ Afijo Horádrico</div>
+          <div className="gear-horadric-text">{item.horadricAffix.text}</div>
+        </div>
+      )}
+
+      {item.seasonalAffixes && item.seasonalAffixes.length > 0 && (
+        <div className="gear-seasonal-list">
+          {item.seasonalAffixes.map((sa, idx) => (
+            <div key={`seas-${sa.affix.nid}-${idx}`} className="gear-seasonal-box">
+              <span className="gear-seasonal-label">✦ {sa.label}: </span>
+              <span>{sa.affix.text}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {item.backupExplicits && item.backupExplicits.length > 0 && (
+        <div className="gear-backup-row" title="Estadísticas alternativas recomendadas por Maxroll">
+          <span>Alt: </span>
+          {item.backupExplicits.map((b) => b.name).join(' · ')}
+        </div>
       )}
 
       {item.sockets.length > 0 && (
@@ -149,13 +236,24 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
 }) => {
   const [variantIdx, setVariantIdx] = useState(0);
   const [section, setSection] = useState<DetailSection>('overview');
+  const [skillStepIdx, setSkillStepIdx] = useState(0);
+  const [paragonStepIdx, setParagonStepIdx] = useState(0);
 
   useEffect(() => {
     if (!data) return;
-    // Prefer "Endgame" variant by default if available, otherwise first
     const idx = data.variants.findIndex((v) => /endgame|ancestral/i.test(v.name));
     setVariantIdx(idx >= 0 ? idx : 0);
   }, [data?.slug]);
+
+  const activeVariant = data?.variants[variantIdx] || data?.variants[0] || null;
+
+  useEffect(() => {
+    if (!activeVariant) return;
+    const skSteps = activeVariant.skillTreeSteps || [];
+    setSkillStepIdx(skSteps.length > 0 ? skSteps.length - 1 : 0);
+    const pgSteps = activeVariant.paragonSteps || [];
+    setParagonStepIdx(pgSteps.length > 0 ? pgSteps.length - 1 : 0);
+  }, [variantIdx, data?.slug]);
 
   if (!data && loading) {
     return (
@@ -165,7 +263,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
           Cargando guía de {buildNameFallback} desde Maxroll.gg...
         </div>
         <div style={{ fontSize: 12.5 }}>
-          Descargando equipamiento, aspectos, habilidades y prioridades de estadísticas
+          Descargando equipamiento, árbol de habilidades, paragón, mercenarios y prioridades
         </div>
       </div>
     );
@@ -182,8 +280,18 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
     );
   }
 
-  const activeVariant = data.variants[variantIdx] || data.variants[0] || null;
   const classColor = CLASS_COLORS[data.classSlug] || '#e0a94c';
+  const skillTreeSteps = activeVariant?.skillTreeSteps || [];
+  const activeSkillStep = skillTreeSteps[skillStepIdx] || skillTreeSteps[skillTreeSteps.length - 1] || null;
+  const paragonSteps = activeVariant?.paragonSteps || [];
+  const activeParagonStep = paragonSteps[paragonStepIdx] || paragonSteps[paragonSteps.length - 1] || null;
+  const hasMercenary = Boolean(
+    activeVariant?.mercenary?.primary || activeVariant?.mercenary?.reinforcement
+  );
+  const hasSeasonal = Boolean(
+    (activeVariant?.seasonalMechanics && activeVariant.seasonalMechanics.length > 0) ||
+    (data.extraGuideSections && data.extraGuideSections.length > 0)
+  );
 
   return (
     <div>
@@ -256,13 +364,25 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
               className={`subnav-btn ${section === 'overview' ? 'active' : ''}`}
               onClick={() => setSection('overview')}
             >
-              <Swords size={14} /> Habilidades & Resumen
+              <Swords size={14} /> Habilidades & Árbol
             </button>
             <button
               className={`subnav-btn ${section === 'gear' ? 'active' : ''}`}
               onClick={() => setSection('gear')}
             >
               <Shield size={14} /> Equipo ({activeVariant.gear.length})
+            </button>
+            <button
+              className={`subnav-btn ${section === 'paragon' ? 'active' : ''}`}
+              onClick={() => setSection('paragon')}
+            >
+              <Hexagon size={14} /> Paragón {activeParagonStep ? `(${activeParagonStep.boards.length})` : ''}
+            </button>
+            <button
+              className={`subnav-btn ${section === 'mercenary_season' ? 'active' : ''}`}
+              onClick={() => setSection('mercenary_season')}
+            >
+              <Users size={14} /> Mercenarios & Temporada
             </button>
             <button
               className={`subnav-btn ${section === 'aspects_stats' ? 'active' : ''}`}
@@ -321,42 +441,134 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                 )}
               </div>
 
-              {activeVariant.enchants.length > 0 && (
+              {activeSkillStep && (
                 <div className="section-card">
-                  <div className="section-title">
-                    <Sparkles size={16} /> Mecánica de Clase / Encantamientos
-                  </div>
-                  <div className="skills-grid">
-                    {activeVariant.enchants.map((sk, idx) => (
-                      <div key={`ench-${sk.id}-${idx}`} className="skill-card">
-                        {sk.iconUrl && <img src={sk.iconUrl} alt={sk.name} className="skill-icon" loading="lazy" decoding="async" />}
-                        <div>
-                          <div className="skill-name">{sk.name}</div>
-                          {sk.description && <div className="skill-desc">{sk.description}</div>}
-                        </div>
+                  <div className="section-header-row">
+                    <div className="section-title" style={{ marginBottom: 0 }}>
+                      <Sparkles size={16} /> Árbol de Habilidades ({activeSkillStep.totalPoints} puntos)
+                    </div>
+                    {skillTreeSteps.length > 1 && (
+                      <div className="step-pills">
+                        {skillTreeSteps.map((st, idx) => (
+                          <button
+                            key={`${st.name}-${idx}`}
+                            className={`step-pill ${skillStepIdx === idx ? 'active' : ''}`}
+                            onClick={() => setSkillStepIdx(idx)}
+                          >
+                            {st.name}
+                          </button>
+                        ))}
                       </div>
-                    ))}
+                    )}
                   </div>
+
+                  {activeSkillStep.actives.length > 0 && (
+                    <div style={{ marginTop: 14 }}>
+                      <div className="subsection-label">Habilidades Activas y Mejoras ({activeSkillStep.actives.length})</div>
+                      <div className="skills-grid">
+                        {activeSkillStep.actives.map((node) => (
+                          <div key={node.id} className="skill-card" style={{ flexDirection: 'column', gap: 8 }}>
+                            <div style={{ display: 'flex', gap: 11 }}>
+                              {node.iconUrl ? (
+                                <img src={node.iconUrl} alt={node.name} className="skill-icon" loading="lazy" decoding="async" />
+                              ) : (
+                                <div className="skill-icon" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                  <Swords size={16} color="#e0a94c" />
+                                </div>
+                              )}
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <div className="skill-name">
+                                  {node.name}
+                                  <span className="rank-badge">
+                                    {node.ranks}{node.maxRanks ? `/${node.maxRanks}` : ''}
+                                  </span>
+                                </div>
+                                {node.category && <div className="skill-cat">{node.category}</div>}
+                                {node.description && <div className="skill-desc">{node.description}</div>}
+                              </div>
+                            </div>
+                            {node.upgrades && node.upgrades.length > 0 && (
+                              <div className="upgrade-list">
+                                {node.upgrades.map((up) => (
+                                  <div key={up.id} className="upgrade-chip" title={up.description}>
+                                    <span className="upgrade-name">
+                                      ✦ {up.name}{up.ranks > 1 ? ` (${up.ranks})` : ''}
+                                    </span>
+                                    {up.description && <span className="upgrade-desc">{up.description}</span>}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {activeSkillStep.passives.length > 0 && (
+                    <div style={{ marginTop: 16 }}>
+                      <div className="subsection-label">Habilidades Pasivas ({activeSkillStep.passives.length})</div>
+                      <div className="skills-grid">
+                        {activeSkillStep.passives.map((node) => (
+                          <div key={node.id} className="skill-card">
+                            {node.iconUrl ? (
+                              <img src={node.iconUrl} alt={node.name} className="skill-icon" loading="lazy" decoding="async" />
+                            ) : (
+                              <div className="skill-icon" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                <Sparkles size={16} color="#38bdf8" />
+                              </div>
+                            )}
+                            <div style={{ minWidth: 0 }}>
+                              <div className="skill-name">
+                                {node.name}
+                                <span className="rank-badge passive">
+                                  {node.ranks}{node.maxRanks ? `/${node.maxRanks}` : ''}
+                                </span>
+                              </div>
+                              {node.description && <div className="skill-desc">{node.description}</div>}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
-              {(activeVariant.mercenary.primary || activeVariant.mercenary.reinforcement) && (
+              {(activeVariant.enchants.length > 0 || (activeVariant.classMechanics && activeVariant.classMechanics.length > 0)) && (
                 <div className="section-card">
                   <div className="section-title">
-                    <User size={16} /> Mercenarios
+                    <Sparkles size={16} /> Mecánica de Clase
                   </div>
-                  <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 13.5 }}>
-                    {activeVariant.mercenary.primary && (
-                      <div className="meta-badge gold">
-                        Principal: <strong>{activeVariant.mercenary.primary}</strong>
+                  {activeVariant.enchants.length > 0 && (
+                    <div className="skills-grid" style={{ marginBottom: activeVariant.classMechanics?.length ? 14 : 0 }}>
+                      {activeVariant.enchants.map((sk, idx) => (
+                        <div key={`ench-${sk.id}-${idx}`} className="skill-card">
+                          {sk.iconUrl && <img src={sk.iconUrl} alt={sk.name} className="skill-icon" loading="lazy" decoding="async" />}
+                          <div>
+                            <div className="skill-name">{sk.name}</div>
+                            {sk.description && <div className="skill-desc">{sk.description}</div>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {activeVariant.classMechanics?.map((grp) => (
+                    <div key={grp.id} style={{ marginBottom: 10 }}>
+                      <div className="subsection-label">{grp.title}</div>
+                      <div className="skills-grid">
+                        {grp.entries.map((entry, idx) => (
+                          <div key={`${grp.id}-${idx}`} className="skill-card">
+                            {entry.iconUrl && <img src={entry.iconUrl} alt={entry.name} className="skill-icon" loading="lazy" decoding="async" />}
+                            <div>
+                              <div className="skill-name">{entry.name}</div>
+                              {entry.description && <div className="skill-desc">{entry.description}</div>}
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                    )}
-                    {activeVariant.mercenary.reinforcement && (
-                      <div className="meta-badge">
-                        Refuerzo: <strong>{activeVariant.mercenary.reinforcement}</strong>
-                      </div>
-                    )}
-                  </div>
+                    </div>
+                  ))}
                 </div>
               )}
 
@@ -402,6 +614,267 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                     {activeVariant.talisman.map((item) => (
                       <GearItemCard key={item.slotId} item={item} onFindFarmSource={onFindFarmSource} />
                     ))}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+
+          {section === 'paragon' && (
+            <>
+              {activeParagonStep ? (
+                <div className="section-card">
+                  <div className="section-header-row">
+                    <div>
+                      <div className="section-title" style={{ marginBottom: 4 }}>
+                        <Hexagon size={16} /> Tableros de Paragón — {activeVariant.name}
+                      </div>
+                      <div style={{ fontSize: 12.5, color: '#a8a2b5' }}>
+                        <strong>{activeParagonStep.boards.length}</strong> tableros · <strong>{activeParagonStep.totalPoints}</strong> puntos asignados
+                        <span className="paragon-legend">
+                          <span><i style={{ background: '#c084fc' }} />Glifo</span>
+                          <span><i style={{ background: '#f97316' }} />Legendario</span>
+                          <span><i style={{ background: '#facc15' }} />Raro</span>
+                          <span><i style={{ background: '#38bdf8' }} />Mágico</span>
+                        </span>
+                      </div>
+                    </div>
+                    {paragonSteps.length > 1 && (
+                      <div className="step-pills">
+                        {paragonSteps.map((st, idx) => (
+                          <button
+                            key={`${st.name}-${idx}`}
+                            className={`step-pill ${paragonStepIdx === idx ? 'active' : ''}`}
+                            onClick={() => setParagonStepIdx(idx)}
+                          >
+                            {st.name}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="paragon-boards-grid">
+                    {activeParagonStep.boards.map((board) => (
+                      <div key={`${board.id}-${board.order}`} className="paragon-board-card">
+                        <div className="paragon-board-top">
+                          <div>
+                            <div className="paragon-board-order">Tablero #{board.order} · {board.pointsSpent} pts</div>
+                            <div className="paragon-board-name">{board.name}</div>
+                          </div>
+                        </div>
+
+                        <div className="paragon-board-body">
+                          <ParagonMiniMap board={board} />
+
+                          <div className="paragon-board-info">
+                            {board.glyph && (
+                              <div className="paragon-glyph-box">
+                                <div className="paragon-glyph-head">
+                                  {board.glyph.iconUrl && (
+                                    <img
+                                      src={board.glyph.iconUrl}
+                                      alt={board.glyph.name}
+                                      className="paragon-glyph-icon"
+                                      loading="lazy"
+                                      decoding="async"
+                                    />
+                                  )}
+                                  <div>
+                                    <div className="paragon-glyph-name">
+                                      Glifo: {board.glyph.name}
+                                      <span className="rank-badge">Niv. {board.glyph.level}</span>
+                                    </div>
+                                  </div>
+                                </div>
+                                {board.glyph.effects.length > 0 && (
+                                  <ul className="paragon-effects-list">
+                                    {board.glyph.effects.slice(0, 3).map((eff, eIdx) => (
+                                      <li key={eIdx}>{eff}</li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </div>
+                            )}
+
+                            {board.legendaryNode && (
+                              <div className={`paragon-leg-box ${board.legendaryNode.allocated ? 'allocated' : ''}`}>
+                                <div className="paragon-leg-name">
+                                  ★ Nodo Legendario: {board.legendaryNode.name}
+                                  {!board.legendaryNode.allocated && (
+                                    <span style={{ fontSize: 11, color: '#706980', marginLeft: 6 }}>(No asignado)</span>
+                                  )}
+                                </div>
+                                {board.legendaryNode.description && (
+                                  <div className="paragon-leg-desc">{board.legendaryNode.description}</div>
+                                )}
+                              </div>
+                            )}
+
+                            {board.rareNodes.length > 0 && (
+                              <div className="paragon-rares-row">
+                                <span style={{ fontSize: 11, color: '#a8a2b5', fontWeight: 700 }}>Nodos raros:</span>
+                                {board.rareNodes.map((rn) => (
+                                  <span key={rn} className="paragon-rare-chip">{rn}</span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="section-card">
+                  <div className="section-title"><Hexagon size={16} /> Paragón</div>
+                  <div style={{ fontSize: 13, color: '#706980' }}>
+                    Esta variante no incluye configuración de tableros Paragón en el planner.
+                  </div>
+                </div>
+              )}
+
+              {activeVariant.notes.paragon && (
+                <div className="section-card">
+                  <div className="section-title"><BookOpen size={16} /> Notas de Paragón</div>
+                  <div className="prose-block">{activeVariant.notes.paragon}</div>
+                </div>
+              )}
+            </>
+          )}
+
+          {section === 'mercenary_season' && (
+            <>
+              {hasMercenary ? (
+                <div className="section-card">
+                  <div className="section-title">
+                    <Users size={16} /> Mercenarios — {activeVariant.name}
+                  </div>
+                  <div className="merc-grid">
+                    {activeVariant.mercenary.primary && (
+                      <div className="merc-panel">
+                        <div className="merc-role-label">MERCENARIO CONTRATADO</div>
+                        <div className="merc-name">{activeVariant.mercenary.primary}</div>
+                        {activeVariant.mercenary.primaryTree && activeVariant.mercenary.primaryTree.length > 0 ? (
+                          <div className="merc-skills-list">
+                            {activeVariant.mercenary.primaryTree.map((sk, idx) => (
+                              <div key={`${sk.id}-${idx}`} className="skill-card">
+                                {sk.iconUrl && (
+                                  <img src={sk.iconUrl} alt={sk.name} className="skill-icon" loading="lazy" decoding="async" />
+                                )}
+                                <div style={{ minWidth: 0 }}>
+                                  <div className="skill-name">{sk.name}</div>
+                                  {sk.category && <div className="skill-cat">{sk.category}</div>}
+                                  {sk.description && <div className="skill-desc">{sk.description}</div>}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div style={{ fontSize: 12.5, color: '#706980', marginTop: 8 }}>
+                            Sin árbol específico asignado en esta variante.
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {activeVariant.mercenary.reinforcement && (
+                      <div className="merc-panel">
+                        <div className="merc-role-label">REFUERZO</div>
+                        <div className="merc-name">{activeVariant.mercenary.reinforcement}</div>
+                        {activeVariant.mercenary.reinforcementTrigger && (
+                          <div className="meta-badge gold" style={{ marginTop: 8 }}>
+                            Activación: <strong>{activeVariant.mercenary.reinforcementTrigger}</strong>
+                          </div>
+                        )}
+                        {activeVariant.mercenary.reinforcementSkill && (
+                          <div className="skill-card" style={{ marginTop: 10 }}>
+                            {activeVariant.mercenary.reinforcementSkill.iconUrl && (
+                              <img
+                                src={activeVariant.mercenary.reinforcementSkill.iconUrl}
+                                alt={activeVariant.mercenary.reinforcementSkill.name}
+                                className="skill-icon"
+                                loading="lazy"
+                                decoding="async"
+                              />
+                            )}
+                            <div style={{ minWidth: 0 }}>
+                              <div className="skill-name">{activeVariant.mercenary.reinforcementSkill.name}</div>
+                              {activeVariant.mercenary.reinforcementSkill.description && (
+                                <div className="skill-desc">{activeVariant.mercenary.reinforcementSkill.description}</div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="section-card">
+                  <div className="section-title"><Users size={16} /> Mercenarios</div>
+                  <div style={{ fontSize: 13, color: '#706980' }}>
+                    Sin mercenarios configurados en esta variante.
+                  </div>
+                </div>
+              )}
+
+              {activeVariant.seasonalMechanics && activeVariant.seasonalMechanics.length > 0 && (
+                <div className="section-card">
+                  <div className="section-title">
+                    <Flame size={16} /> Mecánicas de Temporada y Planes de Guerra ({activeVariant.seasonalMechanics.length})
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    {activeVariant.seasonalMechanics.map((grp) => (
+                      <div key={grp.id}>
+                        <div className="subsection-label">
+                          {grp.subtitle ? `${grp.subtitle} · ` : ''}{grp.title}
+                        </div>
+                        <div className="skills-grid">
+                          {grp.entries.map((entry, idx) => (
+                            <div key={`${grp.id}-${idx}`} className="skill-card">
+                              {entry.iconUrl && (
+                                <img src={entry.iconUrl} alt={entry.name} className="skill-icon" loading="lazy" decoding="async" />
+                              )}
+                              <div style={{ minWidth: 0 }}>
+                                <div className="skill-name">
+                                  {entry.name}
+                                  {entry.ranks && entry.ranks > 1 ? (
+                                    <span className="rank-badge">×{entry.ranks}</span>
+                                  ) : null}
+                                </div>
+                                {entry.description && <div className="skill-desc">{entry.description}</div>}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {data.extraGuideSections && data.extraGuideSections.length > 0 && (
+                <>
+                  {data.translatingNotes && (
+                    <div className="translating-banner">
+                      <Loader2 size={14} className="spin" color="#e0a94c" />
+                      <span>Traduciendo secciones de temporada al español en segundo plano...</span>
+                    </div>
+                  )}
+                  {data.extraGuideSections.map((sec, idx) => (
+                    <div key={`extra-${idx}`} className="section-card">
+                      <div className="section-title"><Flame size={16} /> {sec.heading}</div>
+                      <div className="prose-block">{sec.text}</div>
+                    </div>
+                  ))}
+                </>
+              )}
+
+              {!hasSeasonal && !hasMercenary && (
+                <div className="section-card">
+                  <div style={{ fontSize: 13, color: '#706980' }}>
+                    Esta guía no define mecánicas de temporada adicionales en el planner.
                   </div>
                 </div>
               )}

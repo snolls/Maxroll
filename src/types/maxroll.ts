@@ -91,6 +91,7 @@ export interface ResolvedAffix {
   name: string;
   text: string;
   isGreater?: boolean;
+  masterworkCrits?: number;
   priority?: number;
 }
 
@@ -120,10 +121,14 @@ export interface ResolvedGearItem {
   setName?: string;
   rarity: 'mythic' | 'unique' | 'set' | 'legendary' | 'rare';
   power: number;
+  quality?: number;
   iconUrl: string | null;
   aspect: ResolvedAspect | null;
   explicits: ResolvedAffix[];
+  backupExplicits?: ResolvedAffix[];
   tempered: ResolvedAffix[];
+  horadricAffix?: ResolvedAffix;
+  seasonalAffixes?: { label: string; affix: ResolvedAffix }[];
   sockets: ResolvedSocketItem[];
   farmSources?: string[];
 }
@@ -134,19 +139,104 @@ export interface ResolvedStatPriority {
   slots: string[];
 }
 
+export interface ResolvedSkillUpgrade {
+  id: string;
+  name: string;
+  description: string;
+  ranks: number;
+}
+
+export interface ResolvedSkillTreeNode {
+  id: string;
+  name: string;
+  kind: 'active' | 'passive';
+  ranks: number;
+  maxRanks?: number;
+  category?: string;
+  description: string;
+  iconUrl: string | null;
+  upgrades?: ResolvedSkillUpgrade[];
+}
+
+export interface ResolvedSkillTreeStep {
+  name: string;
+  totalPoints: number;
+  actives: ResolvedSkillTreeNode[];
+  passives: ResolvedSkillTreeNode[];
+}
+
+export interface ResolvedParagonBoardCell {
+  x: number;
+  y: number;
+  kind: 'normal' | 'magic' | 'rare' | 'legendary' | 'socket' | 'gate';
+  active: boolean;
+}
+
+export interface ResolvedParagonBoard {
+  id: string;
+  order: number;
+  name: string;
+  rotation: number;
+  pointsSpent: number;
+  glyph?: {
+    id: string;
+    name: string;
+    level: number;
+    iconUrl: string | null;
+    effects: string[];
+  };
+  legendaryNode?: {
+    name: string;
+    description: string;
+    allocated: boolean;
+  };
+  rareNodes: string[];
+  gridWidth: number;
+  cells: ResolvedParagonBoardCell[];
+}
+
+export interface ResolvedParagonStep {
+  name: string;
+  totalPoints: number;
+  boards: ResolvedParagonBoard[];
+}
+
+export interface ResolvedMechanicEntry {
+  name: string;
+  description: string;
+  ranks?: number;
+  iconUrl?: string | null;
+}
+
+export interface ResolvedMechanicGroup {
+  id: string;
+  title: string;
+  subtitle?: string;
+  entries: ResolvedMechanicEntry[];
+}
+
 export interface BuildVariantData {
   name: string;
   level: number;
   skillBar: ResolvedSkill[];
   enchants: ResolvedSkill[];
+  skillTreeSteps?: ResolvedSkillTreeStep[];
+  paragonSteps?: ResolvedParagonStep[];
   gear: ResolvedGearItem[];
   talisman: ResolvedGearItem[];
   aspectsSummary: { slotName: string; aspect: ResolvedAspect }[];
   statPriorities: ResolvedStatPriority[];
   mercenary: {
     primary?: string;
+    primaryId?: string;
+    primaryTree?: ResolvedSkill[];
     reinforcement?: string;
+    reinforcementId?: string;
+    reinforcementSkill?: ResolvedSkill;
+    reinforcementTrigger?: string;
   };
+  classMechanics?: ResolvedMechanicGroup[];
+  seasonalMechanics?: ResolvedMechanicGroup[];
   notes: {
     equipment: string;
     skills: string;
@@ -169,6 +259,7 @@ export interface BuildDetailData {
   introText: string;
   summaryText: string;
   variants: BuildVariantData[];
+  extraGuideSections?: { heading: string; text: string }[];
   fallbackSections: { heading: string; text: string }[];
   changelog: ChangelogEntry[];
   contentHash: string;

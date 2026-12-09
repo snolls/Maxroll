@@ -8,9 +8,16 @@ interface RawGameData {
   oldAffixes?: Record<string, any>;
   items?: Record<string, any>;
   skills?: Record<string, any>;
+  skillTrees?: Record<string, any>;
+  skillTreeRewards?: Record<string, any>;
+  paragonBoards?: Record<string, any>;
+  paragonNodes?: Record<string, any>;
+  paragonGlyphs?: Record<string, any>;
+  paragonGlyphAffixes?: Record<string, any>;
   attributes?: Record<string, any>;
   classes?: Record<string, any>;
   mercenaries?: Record<string, any>;
+  warPlans?: any[];
   itemTypes?: Record<string, any>;
   skillCategories?: Record<string, any>;
   skillTags?: Record<string, any>;
@@ -24,6 +31,7 @@ interface RawStringsData {
   skills?: Record<string, any>;
   classes?: Record<string, any>;
   mercenaries?: Record<string, any>;
+  warPlans?: any[];
   attributeDescriptions?: Record<string, string>;
   itemTypes?: Record<string, any>;
   skillCategories?: Record<string, string[]>;
@@ -31,7 +39,9 @@ interface RawStringsData {
   itemRequirements?: Record<string, { name?: string; text?: string }>;
   itemSets?: Record<string, { name?: string }>;
   paragonGlyphs?: Record<string, { name?: string; desc?: string }>;
+  paragonGlyphAffixes?: Record<string, { desc?: string }>;
   paragonBoards?: Record<string, { name?: string }>;
+  paragonNodes?: Record<string, { name?: string; desc?: string }>;
   uiStrings?: Record<string, Record<string, string>>;
 }
 
@@ -50,6 +60,7 @@ export interface ResolvedAffix {
   name: string;
   text: string;
   isGreater?: boolean;
+  masterworkCrits?: number;
   priority?: number;
 }
 
@@ -79,10 +90,14 @@ export interface ResolvedGearItem {
   setName?: string;
   rarity: 'mythic' | 'unique' | 'set' | 'legendary' | 'rare';
   power: number;
+  quality?: number;
   iconUrl: string | null;
   aspect: ResolvedAspect | null;
   explicits: ResolvedAffix[];
+  backupExplicits?: ResolvedAffix[];
   tempered: ResolvedAffix[];
+  horadricAffix?: ResolvedAffix;
+  seasonalAffixes?: { label: string; affix: ResolvedAffix }[];
   sockets: ResolvedSocketItem[];
   farmSources?: string[];
 }
@@ -93,19 +108,104 @@ export interface ResolvedStatPriority {
   slots: string[];
 }
 
+export interface ResolvedSkillUpgrade {
+  id: string;
+  name: string;
+  description: string;
+  ranks: number;
+}
+
+export interface ResolvedSkillTreeNode {
+  id: string;
+  name: string;
+  kind: 'active' | 'passive';
+  ranks: number;
+  maxRanks?: number;
+  category?: string;
+  description: string;
+  iconUrl: string | null;
+  upgrades?: ResolvedSkillUpgrade[];
+}
+
+export interface ResolvedSkillTreeStep {
+  name: string;
+  totalPoints: number;
+  actives: ResolvedSkillTreeNode[];
+  passives: ResolvedSkillTreeNode[];
+}
+
+export interface ResolvedParagonBoardCell {
+  x: number;
+  y: number;
+  kind: 'normal' | 'magic' | 'rare' | 'legendary' | 'socket' | 'gate';
+  active: boolean;
+}
+
+export interface ResolvedParagonBoard {
+  id: string;
+  order: number;
+  name: string;
+  rotation: number;
+  pointsSpent: number;
+  glyph?: {
+    id: string;
+    name: string;
+    level: number;
+    iconUrl: string | null;
+    effects: string[];
+  };
+  legendaryNode?: {
+    name: string;
+    description: string;
+    allocated: boolean;
+  };
+  rareNodes: string[];
+  gridWidth: number;
+  cells: ResolvedParagonBoardCell[];
+}
+
+export interface ResolvedParagonStep {
+  name: string;
+  totalPoints: number;
+  boards: ResolvedParagonBoard[];
+}
+
+export interface ResolvedMechanicEntry {
+  name: string;
+  description: string;
+  ranks?: number;
+  iconUrl?: string | null;
+}
+
+export interface ResolvedMechanicGroup {
+  id: string;
+  title: string;
+  subtitle?: string;
+  entries: ResolvedMechanicEntry[];
+}
+
 export interface BuildVariantData {
   name: string;
   level: number;
   skillBar: ResolvedSkill[];
   enchants: ResolvedSkill[];
+  skillTreeSteps?: ResolvedSkillTreeStep[];
+  paragonSteps?: ResolvedParagonStep[];
   gear: ResolvedGearItem[];
   talisman: ResolvedGearItem[];
   aspectsSummary: { slotName: string; aspect: ResolvedAspect }[];
   statPriorities: ResolvedStatPriority[];
   mercenary: {
     primary?: string;
+    primaryId?: string;
+    primaryTree?: ResolvedSkill[];
     reinforcement?: string;
+    reinforcementId?: string;
+    reinforcementSkill?: ResolvedSkill;
+    reinforcementTrigger?: string;
   };
+  classMechanics?: ResolvedMechanicGroup[];
+  seasonalMechanics?: ResolvedMechanicGroup[];
   notes: {
     equipment: string;
     skills: string;
@@ -178,8 +278,76 @@ function slimCoreGameData(raw: RawGameData): RawGameData {
     if (firstIcon) entry.icons = [firstIcon];
     if (typeof v.category === 'number') entry.category = v.category;
     if (typeof v.class === 'number') entry.class = v.class;
+    if (Array.isArray(v.mods) && v.mods.length > 0) {
+      entry.mods = v.mods.map((m: any) => ({ id: m?.id }));
+    }
     slimSkills[k] = entry;
   }
+
+  const slimSkillTrees: Record<string, any> = {};
+  for (const [treeKey, treeVal] of Object.entries(raw.skillTrees || {})) {
+    if (!treeVal || typeof treeVal !== 'object') continue;
+    const rawNodes = treeVal.nodes || {};
+    const nodeMap: Record<string, { rewardId?: string; root?: number }> = {};
+    for (const n of Object.values(rawNodes) as any[]) {
+      if (!n || typeof n !== 'object' || n.id === undefined) continue;
+      if (!n.rewardId) continue;
+      nodeMap[String(n.id)] = { rewardId: n.rewardId };
+    }
+    slimSkillTrees[treeKey] = { nodes: nodeMap };
+  }
+
+  const slimSkillTreeRewards: Record<string, any> = {};
+  for (const [rk, rv] of Object.entries(raw.skillTreeRewards || {})) {
+    if (!rv || typeof rv !== 'object') continue;
+    const entry: Record<string, any> = { type: rv.type, power: rv.power };
+    if (typeof rv.ranks === 'number') entry.ranks = rv.ranks;
+    if (rv.mod !== undefined) entry.mod = rv.mod;
+    slimSkillTreeRewards[rk] = entry;
+  }
+
+  const slimParagonBoards: Record<string, any> = {};
+  for (const [bk, bv] of Object.entries(raw.paragonBoards || {})) {
+    if (!bv || typeof bv !== 'object') continue;
+    slimParagonBoards[bk] = { width: bv.width || 21, nodes: bv.nodes };
+  }
+
+  const slimParagonNodes: Record<string, any> = {};
+  for (const [nk, nv] of Object.entries(raw.paragonNodes || {})) {
+    if (!nv || typeof nv !== 'object') continue;
+    const entry: Record<string, any> = { rarity: nv.rarity };
+    if (nv.power) entry.power = nv.power;
+    slimParagonNodes[nk] = entry;
+  }
+
+  const slimParagonGlyphs: Record<string, any> = {};
+  for (const [gk, gv] of Object.entries(raw.paragonGlyphs || {})) {
+    if (!gv || typeof gv !== 'object') continue;
+    const firstIcon = Array.isArray(gv.icon) ? gv.icon.find((n: number) => n > 0) : undefined;
+    const entry: Record<string, any> = {};
+    if (firstIcon) entry.icon = [firstIcon];
+    if (Array.isArray(gv.affixes)) entry.affixes = gv.affixes;
+    slimParagonGlyphs[gk] = entry;
+  }
+
+  const slimClasses: Record<string, any> = {};
+  for (const [ck, cv] of Object.entries(raw.classes || {})) {
+    if (!cv || typeof cv !== 'object') continue;
+    const entry: Record<string, any> = { name: cv.name };
+    if (cv.tree) entry.tree = cv.tree;
+    if (Array.isArray(cv.paladinOaths)) entry.paladinOaths = cv.paladinOaths;
+    slimClasses[ck] = entry;
+  }
+
+  const slimMercenaries: Record<string, any> = {};
+  for (const [mk, mv] of Object.entries(raw.mercenaries || {})) {
+    if (!mv || typeof mv !== 'object') continue;
+    slimMercenaries[mk] = { tree: mv.tree, skills: mv.skills };
+  }
+
+  const slimWarPlans = Array.isArray(raw.warPlans)
+    ? raw.warPlans.map((w: any) => ({ icon: w?.icon, tree: w?.tree }))
+    : undefined;
 
   const slimSkillTags: Record<string, any> = {};
   for (const k of Object.keys(raw.skillTags || {})) {
@@ -192,13 +360,21 @@ function slimCoreGameData(raw: RawGameData): RawGameData {
     oldAffixes: slimAffixMap(raw.oldAffixes),
     items: slimItems,
     skills: slimSkills,
+    skillTrees: slimSkillTrees,
+    skillTreeRewards: slimSkillTreeRewards,
+    paragonBoards: slimParagonBoards,
+    paragonNodes: slimParagonNodes,
+    paragonGlyphs: slimParagonGlyphs,
+    classes: slimClasses,
+    mercenaries: slimMercenaries,
+    warPlans: slimWarPlans,
     attributes: raw.attributes,
     skillTags: slimSkillTags,
   };
 }
 
 /**
- * Strip unused sections from data.<lang>.json (~3.8 MB -> ~2.1 MB) for faster load & lower RAM.
+ * Strip unused sections from data.<lang>.json (~3.8 MB -> ~2.2 MB) for faster load & lower RAM.
  */
 function slimStringsData(raw: RawStringsData): RawStringsData {
   const slimSkills: Record<string, any> = {};
@@ -207,6 +383,9 @@ function slimStringsData(raw: RawStringsData): RawStringsData {
     const entry: Record<string, any> = {};
     if (v.name) entry.name = v.name;
     if (v.desc) entry.desc = v.desc;
+    if (Array.isArray(v.mods) && v.mods.length > 0) {
+      entry.mods = v.mods.map((m: any) => ({ name: m?.name, desc: m?.desc }));
+    }
     slimSkills[k] = entry;
   }
 
@@ -231,7 +410,9 @@ function slimStringsData(raw: RawStringsData): RawStringsData {
     affixes: raw.affixes,
     items: slimItems,
     skills: slimSkills,
+    classes: raw.classes,
     mercenaries: raw.mercenaries,
+    warPlans: raw.warPlans,
     attributeDescriptions: raw.attributeDescriptions,
     itemTypes: raw.itemTypes,
     skillCategories: raw.skillCategories,
@@ -239,7 +420,9 @@ function slimStringsData(raw: RawStringsData): RawStringsData {
     itemRequirements: raw.itemRequirements,
     itemSets: raw.itemSets,
     paragonGlyphs: raw.paragonGlyphs,
+    paragonGlyphAffixes: raw.paragonGlyphAffixes,
     paragonBoards: raw.paragonBoards,
+    paragonNodes: raw.paragonNodes,
     uiStrings: raw.uiStrings,
   };
 }
@@ -707,6 +890,18 @@ export function cleanBlizzardMarkup(raw: string, valuesOrCtx?: number[] | Markup
       return formatBlizzNumber(val, fmt);
     }
 
+    // Fallback: replace single-function Blizzard stat call (e.g. Multiplicative_Damage_Percent_Bonus_Per_Skill_Tag(-123)*100)
+    // with values[0] when available (used by Horadric/Set affixes)
+    if (values.length > 0 && typeof values[0] === 'number' && !Number.isNaN(values[0])) {
+      const simplified = expr.replace(/[A-Za-z_][A-Za-z0-9_]*\([^()]*\)/g, 'value');
+      if (simplified !== expr) {
+        const subVal = evalArithmeticExpr(simplified, vars);
+        if (subVal !== null) {
+          return formatBlizzNumber(subVal, fmt);
+        }
+      }
+    }
+
     // Fallback: if expression contains Affix_Flat_Value_N or Affix_Value_N anywhere, extract it
     const flatM = expr.match(/Affix_Flat_Value_(\d+)/i);
     if (flatM) {
@@ -721,7 +916,7 @@ export function cleanBlizzardMarkup(raw: string, valuesOrCtx?: number[] | Markup
 
     // If it was a complex live-stat formula (e.g. Skill_Rank_Bonus(N) or Power_Duration_Bonus_Pct(N)),
     // avoid dumping ugly internal variable names into the UI.
-    if (pipeIdx >= 0 || /[A-Z_]{3,}\(/.test(expr) || /Affix|Static_Value|Power_|Skill_|Resource_|Hitpoints_/i.test(expr)) {
+    if (pipeIdx >= 0 || /[A-Z_]{3,}\(/.test(expr) || /Affix|Static_Value|Power_|Skill_|Resource_|Hitpoints_|GlyphAffixScalar|Table\(|sLevel/i.test(expr)) {
       return fmt.includes('%') ? '#%' : '#';
     }
 
@@ -740,6 +935,7 @@ export function cleanBlizzardMarkup(raw: string, valuesOrCtx?: number[] | Markup
   text = text.replace(/\[(?:ms|fs|mp|fp|ns|np|p)\]/gi, '');
 
   // Strip remaining Blizzard color/style/icon tags
+  text = text.replace(/\{icon:arrow[^}]*\}/gi, '→ ');
   text = text.replace(/\{icon:[^}]+\}/g, '• ');
   text = text.replace(/\{\/?c(?::[A-Fa-f0-9]+)?\}/g, '');
   text = text.replace(/\{s\d+\}/g, '#');
@@ -947,7 +1143,7 @@ export class D4GameDatabase {
   }
 
   private async loadCoreData(forceRefresh: boolean): Promise<void> {
-    const cacheKey = 'data_min_slim_v1';
+    const cacheKey = 'data_min_slim_v2';
     const age = Date.now() - this.cache.getMtimeMs('gamedb', cacheKey);
     const cached = this.cache.readJson<RawGameData>('gamedb', cacheKey);
 
@@ -975,7 +1171,7 @@ export class D4GameDatabase {
   }
 
   private async loadStrings(lang: GameLanguage, forceRefresh: boolean): Promise<void> {
-    const cacheKey = `strings_slim_v1_${lang}`;
+    const cacheKey = `strings_slim_v2_${lang}`;
     const age = Date.now() - this.cache.getMtimeMs('gamedb', cacheKey);
     const cached = this.cache.readJson<RawStringsData>('gamedb', cacheKey);
 
@@ -1223,7 +1419,7 @@ export class D4GameDatabase {
   }
 
   resolveAffix(
-    entry: { nid: number; values?: number[]; upgrade?: number; uniquePriority?: number },
+    entry: { nid: number; values?: number[]; greater?: boolean; upgrade?: number; uniquePriority?: number },
     lang: GameLanguage,
     isMythic = false
   ): ResolvedAffix {
@@ -1231,7 +1427,9 @@ export class D4GameDatabase {
     const attrDescLower = this.attrDescLowerByLang.get(lang);
     const found = this.affixByNid.get(entry.nid);
     const values = entry.values || [];
-    const isGreater = typeof entry.upgrade === 'number' && entry.upgrade >= 0;
+    // Only mark Greater Affix (★) when Maxroll explicitly flags greater: true (upgrade is Masterwork crits!)
+    const isGreater = Boolean(entry.greater);
+    const masterworkCrits = typeof entry.upgrade === 'number' && entry.upgrade > 0 ? entry.upgrade : 0;
 
     if (!found) {
       return {
@@ -1240,6 +1438,7 @@ export class D4GameDatabase {
         name: `Afijo #${entry.nid}`,
         text: values.length ? `Afijo #${entry.nid}: ${values.join(', ')}` : `Afijo #${entry.nid}`,
         isGreater,
+        masterworkCrits,
         priority: entry.uniquePriority,
       };
     }
@@ -1257,6 +1456,7 @@ export class D4GameDatabase {
         name: label.replace(/^(?:of|de|del)\s+/i, ''),
         text: cleaned,
         isGreater,
+        masterworkCrits,
         priority: entry.uniquePriority,
       };
     }
@@ -1308,6 +1508,7 @@ export class D4GameDatabase {
       name: displayName,
       text,
       isGreater,
+      masterworkCrits,
       priority: entry.uniquePriority,
     };
   }
@@ -1481,16 +1682,19 @@ export class D4GameDatabase {
       displayName = cleanGenderTags(rawGear.name || strDbItem?.name || baseType || humanizeKey(itemId));
     }
 
-    // Resolve explicits & tempered
+    // Resolve explicits, transfiguration/sanctified, horadric & tempered
     const rawExplicits: any[] = Array.isArray(rawGear.explicits) ? rawGear.explicits : [];
-    const explicits: ResolvedAffix[] = [];
+    const allExplicits: ResolvedAffix[] = [];
+    const seasonalAffixes: { label: string; affix: ResolvedAffix }[] = [];
     let aspect: ResolvedAspect | null = aspectsArr[0] || null;
 
     for (const e of rawExplicits) {
+      if (!e || typeof e.nid !== 'number') continue;
       const resolved = this.resolveAffix(e, lang, isMythic);
-      // On Unique / Mythic items (including Talisman Unique Charms), the unique power often sits in explicits with a full desc
       const foundAff = this.affixByNid.get(e.nid);
-      const hasFullDesc = Boolean(foundAff && strings?.affixes?.[foundAff.key]?.desc);
+      const affKey = foundAff?.key || '';
+      const hasFullDesc = Boolean(foundAff && strings?.affixes?.[affKey]?.desc);
+
       if (!aspect && (rarity === 'unique' || rarity === 'mythic') && hasFullDesc) {
         aspect = {
           nid: e.nid,
@@ -1499,10 +1703,24 @@ export class D4GameDatabase {
           description: resolved.text,
           iconUrl: null,
         };
+      } else if (/Transfiguration|Sanctif/i.test(affKey)) {
+        seasonalAffixes.push({
+          label: lang === 'eses' ? 'Transfiguración' : 'Transfiguration',
+          affix: resolved,
+        });
       } else {
-        explicits.push(resolved);
+        allExplicits.push(resolved);
       }
     }
+
+    // Maxroll planner items store up to 4 active affixes; extra entries beyond 4 on normal gear
+    // are backup priority alternatives for the Stat Priority view. Keep card clean like Maxroll!
+    const isTalismanSlot = TALISMAN_SLOTS.includes(slotId);
+    const maxPrimaryExplicits = isTalismanSlot ? 6 : 4;
+    const explicits = allExplicits.slice(0, maxPrimaryExplicits);
+    const backupExplicits = allExplicits.length > maxPrimaryExplicits
+      ? allExplicits.slice(maxPrimaryExplicits)
+      : undefined;
 
     // Fallback unique power directly from DB item definition
     if (!aspect && (rarity === 'unique' || rarity === 'mythic')) {
@@ -1525,8 +1743,32 @@ export class D4GameDatabase {
     }
 
     const tempered: ResolvedAffix[] = Array.isArray(rawGear.tempered)
-      ? rawGear.tempered.map((e: any) => this.resolveAffix(e, lang, isMythic))
+      ? rawGear.tempered.filter((e: any) => e && typeof e.nid === 'number').map((e: any) => this.resolveAffix(e, lang, isMythic))
       : [];
+
+    // Season 16 Horadric affix (rawGear.horadric)
+    let horadricAffix: ResolvedAffix | undefined;
+    if (rawGear.horadric && typeof rawGear.horadric.nid === 'number') {
+      horadricAffix = this.resolveAffix(rawGear.horadric, lang, isMythic);
+    }
+
+    // Future-proof auto-detection: scan ANY unknown property on rawGear that carries affix { nid, values }
+    const knownItemKeys = new Set([
+      'id', 'power', 'upgrade', 'name', 'explicits', 'tempered', 'implicits',
+      'aspects', 'sockets', 'mythic', 'horadric', 'values', 'quality',
+    ]);
+    for (const [propKey, propVal] of Object.entries(rawGear)) {
+      if (knownItemKeys.has(propKey) || !propVal || typeof propVal !== 'object') continue;
+      const list = Array.isArray(propVal) ? propVal : [propVal];
+      for (const entry of list) {
+        if (entry && typeof entry === 'object' && typeof (entry as any).nid === 'number') {
+          seasonalAffixes.push({
+            label: humanizeKey(propKey),
+            affix: this.resolveAffix(entry as any, lang, isMythic),
+          });
+        }
+      }
+    }
 
     const sockets: ResolvedSocketItem[] = Array.isArray(rawGear.sockets)
       ? rawGear.sockets.filter(Boolean).map((sid: string) => this.resolveSocket(sid, lang))
@@ -1549,13 +1791,569 @@ export class D4GameDatabase {
       setName: setName || undefined,
       rarity,
       power: rawGear.power || 0,
+      quality: typeof rawGear.upgrade === 'number' && rawGear.upgrade > 0 ? rawGear.upgrade : undefined,
       iconUrl: iconUrl(rawDbItem?.image),
       aspect,
       explicits,
+      backupExplicits,
       tempered,
+      horadricAffix,
+      seasonalAffixes: seasonalAffixes.length > 0 ? seasonalAffixes : undefined,
       sockets,
       farmSources,
     };
+  }
+
+  private findClassTreeKey(classRef?: string | number): string | null {
+    const trees = this.rawData?.skillTrees;
+    if (!trees || classRef === undefined || classRef === null) return null;
+
+    // 1. Direct numeric class index lookup (e.g. 6 -> classes["6"].tree === "Paladin_NEW")
+    const byIdx = this.rawData?.classes?.[String(classRef)];
+    if (byIdx?.tree && trees[byIdx.tree]) {
+      return byIdx.tree;
+    }
+
+    const slug = String(classRef).toLowerCase();
+    // 2. Check classes metadata by name
+    for (const cls of Object.values(this.rawData?.classes || {}) as any[]) {
+      if (cls?.name && String(cls.name).toLowerCase() === slug && cls.tree && trees[cls.tree]) {
+        return cls.tree;
+      }
+    }
+    // 3. Prefix fallback (e.g. Sorcerer, Barbarian, Warlock, Paladin_NEW)
+    const keys = Object.keys(trees);
+    const exact = keys.find((k) => k.toLowerCase() === slug);
+    if (exact) return exact;
+    const prefixed = keys.find((k) => k.toLowerCase().startsWith(`${slug}_`));
+    return prefixed || null;
+  }
+
+  private resolveTreeNodeIds(treeKey: string, nodeIds: number[], lang: GameLanguage): {
+    actives: ResolvedSkillTreeNode[];
+    passives: ResolvedSkillTreeNode[];
+    rankByPower: Map<string, number>;
+  } {
+    const strings = this.stringsByLang.get(lang);
+    const treeNodes = this.rawData?.skillTrees?.[treeKey]?.nodes || {};
+    const rewards = this.rawData?.skillTreeRewards || {};
+
+    // Count occurrences of each node ID -> allocated ranks
+    const countByNodeId = new Map<number, number>();
+    for (const nid of nodeIds) {
+      if (typeof nid !== 'number') continue;
+      countByNodeId.set(nid, (countByNodeId.get(nid) || 0) + 1);
+    }
+
+    const activeMap = new Map<string, ResolvedSkillTreeNode>();
+    const passiveMap = new Map<string, ResolvedSkillTreeNode>();
+    const rankByPower = new Map<string, number>();
+    const pendingUpgrades: { power: string; modId: number; ranks: number; rewardId: string }[] = [];
+
+    for (const [nid, count] of countByNodeId.entries()) {
+      const nodeDef = treeNodes[String(nid)];
+      const rewardId: string | undefined = nodeDef?.rewardId;
+      if (!rewardId) continue;
+      const rew = rewards[rewardId];
+      if (!rew || !rew.power) continue;
+
+      if (rew.type === 1 && rew.mod !== undefined) {
+        pendingUpgrades.push({ power: rew.power, modId: rew.mod, ranks: count, rewardId });
+        continue;
+      }
+
+      const resolved = this.resolveSkill(rew.power, lang, count);
+      rankByPower.set(rew.power, (rankByPower.get(rew.power) || 0) + count);
+
+      if (rew.type === 0) {
+        const existing = activeMap.get(rew.power);
+        if (existing) {
+          existing.ranks += count;
+        } else {
+          activeMap.set(rew.power, {
+            id: rew.power,
+            name: resolved.name,
+            kind: 'active',
+            ranks: count,
+            maxRanks: typeof rew.ranks === 'number' ? rew.ranks : undefined,
+            category: resolved.category,
+            description: resolved.description,
+            iconUrl: resolved.iconUrl,
+            upgrades: [],
+          });
+        }
+      } else {
+        const existing = passiveMap.get(rew.power);
+        if (existing) {
+          existing.ranks += count;
+        } else {
+          passiveMap.set(rew.power, {
+            id: rew.power,
+            name: resolved.name,
+            kind: 'passive',
+            ranks: count,
+            maxRanks: typeof rew.ranks === 'number' ? rew.ranks : undefined,
+            category: resolved.category,
+            description: resolved.description,
+            iconUrl: resolved.iconUrl,
+          });
+        }
+      }
+    }
+
+    // Attach skill upgrades/modifiers to their parent active skill
+    for (const up of pendingUpgrades) {
+      const rawSk = this.rawData?.skills?.[up.power];
+      const strSk = strings?.skills?.[up.power];
+      let modName = humanizeKey(up.rewardId);
+      let modDesc = '';
+      if (Array.isArray(rawSk?.mods) && Array.isArray(strSk?.mods)) {
+        const idx = rawSk.mods.findIndex((m: any) => m && m.id === up.modId);
+        if (idx >= 0 && strSk.mods[idx]) {
+          modName = cleanGenderTags(strSk.mods[idx].name) || modName;
+          modDesc = cleanBlizzardMarkup(strSk.mods[idx].desc || '', { lang });
+        }
+      }
+
+      let parent = activeMap.get(up.power);
+      if (!parent) {
+        const resSk = this.resolveSkill(up.power, lang, 1);
+        parent = {
+          id: up.power,
+          name: resSk.name,
+          kind: 'active',
+          ranks: rankByPower.get(up.power) || 1,
+          category: resSk.category,
+          description: resSk.description,
+          iconUrl: resSk.iconUrl,
+          upgrades: [],
+        };
+        activeMap.set(up.power, parent);
+      }
+      parent.upgrades = parent.upgrades || [];
+      parent.upgrades.push({
+        id: `${up.power}_${up.modId}`,
+        name: modName,
+        description: modDesc,
+        ranks: up.ranks,
+      });
+    }
+
+    return {
+      actives: [...activeMap.values()].sort((a, b) => b.ranks - a.ranks),
+      passives: [...passiveMap.values()].sort((a, b) => b.ranks - a.ranks),
+      rankByPower,
+    };
+  }
+
+  private resolveSkillTreeSteps(
+    profile: any,
+    lang: GameLanguage
+  ): { steps: ResolvedSkillTreeStep[]; latestRankMap: Map<string, number> } {
+    const st = profile.skillTree;
+    const latestRankMap = new Map<string, number>();
+    if (!st || typeof st !== 'object') return { steps: [], latestRankMap };
+
+    // Legacy format: Record<skillKey, number>
+    if (!Array.isArray(st.steps)) {
+      const actives: ResolvedSkillTreeNode[] = [];
+      const passives: ResolvedSkillTreeNode[] = [];
+      let total = 0;
+      for (const [k, v] of Object.entries(st)) {
+        if (typeof v !== 'number' || v <= 0) continue;
+        total += v;
+        latestRankMap.set(k, v);
+        const res = this.resolveSkill(k, lang, v);
+        const isPassive = /passive/i.test(k) || /pasiva/i.test(res.category);
+        (isPassive ? passives : actives).push({
+          id: k,
+          name: res.name,
+          kind: isPassive ? 'passive' : 'active',
+          ranks: v,
+          category: res.category,
+          description: res.description,
+          iconUrl: res.iconUrl,
+        });
+      }
+      if (total === 0) return { steps: [], latestRankMap };
+      return {
+        steps: [{ name: profile.name || 'Endgame', totalPoints: total, actives, passives }],
+        latestRankMap,
+      };
+    }
+
+    const treeKey = this.findClassTreeKey(profile.class);
+    if (!treeKey) return { steps: [], latestRankMap };
+
+    const steps: ResolvedSkillTreeStep[] = [];
+    for (const rawStep of st.steps) {
+      if (!rawStep || !Array.isArray(rawStep.data) || rawStep.data.length === 0) continue;
+      const resolved = this.resolveTreeNodeIds(treeKey, rawStep.data, lang);
+      steps.push({
+        name: String(rawStep.name || profile.name || 'Endgame'),
+        totalPoints: rawStep.data.length,
+        actives: resolved.actives,
+        passives: resolved.passives,
+      });
+      // Keep the latest step's ranks for the skill bar
+      latestRankMap.clear();
+      for (const [k, v] of resolved.rankByPower.entries()) latestRankMap.set(k, v);
+    }
+
+    return { steps, latestRankMap };
+  }
+
+  private resolveParagonSteps(profile: any, lang: GameLanguage): ResolvedParagonStep[] {
+    const pg = profile.paragon;
+    if (!pg || typeof pg !== 'object') return [];
+    const strings = this.stringsByLang.get(lang);
+    const rawSteps: any[] = Array.isArray(pg.steps)
+      ? pg.steps
+      : Array.isArray(pg.boards)
+        ? [{ name: profile.name || 'Paragon', data: { boards: pg.boards } }]
+        : [];
+
+    const steps: ResolvedParagonStep[] = [];
+    for (const rawStep of rawSteps) {
+      const boardsArr: any[] = rawStep?.data?.boards || rawStep?.boards || [];
+      if (!Array.isArray(boardsArr) || boardsArr.length === 0) continue;
+
+      let totalPoints = 0;
+      const resolvedBoards: ResolvedParagonBoard[] = [];
+
+      boardsArr.forEach((b: any, idx: number) => {
+        if (!b || !b.id) return;
+        const boardId = String(b.id);
+        const boardDef = this.rawData?.paragonBoards?.[boardId];
+        const boardStr = strings?.paragonBoards?.[boardId];
+        const width: number = boardDef?.width || 21;
+        const rawNodes: (string | null)[] = Array.isArray(boardDef?.nodes) ? boardDef.nodes : [];
+        const selectedMap: Record<string, number> = b.nodes && typeof b.nodes === 'object' ? b.nodes : {};
+        const rotation = ((typeof b.rotation === 'number' ? b.rotation : 0) % 4 + 4) % 4;
+
+        let pointsSpent = 0;
+        let legendaryNode: ResolvedParagonBoard['legendaryNode'] | undefined;
+        const rareNodesSet = new Set<string>();
+        const cells: ResolvedParagonBoardCell[] = [];
+
+        for (let cellIdx = 0; cellIdx < rawNodes.length; cellIdx++) {
+          const nodeKey = rawNodes[cellIdx];
+          if (!nodeKey) continue;
+
+          const active = Boolean(selectedMap[String(cellIdx)]);
+          if (active) pointsSpent += 1;
+
+          const nodeDef = this.rawData?.paragonNodes?.[nodeKey];
+          const nodeStr = strings?.paragonNodes?.[nodeKey];
+          const rarityNum = typeof nodeDef?.rarity === 'number' ? nodeDef.rarity : 0;
+
+          let kind: ResolvedParagonBoardCell['kind'] = 'normal';
+          if (nodeKey === 'Generic_Socket' || /Socket/i.test(nodeKey)) kind = 'socket';
+          else if (nodeKey === 'Generic_Gate' || /Gate/i.test(nodeKey)) kind = 'gate';
+          else if (rarityNum === 4 || /Legendary/i.test(nodeKey)) kind = 'legendary';
+          else if (rarityNum === 3 || /Rare/i.test(nodeKey)) kind = 'rare';
+          else if (rarityNum === 2 || /Magic/i.test(nodeKey)) kind = 'magic';
+
+          if (kind === 'legendary') {
+            const powerKey: string | undefined = nodeDef?.power;
+            const powerStr = powerKey ? strings?.skills?.[powerKey] : null;
+            legendaryNode = {
+              name: cleanGenderTags(nodeStr?.name || powerStr?.name) || humanizeKey(nodeKey),
+              description: cleanBlizzardMarkup(powerStr?.desc || nodeStr?.desc || '', { lang }),
+              allocated: active,
+            };
+          } else if (kind === 'rare' && active) {
+            const rName = cleanGenderTags(nodeStr?.name) || humanizeKey(nodeKey);
+            if (rName) rareNodesSet.add(rName);
+          }
+
+          const rawX = cellIdx % width;
+          const rawY = Math.floor(cellIdx / width);
+          let rx = rawX;
+          let ry = rawY;
+          if (rotation === 1) {
+            rx = width - 1 - rawY;
+            ry = rawX;
+          } else if (rotation === 2) {
+            rx = width - 1 - rawX;
+            ry = width - 1 - rawY;
+          } else if (rotation === 3) {
+            rx = rawY;
+            ry = width - 1 - rawX;
+          }
+
+          cells.push({ x: rx, y: ry, kind, active });
+        }
+
+        totalPoints += pointsSpent;
+
+        // Glyph resolution
+        let glyph: ResolvedParagonBoard['glyph'] | undefined;
+        if (b.glyph) {
+          const glyphId = String(b.glyph);
+          const glyphDef = this.rawData?.paragonGlyphs?.[glyphId];
+          const glyphStr = strings?.paragonGlyphs?.[glyphId];
+          const glyphIconId = Array.isArray(glyphDef?.icon) ? glyphDef.icon[0] : null;
+          const effects: string[] = [];
+          if (Array.isArray(glyphDef?.affixes)) {
+            for (const gAffKey of glyphDef.affixes) {
+              const gAffStr = strings?.paragonGlyphAffixes?.[gAffKey];
+              if (gAffStr?.desc) {
+                const cleaned = cleanBlizzardMarkup(gAffStr.desc, { lang });
+                if (cleaned) effects.push(cleaned);
+              }
+            }
+          }
+          glyph = {
+            id: glyphId,
+            name: cleanGenderTags(glyphStr?.name) || humanizeKey(glyphId),
+            level: typeof b.glyphLevel === 'number' ? b.glyphLevel : 100,
+            iconUrl: iconUrl(glyphIconId),
+            effects,
+          };
+        }
+
+        resolvedBoards.push({
+          id: boardId,
+          order: idx + 1,
+          name: cleanGenderTags(boardStr?.name) || (idx === 0 ? (lang === 'eses' ? 'Tablero inicial' : 'Starting Board') : humanizeKey(boardId)),
+          rotation,
+          pointsSpent,
+          glyph,
+          legendaryNode,
+          rareNodes: [...rareNodesSet],
+          gridWidth: width,
+          cells,
+        });
+      });
+
+      if (resolvedBoards.length > 0) {
+        steps.push({
+          name: String(rawStep?.name || `Paragón (${totalPoints} pts)`),
+          totalPoints,
+          boards: resolvedBoards,
+        });
+      }
+    }
+
+    return steps;
+  }
+
+  private resolveMercenary(profile: any, lang: GameLanguage): BuildVariantData['mercenary'] {
+    const strings = this.stringsByLang.get(lang);
+    const mercObj = profile.mercenary || {};
+    const primaryMercKey: string | undefined = mercObj.id || mercObj.primary || mercObj.hired || mercObj.mercenary;
+    const reinfMercKey: string | undefined = mercObj.support || mercObj.reinforcement || mercObj.reinforce;
+
+    const primaryName = primaryMercKey
+      ? cleanGenderTags(strings?.mercenaries?.[primaryMercKey]?.name) || humanizeKey(String(primaryMercKey))
+      : undefined;
+    const reinfName = reinfMercKey
+      ? cleanGenderTags(strings?.mercenaries?.[reinfMercKey]?.name) || humanizeKey(String(reinfMercKey))
+      : undefined;
+
+    // Resolve hired mercenary tree nodes
+    let primaryTree: ResolvedSkill[] | undefined;
+    if (primaryMercKey && Array.isArray(mercObj.tree) && mercObj.tree.length > 0) {
+      const mercDef = this.rawData?.mercenaries?.[primaryMercKey];
+      const treeKey: string | undefined = mercDef?.tree;
+      if (treeKey) {
+        const res = this.resolveTreeNodeIds(treeKey, mercObj.tree, lang);
+        const combined = [...res.actives, ...res.passives].map((n) => ({
+          id: n.id,
+          name: n.name,
+          iconUrl: n.iconUrl,
+          category: n.kind === 'active' ? (lang === 'eses' ? 'Habilidad' : 'Skill') : (lang === 'eses' ? 'Pasiva' : 'Passive'),
+          description: n.description,
+          ranks: n.ranks,
+        }));
+        if (combined.length > 0) primaryTree = combined;
+      }
+    }
+
+    // Resolve reinforcement skill & trigger
+    let reinforcementSkill: ResolvedSkill | undefined;
+    let reinforcementTrigger: string | undefined;
+    if (Array.isArray(mercObj.supportSkills) && mercObj.supportSkills.length > 0) {
+      const [skillId, triggerId] = mercObj.supportSkills;
+      if (skillId) {
+        reinforcementSkill = this.resolveSkill(skillId, lang);
+      }
+      if (triggerId) {
+        const trigStr = String(triggerId);
+        if (trigStr === 'trigger_skill' || trigStr === 'any_skill') {
+          reinforcementTrigger = lang === 'eses' ? 'Al lanzar cualquier habilidad' : 'When casting any skill';
+        } else if (trigStr === 'trigger_injured' || trigStr === 'injured') {
+          reinforcementTrigger = lang === 'eses' ? 'Al quedar herido' : 'When Injured';
+        } else if (trigStr === 'trigger_cc' || trigStr === 'cc') {
+          reinforcementTrigger = lang === 'eses' ? 'Al sufrir control de masas' : 'When Crowd Controlled';
+        } else if (strings?.skills?.[trigStr]?.name) {
+          const skName = cleanGenderTags(strings.skills[trigStr].name);
+          reinforcementTrigger = lang === 'eses' ? `Al lanzar ${skName}` : `When casting ${skName}`;
+        } else {
+          reinforcementTrigger = humanizeKey(trigStr);
+        }
+      }
+    }
+
+    return {
+      primary: primaryName,
+      primaryId: primaryMercKey,
+      primaryTree,
+      reinforcement: reinfName,
+      reinforcementId: reinfMercKey,
+      reinforcementSkill,
+      reinforcementTrigger,
+    };
+  }
+
+  private resolveClassMechanics(profile: any, lang: GameLanguage): ResolvedMechanicGroup[] {
+    const strings = this.stringsByLang.get(lang);
+    const groups: ResolvedMechanicGroup[] = [];
+
+    // Paladin Oath (Season 16+)
+    if (typeof profile.oath === 'string' && profile.oath) {
+      const oathKey = profile.oath;
+      const oathSkill = this.resolveSkill(oathKey, lang);
+      let oathTitle = oathSkill.name;
+      let oathDesc = oathSkill.description;
+      const rawPalOaths: any[] = this.rawData?.classes?.['6']?.paladinOaths || [];
+      const strPalOaths: any[] = strings?.classes?.['6']?.paladinOaths || [];
+      const oIdx = rawPalOaths.findIndex((o) => o?.power === oathKey);
+      if (oIdx >= 0 && strPalOaths[oIdx]) {
+        oathTitle = cleanGenderTags(strPalOaths[oIdx].name) || oathTitle;
+        if (!oathDesc && strPalOaths[oIdx].desc) {
+          oathDesc = cleanBlizzardMarkup(strPalOaths[oIdx].desc, { lang });
+        }
+      }
+      groups.push({
+        id: 'paladin-oath',
+        title: lang === 'eses' ? 'Juramento de Paladín' : 'Paladin Oath',
+        entries: [{ name: oathTitle, description: oathDesc, iconUrl: oathSkill.iconUrl }],
+      });
+    }
+
+    // Generic auto-resolver for other class mechanics (Spirit Hall, Boons, Arsenal, Specialization, Book of Dead, etc.)
+    const classMechKeys: { key: string; es: string; en: string }[] = [
+      { key: 'spiritHall', es: 'Salón de los Espíritus', en: 'Spirit Hall' },
+      { key: 'boons', es: 'Bendiciones Espirituales', en: 'Spirit Boons' },
+      { key: 'spiritBoons', es: 'Bendiciones Espirituales', en: 'Spirit Boons' },
+      { key: 'specialization', es: 'Especialización', en: 'Specialization' },
+      { key: 'arsenal', es: 'Arsenal y Pericia', en: 'Arsenal & Expertise' },
+      { key: 'expertise', es: 'Pericia de Arma', en: 'Weapon Expertise' },
+      { key: 'bookOfTheDead', es: 'Libro de los Muertos', en: 'Book of the Dead' },
+    ];
+    for (const cm of classMechKeys) {
+      const val = profile[cm.key];
+      if (!val) continue;
+      const entries = this.resolveGenericMechanicValue(val, lang);
+      if (entries.length > 0) {
+        groups.push({
+          id: `class-${cm.key}`,
+          title: lang === 'eses' ? cm.es : cm.en,
+          entries,
+        });
+      }
+    }
+
+    return groups;
+  }
+
+  private resolveGenericMechanicValue(val: any, lang: GameLanguage): ResolvedMechanicEntry[] {
+    const entries: ResolvedMechanicEntry[] = [];
+    const seen = new Set<string>();
+    const pushRef = (ref: string | number) => {
+      const s = String(ref).trim();
+      if (!s || seen.has(s)) return;
+      if (this.rawData?.skills?.[s] || this.stringsByLang.get(lang)?.skills?.[s]) {
+        seen.add(s);
+        const sk = this.resolveSkill(s, lang);
+        entries.push({ name: sk.name, description: sk.description, iconUrl: sk.iconUrl });
+      } else if (this.rawData?.affixes?.[s] || this.stringsByLang.get(lang)?.affixes?.[s]) {
+        seen.add(s);
+        const strAff = this.stringsByLang.get(lang)?.affixes?.[s];
+        entries.push({
+          name: cleanGenderTags(strAff?.prefix || strAff?.suffix) || humanizeKey(s),
+          description: cleanBlizzardMarkup(strAff?.desc || '', { lang }),
+        });
+      }
+    };
+
+    const walk = (node: any, depth = 0) => {
+      if (node === null || node === undefined || depth > 4) return;
+      if (typeof node === 'string') {
+        pushRef(node);
+      } else if (Array.isArray(node)) {
+        for (const item of node) walk(item, depth + 1);
+      } else if (typeof node === 'object') {
+        if (typeof node.nid === 'number') {
+          const aff = this.resolveAffix(node, lang);
+          if (!seen.has(aff.key)) {
+            seen.add(aff.key);
+            entries.push({ name: aff.name, description: aff.text });
+          }
+          return;
+        }
+        for (const v of Object.values(node)) walk(v, depth + 1);
+      }
+    };
+    walk(val);
+    return entries;
+  }
+
+  private resolveSeasonalMechanics(profile: any, lang: GameLanguage): ResolvedMechanicGroup[] {
+    const strings = this.stringsByLang.get(lang);
+    const groups: ResolvedMechanicGroup[] = [];
+
+    // 1. Season 16 War Plans (profile.warPlans: number[][])
+    if (Array.isArray(profile.warPlans) && Array.isArray(this.rawData?.warPlans)) {
+      const strWarPlans = Array.isArray(strings?.warPlans) ? strings.warPlans : [];
+      profile.warPlans.forEach((nodeIds: any, idx: number) => {
+        if (!Array.isArray(nodeIds) || nodeIds.length === 0) return;
+        const wpDef = this.rawData?.warPlans?.[idx];
+        const wpStr = strWarPlans[idx];
+        if (!wpDef?.tree) return;
+        const res = this.resolveTreeNodeIds(wpDef.tree, nodeIds, lang);
+        const entries: ResolvedMechanicEntry[] = [...res.actives, ...res.passives].map((n) => ({
+          name: n.name,
+          description: n.description,
+          ranks: n.ranks,
+          iconUrl: n.iconUrl,
+        }));
+        if (entries.length > 0) {
+          groups.push({
+            id: `warplan-${idx}`,
+            title: cleanGenderTags(wpStr?.name) || humanizeKey(wpDef.tree),
+            subtitle: lang === 'eses' ? 'Plan de Guerra' : 'War Plan',
+            entries,
+          });
+        }
+      });
+    }
+
+    // 2. Future-proof auto-scanner: discover ANY unknown seasonal properties on profile
+    // (e.g. Season 17+ mechanics added by Blizzard/Maxroll without requiring an app update)
+    const knownProfileKeys = new Set([
+      'name', 'class', 'level', 'items', 'skillTree', 'skillBar', 'enchants',
+      'paragon', 'mercenary', 'widgetNotes', 'faqs', 'rotations', 'world',
+      'elixirs', 'warPlans', 'oath', 'spiritHall', 'boons', 'spiritBoons',
+      'specialization', 'arsenal', 'expertise', 'bookOfTheDead',
+    ]);
+    for (const [k, v] of Object.entries(profile)) {
+      if (knownProfileKeys.has(k) || !v) continue;
+      if (Array.isArray(v) && v.length === 0) continue;
+      const entries = this.resolveGenericMechanicValue(v, lang);
+      if (entries.length > 0) {
+        groups.push({
+          id: `seasonal-${k}`,
+          title: humanizeKey(k),
+          subtitle: lang === 'eses' ? 'Mecánica de Temporada' : 'Seasonal Mechanic',
+          entries,
+        });
+      }
+    }
+
+    return groups;
   }
 
   resolveProfileVariant(
@@ -1564,13 +2362,13 @@ export class D4GameDatabase {
     lang: GameLanguage,
     bossSourcesByItemNid?: Map<number, string[]>
   ): BuildVariantData {
-    const strings = this.stringsByLang.get(lang);
-    const skillTree: Record<string, number> = profile.skillTree || {};
+    const { steps: skillTreeSteps, latestRankMap } = this.resolveSkillTreeSteps(profile, lang);
+    const paragonSteps = this.resolveParagonSteps(profile, lang);
 
     const skillBar: ResolvedSkill[] = Array.isArray(profile.skillBar)
       ? profile.skillBar
           .filter((id: any) => typeof id === 'string' && id.length > 0)
-          .map((id: string) => this.resolveSkill(id, lang, skillTree[id]))
+          .map((id: string) => this.resolveSkill(id, lang, latestRankMap.get(id)))
       : [];
 
     const enchants: ResolvedSkill[] = Array.isArray(profile.enchants)
@@ -1599,7 +2397,7 @@ export class D4GameDatabase {
       talisman.push(this.resolveGearSlot(slotId, rawGear, lang, bossSourcesByItemNid));
     }
 
-    // Any extra unknown slot IDs
+    // Any extra unknown slot IDs (future seasons / new equipment slots!)
     const known = new Set([...SLOT_ORDER, ...TALISMAN_SLOTS]);
     for (const [slotId, ref] of Object.entries(equippedSlots)) {
       if (known.has(slotId)) continue;
@@ -1616,10 +2414,10 @@ export class D4GameDatabase {
       }
     }
 
-    // Aggregate stat priorities from gear explicits + tempered
+    // Aggregate stat priorities from gear explicits + backups + tempered
     const statCountMap = new Map<string, { count: number; slots: Set<string> }>();
     for (const item of gear) {
-      for (const aff of [...item.explicits, ...item.tempered]) {
+      for (const aff of [...item.explicits, ...(item.backupExplicits || []), ...item.tempered]) {
         const cleanName = aff.name.trim();
         if (!cleanName || cleanName.startsWith('Afijo #')) continue;
         const cur = statCountMap.get(cleanName) || { count: 0, slots: new Set<string>() };
@@ -1634,18 +2432,9 @@ export class D4GameDatabase {
       .sort((a, b) => b.count - a.count)
       .slice(0, 14);
 
-    // Mercenary
-    const mercObj = profile.mercenary || {};
-    const primaryMercKey = mercObj.primary || mercObj.hired || mercObj.mercenary;
-    const reinfMercKey = mercObj.reinforcement || mercObj.reinforce;
-    const mercenary = {
-      primary: primaryMercKey
-        ? cleanGenderTags(strings?.mercenaries?.[primaryMercKey]?.name) || humanizeKey(String(primaryMercKey))
-        : undefined,
-      reinforcement: reinfMercKey
-        ? cleanGenderTags(strings?.mercenaries?.[reinfMercKey]?.name) || humanizeKey(String(reinfMercKey))
-        : undefined,
-    };
+    const mercenary = this.resolveMercenary(profile, lang);
+    const classMechanics = this.resolveClassMechanics(profile, lang);
+    const seasonalMechanics = this.resolveSeasonalMechanics(profile, lang);
 
     // Widget notes
     const wn = profile.widgetNotes || {};
@@ -1670,11 +2459,15 @@ export class D4GameDatabase {
       level: profile.level || 60,
       skillBar,
       enchants,
+      skillTreeSteps: skillTreeSteps.length > 0 ? skillTreeSteps : undefined,
+      paragonSteps: paragonSteps.length > 0 ? paragonSteps : undefined,
       gear,
       talisman,
       aspectsSummary,
       statPriorities,
       mercenary,
+      classMechanics: classMechanics.length > 0 ? classMechanics : undefined,
+      seasonalMechanics: seasonalMechanics.length > 0 ? seasonalMechanics : undefined,
       notes,
       faqs,
     };

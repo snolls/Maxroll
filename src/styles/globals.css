@@ -1445,3 +1445,354 @@ input {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* Horadric, Seasonal, Masterwork & Backup item helpers */
+.mw-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  vertical-align: middle;
+}
+
+.gear-horadric-box {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(34, 197, 94, 0.1);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+}
+
+.gear-horadric-label {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #4ade80;
+  margin-bottom: 3px;
+}
+
+.gear-horadric-text {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #bbf7d0;
+  white-space: pre-line;
+}
+
+.gear-seasonal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.gear-seasonal-box {
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: rgba(168, 85, 247, 0.1);
+  border: 1px solid rgba(192, 132, 252, 0.3);
+  font-size: 11.8px;
+  color: #e9d5ff;
+  line-height: 1.38;
+}
+
+.gear-seasonal-label {
+  font-weight: 700;
+  color: #d8b4fe;
+}
+
+.gear-backup-row {
+  font-size: 11px;
+  color: var(--text-muted);
+  padding-top: 4px;
+  border-top: 1px dotted rgba(255, 255, 255, 0.08);
+  line-height: 1.35;
+}
+
+.gear-backup-row span {
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+/* Skill Tree, Upgrades & Step selector */
+.section-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.subsection-label {
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--text-secondary);
+  margin-bottom: 10px;
+}
+
+.step-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.step-pill {
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.step-pill.active {
+  background: rgba(224, 169, 76, 0.18);
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
+.rank-badge {
+  display: inline-block;
+  margin-left: 7px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(224, 169, 76, 0.18);
+  color: var(--gold-bright);
+}
+
+.rank-badge.passive {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+}
+
+.upgrade-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.upgrade-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(224, 169, 76, 0.08);
+  border: 1px solid rgba(224, 169, 76, 0.2);
+}
+
+.upgrade-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--gold-bright);
+}
+
+.upgrade-desc {
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+
+/* Paragon Boards */
+.paragon-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: 14px;
+  font-size: 11.5px;
+}
+
+.paragon-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.paragon-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.paragon-boards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.paragon-board-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 250px;
+}
+
+.paragon-board-order {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--gold);
+}
+
+.paragon-board-name {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-top: 2px;
+}
+
+.paragon-board-body {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.paragon-svg {
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 9px;
+  background: #0c0a12;
+}
+
+.paragon-board-info {
+  flex: 1;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.paragon-glyph-box {
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: rgba(168, 85, 247, 0.1);
+  border: 1px solid rgba(192, 132, 252, 0.3);
+}
+
+.paragon-glyph-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.paragon-glyph-icon {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #0d0b12;
+}
+
+.paragon-glyph-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #e9d5ff;
+}
+
+.paragon-effects-list {
+  margin-top: 6px;
+  padding-left: 14px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.paragon-leg-box {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(249, 115, 22, 0.08);
+  border: 1px solid rgba(249, 115, 22, 0.25);
+}
+
+.paragon-leg-box.allocated {
+  border-color: rgba(249, 115, 22, 0.55);
+  background: rgba(249, 115, 22, 0.13);
+}
+
+.paragon-leg-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #fdba74;
+}
+
+.paragon-leg-desc {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.paragon-rares-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.paragon-rare-chip {
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(250, 204, 21, 0.12);
+  border: 1px solid rgba(250, 204, 21, 0.28);
+  color: #fde047;
+}
+
+/* Mercenaries */
+.merc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 14px;
+}
+
+.merc-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 11px;
+  padding: 14px;
+}
+
+.merc-role-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  color: var(--gold);
+}
+
+.merc-name {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-top: 2px;
+}
+
+.merc-skills-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 12px;
+}

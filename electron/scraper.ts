@@ -92,6 +92,7 @@ export interface BuildDetailData {
   introText: string;
   summaryText: string;
   variants: BuildVariantData[];
+  extraGuideSections?: { heading: string; text: string }[];
   fallbackSections: { heading: string; text: string }[];
   changelog: ChangelogEntry[];
   contentHash: string;
@@ -226,7 +227,7 @@ const CLASS_DISPLAY_NAMES_EN: Record<string, string> = {
 };
 
 const TIER_CACHE_VERSION = 'v3';
-const BUILD_CACHE_VERSION = 'v6';
+const BUILD_CACHE_VERSION = 'v7';
 const BOSS_CACHE_VERSION = 'v3';
 const HUB_CACHE_VERSION = 'v3';
 
@@ -721,12 +722,55 @@ export class MaxrollScraper {
       let summaryText = '';
       const variants: BuildVariantData[] = [];
       const changelog: ChangelogEntry[] = [];
+      const extraGuideSections: { heading: string; text: string }[] = [];
       const fallbackSections: { heading: string; text: string }[] = [];
 
       if (plannerProfile?.data) {
         const pData = plannerProfile.data;
         introText = extractLexicalText(pData.globalNotes?.intro);
         summaryText = extractLexicalText(pData.globalNotes?.summary);
+
+        // Automatically capture any extra globalNotes keys (e.g. seasonal mechanics, warPlans, gameplay, tips)
+        if (pData.globalNotes && typeof pData.globalNotes === 'object') {
+          for (const [gk, gv] of Object.entries(pData.globalNotes)) {
+            if (gk === 'intro' || gk === 'summary') continue;
+            const txt = extractLexicalText(gv);
+            if (txt && txt.length >= 25) {
+              const heading = gk
+                .replace(/([a-z])([A-Z])/g, '$1 $2')
+                .replace(/_/g, ' ')
+                .replace(/^./, (c) => c.toUpperCase());
+              extraGuideSections.push({ heading, text: txt });
+            }
+          }
+        }
+
+        // Automatically capture any non-standard prose sections in the Maxroll article
+        // so brand-new future seasonal sections (War Plans, Chaos, Boss Powers, etc.) appear automatically!
+        if (Array.isArray(blocks) && blocks.length > 0) {
+          let curHead = '';
+          let curBuf: string[] = [];
+          const skipHeadings = /^(?:introduction|equipment|skills|paragon|mercenary|summary|changelog|faq|faqs|loot filter|gear)$/i;
+          const flushSec = () => {
+            const joined = curBuf.join('\n\n').trim();
+            if (curHead && !skipHeadings.test(curHead.trim()) && joined.length >= 40) {
+              if (!extraGuideSections.some((s) => s.heading.toLowerCase() === curHead.toLowerCase())) {
+                extraGuideSections.push({ heading: curHead, text: joined });
+              }
+            }
+            curBuf = [];
+          };
+          for (const b of blocks) {
+            if (b?.blockName === 'core/heading') {
+              flushSec();
+              curHead = stripHtml(b.innerHTML || '').replace(/^\d+\.\s*/, '').trim();
+            } else if (b?.innerHTML && curHead && !skipHeadings.test(curHead)) {
+              const txt = stripHtml(b.innerHTML);
+              if (txt && txt.length >= 15) curBuf.push(txt);
+            }
+          }
+          flushSec();
+        }
 
         const rawProfiles: any[] = Array.isArray(pData.profiles) ? pData.profiles : [];
         const allItemsMap = pData.items || {};
@@ -822,6 +866,25 @@ export class MaxrollScraper {
               faq.answer = resStr;
             });
           }
+          for (const ps of v.paragonSteps || []) {
+            queueDeferred(ps.name, (resStr) => {
+              ps.name = resStr;
+            });
+          }
+          for (const ss of v.skillTreeSteps || []) {
+            queueDeferred(ss.name, (resStr) => {
+              ss.name = resStr;
+            });
+          }
+        }
+
+        for (const sec of extraGuideSections) {
+          queueDeferred(sec.heading, (resStr) => {
+            sec.heading = resStr;
+          });
+          queueDeferred(sec.text, (resStr) => {
+            sec.text = resStr;
+          });
         }
 
         for (const ch of changelog.slice(0, 6)) {
@@ -881,6 +944,7 @@ export class MaxrollScraper {
         introText,
         summaryText,
         variants,
+        extraGuideSections: extraGuideSections.length > 0 ? extraGuideSections : undefined,
         fallbackSections,
         changelog,
         contentHash,
