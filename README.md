@@ -21,6 +21,9 @@
   </a>
   <img src="https://img.shields.io/badge/Idioma-ES%20%2F%20EN-3178C6?style=for-the-badge&labelColor=191622" alt="Español e Inglés" />
   <img src="https://img.shields.io/badge/Auto--Update-GitHub%20Releases-22c55e?style=for-the-badge&logo=github&logoColor=white&labelColor=191622" alt="Actualizaciones automáticas" />
+  <a href="https://www.virustotal.com/gui/file/e3bd4245d2c564a7ac032261e7840c7a427dcefa74c4d1c60bba6fe72c002146">
+    <img src="https://img.shields.io/badge/VirusTotal-0%2F63%20Limpio-22c55e?style=for-the-badge&logo=virustotal&logoColor=white&labelColor=191622" alt="VirusTotal 0/63 Limpio" />
+  </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/github/license/snolls/Sanctuary-Codex?style=for-the-badge&color=a855f7&labelColor=191622&label=Licencia" alt="Licencia MIT" />
   </a>
@@ -168,8 +171,14 @@ Diseñada para mantenerse abierta junto a Diablo IV sin restarte FPS, incluso en
 - **Totalmente independiente del cliente del juego**: no lee la memoria de Diablo IV, no inyecta overlays ni modifica archivos del juego.
 - **Verificación oficial del instalador (`v1.0.31`)**:
   - **Archivo**: `Sanctuary-Codex-Setup-1.0.31.exe`
+  - **Resultado VirusTotal**: **`0 / 63`** (*ningún motor antivirus detectó amenazas*) — **[Ver reporte en vivo en VirusTotal](https://www.virustotal.com/gui/file/e3bd4245d2c564a7ac032261e7840c7a427dcefa74c4d1c60bba6fe72c002146)**
   - **SHA-256**: `e3bd4245d2c564a7ac032261e7840c7a427dcefa74c4d1c60bba6fe72c002146`
-  - **VirusTotal**: **[Consultar análisis en VirusTotal](https://www.virustotal.com/gui/file/e3bd4245d2c564a7ac032261e7840c7a427dcefa74c4d1c60bba6fe72c002146)**
+
+<p align="center">
+  <a href="https://www.virustotal.com/gui/file/e3bd4245d2c564a7ac032261e7840c7a427dcefa74c4d1c60bba6fe72c002146">
+    <img src="docs/images/screenshot-virustotal.png" alt="Análisis de VirusTotal 0/63 limpio para Sanctuary-Codex-Setup-1.0.31.exe" width="100%" />
+  </a>
+</p>
 
 Puedes verificar el hash del instalador descargado en tu propio equipo desde PowerShell:
 
