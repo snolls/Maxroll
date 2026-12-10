@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <strong>Desktop companion for Diablo IV: live Tier Lists, interactive Build Guides, Skill Trees, Paragon Boards, Mercenaries, War Plans, Stat Priority, Farming Checklist with Obtained/Maxed gear tracking, Lair Boss Target Farming, and a 100% bilingual EN/ES interface.</strong>
+  <strong>Desktop companion for Diablo IV: live Tier Lists, interactive Build Guides, live Item Scanner & Equipped-vs-Bag Comparator, Skill Trees, Paragon Boards, Mercenaries, War Plans, synced Farming Checklist, Lair Boss Target Farming, Interactive Guide, and a 100% bilingual EN/ES interface.</strong>
 </p>
 
 <p align="center">
@@ -48,7 +48,9 @@ Checking **Diablo IV** build guides in a web browser often means heavy tabs, ads
 | :--- | :--- |
 | **🏆 Live Tier Lists** | **Endgame General**, **Leveling**, **Pit & Tower Push**, **Speedfarming**, and **Bossing**, with dedicated **S+ / SS** tier styling, class filters, favorites, trend indicators (*Rising*, *New*, *Falling*), bilingual EN/ES search, and automatic change notices. |
 | **🏛️ Interactive Skill Tree** | Full-width official class artwork (1:1 aspect ratio), **official Blizzard cluster labels & tooltips on every core node** (*Basic*, *Core*, *Defensive*, *Conjuration*, *Aura*, *Ultimate*...), Skill Bar, class mechanics, hover descriptions, allocated-only filter, **Progression/Step** selector, and **Fullscreen mode (`Esc`)**. |
-| **⚔️ Gear, Masterworking (`↑`) & Tracking** | Equipment cards and **Talisman / Sets** with **orange Masterworking (`↑`)** priority highlights, **Tempering (`⚒`)**, **Greater Affixes (`★`)**, **Horadric (`✦`)**, runes/gems, direct **`Farm at: <Boss>`** links, and instant **Obtained (green `✓`)** / **Maxed (gold `♛`)** gear tracking with a dual progress bar. |
+| **⚔️ Gear, Masterworking (`↑`) & Tracking** | Equipment cards and **Talisman / Sets** with **orange Masterworking (`↑`)** priority highlights, **Tempering (`⚒`)**, **Greater Affixes (`★`)**, **Horadric (`✦`)**, runes/gems, direct **`Farm at: <Boss>`** links, and instant **Obtained (green `✓`)** / **Maxed (gold `♛`)** tracking synced automatically across all build variants and Bosses. |
+| **📸 Live Item Scanner & Comparator** | On-demand 100% local scan of hovered Diablo IV items using **any keyboard key, combo, or mouse button** (Middle, Mouse 4/5, `Alt+Click`): scores build fit, **auto-compares Equipped vs Bag tooltips**, scales true rolls for **Quality 25 / Masterworking (`↑`)**, detects **Greater Affixes (`★ GA`)** and **Horadric (`✦`)** affixes, and generates a **step-by-step NPC craft plan** (Occultist, Blacksmith, Jeweler). |
+| **📖 Interactive Guide & What’s New** | Built-in interactive walkthrough (**`? Guide`**) with live badge/tracking demos; opens automatically on first launch and shows **only new features** after future updates. |
 | **🔶 Stat Priority by Slot** | Dedicated **Stat Priority** view ranking each slot's affixes in priority order with orange Masterworking (`↑`) highlights and integrated **Obtained / Maxed / Farm** buttons. |
 | **📋 Farming Checklist & Build Progress** | Customizable farming task manager (gear, Lair Bosses, Pit/Glyphs, Masterworking, materials, and quick D4 templates) synced live with your builds and Boss Loot table, with 1-click export of pending build slots and a tracked-builds overview. |
 | **⬡ Connected Paragon Boards** | Interactive Paragon view using official Diablo IV boards, node frames, glyphs, and radius rings, quick jump-to-board navigation, hover tooltips, **Fullscreen (`Esc`)**, Progression selector, and a Glyph & Legendary node summary strip. |

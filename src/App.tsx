@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshCw, X, Radio, Trash2, Skull, Newspaper, Download, ClipboardList } from 'lucide-react';
+import { RefreshCw, X, Radio, Trash2, Skull, Newspaper, Download, ClipboardList, Camera, Keyboard, Sparkles, AlertTriangle, HelpCircle } from 'lucide-react';
 import appLogo from './assets/logo.png';
 import {
   AppPreferences,
@@ -14,6 +14,9 @@ import {
   FarmingTrackerState,
   GameLanguage,
   ResolvedGearItem,
+  ScannerCaptureResult,
+  ScannerCropRect,
+  ScannerStatusInfo,
   TierBuildItem,
   TierCategoryKey,
   TierCategoryMeta,
@@ -28,6 +31,18 @@ import { BossLootView } from './components/BossLootView';
 import { HubResourcesView } from './components/HubResourcesView';
 import { FarmingChecklistView } from './components/FarmingChecklistView';
 import { UpdateModal } from './components/UpdateModal';
+import {
+  compareSemverSimple,
+  getNewFeaturesSince,
+  InteractiveGuideModal,
+  WhatsNewItem,
+} from './components/InteractiveGuideModal';
+import {
+  formatAcceleratorLabel,
+  HOTKEY_PRESETS,
+  keyEventToElectronAccelerator,
+  mouseEventToAccelerator,
+} from './components/ItemScannerView';
 import { TIER_CATEGORY_LABELS_BY_LANG, tr } from './i18n/ui';
 import {
   addCustomFarmingTask,
@@ -145,6 +160,30 @@ export const App: React.FC = () => {
   });
   const [updateDismissed, setUpdateDismissed] = useState(false);
   const dismissedVersionRef = useRef<string | null>(null);
+  const [scannerStatus, setScannerStatus] = useState<ScannerStatusInfo | null>(null);
+  const [scannerCapturing, setScannerCapturing] = useState(false);
+  const [latestScanCapture, setLatestScanCapture] = useState<ScannerCaptureResult | null>(null);
+  const [scanCaptureSeq, setScanCaptureSeq] = useState(0);
+  const [guideOpen, setGuideOpen] = useState<boolean>(false);
+  const [guideMode, setGuideMode] = useState<'full' | 'whats_new'>('full');
+  const [guideWhatsNew, setGuideWhatsNew] = useState<WhatsNewItem[]>([]);
+  const [guideInitialStep, setGuideInitialStep] = useState<number>(0);
+  const currentVersionRef = useRef<string>('1.0.0');
+
+  const closeInteractiveGuide = useCallback(() => {
+    setGuideOpen(false);
+    try {
+      localStorage.setItem('sc_guide_seen_v1', '1');
+      if (currentVersionRef.current && currentVersionRef.current !== '1.0.0') {
+        localStorage.setItem('sc_guide_seen_version', currentVersionRef.current);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+  const [scannerSettingsOpen, setScannerSettingsOpen] = useState(false);
+  const [recordingTopHotkey, setRecordingTopHotkey] = useState(false);
+  const [topHotkeyHint, setTopHotkeyHint] = useState<string | null>(null);
 
   useEffect(() => {
     saveFarmingTrackerState(farmingTracker);
@@ -192,6 +231,7 @@ export const App: React.FC = () => {
       .then((st) => {
         if (!mounted || !st) return;
         setUpdateState(st);
+        currentVersionRef.current = st.currentVersion;
         if (st.justUpdatedFrom) {
           const curLang = prefsRef.current.language;
           setToast({
@@ -202,6 +242,33 @@ export const App: React.FC = () => {
             ),
             changes: [],
           });
+        }
+
+        // First-ever launch -> full interactive guide.
+        // Subsequent updates -> ONLY new features added since the user's last seen version (never repeats the full guide!).
+        try {
+          const seenVer =
+            localStorage.getItem('sc_guide_seen_version') ||
+            st.justUpdatedFrom ||
+            (localStorage.getItem('sc_guide_seen_v1') ? st.currentVersion : null);
+          if (!seenVer) {
+            setGuideMode('full');
+            setGuideInitialStep(0);
+            setGuideOpen(true);
+          } else if (compareSemverSimple(st.currentVersion, seenVer) > 0) {
+            const fresh = getNewFeaturesSince(seenVer, st.currentVersion);
+            if (fresh.length > 0) {
+              setGuideWhatsNew(fresh);
+              setGuideMode('whats_new');
+              setGuideOpen(true);
+            } else {
+              localStorage.setItem('sc_guide_seen_version', st.currentVersion);
+            }
+          } else if (!localStorage.getItem('sc_guide_seen_version')) {
+            localStorage.setItem('sc_guide_seen_version', st.currentVersion);
+          }
+        } catch {
+          // Ignore storage errors
         }
       })
       .catch(() => {});
@@ -239,6 +306,53 @@ export const App: React.FC = () => {
   prefsRef.current = prefs;
   const openBuildsRef = useRef(openBuilds);
   openBuildsRef.current = openBuilds;
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
+
+  // Load initial scanner status and listen to global hotkey capture events
+  useEffect(() => {
+    let mounted = true;
+    window.d4Api
+      .getScannerStatus()
+      .then((st) => {
+        if (mounted && st) setScannerStatus(st);
+      })
+      .catch(() => {});
+
+    const unsub = window.d4Api.onScannerCapture((ev) => {
+      if (!mounted || !ev) return;
+      if (ev.status === 'capturing') {
+        setScannerCapturing(true);
+      } else if (ev.status === 'done') {
+        setScannerCapturing(false);
+        if (ev.result) {
+          setLatestScanCapture(ev.result);
+          setScanCaptureSeq((n) => n + 1);
+          const curTab = activeTabRef.current;
+          const builds = openBuildsRef.current;
+          if (curTab.kind !== 'build') {
+            if (builds.length > 0) {
+              setActiveTab({ kind: 'build', tabId: builds[builds.length - 1].id });
+            } else {
+              setToast({
+                message: tr(
+                  prefsRef.current.language,
+                  'Captura realizada. Abre primero una build para comparar el objeto.',
+                  'Capture completed. Open a build first to compare the scanned item.'
+                ),
+                changes: [],
+              });
+            }
+          }
+        }
+      }
+    });
+
+    return () => {
+      mounted = false;
+      unsub();
+    };
+  }, []);
 
   const loadAndCheckTierTab = useCallback(
     async (category: TierCategoryKey, lang: GameLanguage, force = false, autoCheck = true) => {
@@ -620,6 +734,91 @@ export const App: React.FC = () => {
     setFarmingTracker((prev) => setBossItemStatusByNid(prev, itemNid, status));
   }, []);
 
+  const handleCaptureScreenNow = useCallback(() => {
+    void window.d4Api.captureScreenForItem(prefsRef.current.language);
+  }, []);
+
+  const handleAnalyzeItemImage = useCallback(
+    async (
+      dataUrl: string,
+      cropNorm?: ScannerCropRect,
+      captureId?: string
+    ): Promise<ScannerCaptureResult | null> => {
+      return window.d4Api.analyzeItemImage(dataUrl, prefsRef.current.language, cropNorm, captureId);
+    },
+    []
+  );
+
+  const handleChangeScannerHotkey = useCallback(async (hotkey: string) => {
+    const updated = await window.d4Api.savePreferences({ scannerHotkey: hotkey, scannerHotkeyEnabled: true });
+    setPrefs(updated);
+    const st = await window.d4Api.getScannerStatus();
+    setScannerStatus(st);
+  }, []);
+
+  const handleToggleScannerHotkeyEnabled = useCallback(async (enabled: boolean) => {
+    const updated = await window.d4Api.savePreferences({ scannerHotkeyEnabled: enabled });
+    setPrefs(updated);
+    const st = await window.d4Api.getScannerStatus();
+    setScannerStatus(st);
+  }, []);
+
+  useEffect(() => {
+    if (!recordingTopHotkey) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Escape') {
+        setRecordingTopHotkey(false);
+        setTopHotkeyHint(null);
+        return;
+      }
+      const acc = keyEventToElectronAccelerator(e);
+      if (!acc) return;
+      setRecordingTopHotkey(false);
+      setTopHotkeyHint(null);
+      void handleChangeScannerHotkey(acc);
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (e.button === 0 && !e.ctrlKey && !e.altKey && !e.shiftKey && target?.closest('[data-hotkey-cancel]')) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      const res = mouseEventToAccelerator(e);
+      if (!res.acc) {
+        if (res.needsModifierHint) {
+          setTopHotkeyHint(
+            tr(
+              prefsRef.current.language,
+              'Para Clic Izq/Der usa un modificador (ej: Alt+Clic Der). Rueda, Lateral 4 y Lateral 5 funcionan solos.',
+              'For Left/Right Click hold a modifier (e.g. Alt+Right Click). Middle, Mouse 4 & Mouse 5 work standalone.'
+            )
+          );
+        }
+        return;
+      }
+      setRecordingTopHotkey(false);
+      setTopHotkeyHint(null);
+      void handleChangeScannerHotkey(res.acc);
+    };
+    const preventAux = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('mousedown', onMouseDown, true);
+    window.addEventListener('auxclick', preventAux, true);
+    window.addEventListener('contextmenu', preventAux, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('mousedown', onMouseDown, true);
+      window.removeEventListener('auxclick', preventAux, true);
+      window.removeEventListener('contextmenu', preventAux, true);
+    };
+  }, [recordingTopHotkey, handleChangeScannerHotkey]);
+
   const handleSetTaskStatus = useCallback((taskId: string, status: FarmItemStatus) => {
     setFarmingTracker((prev) => setTaskStatus(prev, taskId, status));
   }, []);
@@ -825,6 +1024,47 @@ export const App: React.FC = () => {
             offlineError={offlineError}
             lang={lang}
           />
+
+          <button
+            className="toggle-chip"
+            onClick={() => {
+              setGuideMode('full');
+              setGuideInitialStep(0);
+              setGuideOpen(true);
+            }}
+            title={tr(
+              lang,
+              'Abrir la guía interactiva paso a paso de Sanctuary Codex',
+              'Open the Sanctuary Codex interactive walkthrough guide'
+            )}
+          >
+            <HelpCircle size={13} color="#f5c76b" />
+            <span>{tr(lang, 'Guía', 'Guide')}</span>
+          </button>
+
+          <button
+            className={`toggle-chip ${scannerStatus?.hotkeyEnabled !== false ? 'active' : ''}`}
+            onClick={() => {
+              setRecordingTopHotkey(false);
+              setTopHotkeyHint(null);
+              setScannerSettingsOpen(true);
+            }}
+            title={tr(
+              lang,
+              'Configurar la tecla de captura de objetos de Diablo IV',
+              'Configure Diablo IV item capture hotkey'
+            )}
+          >
+            <Camera size={13} className={scannerCapturing ? 'spin' : ''} />
+            <span>
+              {tr(lang, 'Captura:', 'Scan:')}{' '}
+              <strong>
+                {scannerStatus?.hotkeyEnabled === false
+                  ? 'OFF'
+                  : formatAcceleratorLabel(scannerStatus?.hotkey || prefs.scannerHotkey || 'F8', lang)}
+              </strong>
+            </span>
+          </button>
 
           <button
             className={`toggle-chip ${prefs.autoCheckOnTabChange ? 'active' : ''}`}
@@ -1065,6 +1305,14 @@ export const App: React.FC = () => {
             onToggleBuildGearTask={handleToggleBuildGearTask}
             onAddPendingBuildGear={handleAddPendingBuildGear}
             onGoToFarmingList={handleSelectFarmingTab}
+            scannerStatus={scannerStatus}
+            scannerCapturing={scannerCapturing}
+            latestScanCapture={latestScanCapture}
+            scanCaptureSeq={scanCaptureSeq}
+            onCaptureScreenNow={handleCaptureScreenNow}
+            onAnalyzeItemImage={handleAnalyzeItemImage}
+            onChangeScannerHotkey={handleChangeScannerHotkey}
+            onToggleScannerHotkeyEnabled={handleToggleScannerHotkeyEnabled}
           />
         )}
       </main>
@@ -1081,6 +1329,166 @@ export const App: React.FC = () => {
           setUpdateDismissed(true);
         }}
         onOpenRelease={(url) => void window.d4Api.openExternal(url)}
+      />
+
+      {scannerSettingsOpen && (
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            setRecordingTopHotkey(false);
+            setTopHotkeyHint(null);
+            setScannerSettingsOpen(false);
+          }}
+        >
+          <div className="modal-panel" style={{ maxWidth: 500 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15.5 }}>
+                <Keyboard size={18} color="#f5c76b" />
+                <span>{tr(lang, 'Configurar tecla de captura', 'Configure Capture Hotkey')}</span>
+              </div>
+              <button
+                className="btn btn-ghost"
+                style={{ padding: 4 }}
+                onClick={() => {
+                  setRecordingTopHotkey(false);
+                  setTopHotkeyHint(null);
+                  setScannerSettingsOpen(false);
+                }}
+                aria-label={tr(lang, 'Cerrar', 'Close')}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ fontSize: 13, color: '#d4cfe0', lineHeight: 1.5 }}>
+                {tr(
+                  lang,
+                  'Elige cualquier tecla, combinación de teclas o botón del ratón (Rueda, Lateral 4/5 o Alt+Clic) para capturar un objeto en Diablo IV automáticamente.',
+                  'Pick any key, key combination, or mouse button (Middle, Mouse 4/5, or Alt+Click) to scan any hovered Diablo IV item automatically.'
+                )}
+              </div>
+
+              <div className="scanner-modal-key-row">
+                <span style={{ fontSize: 12.5, fontWeight: 700, color: '#a8a2b5' }}>
+                  {tr(lang, 'Atajo actual:', 'Current binding:')}
+                </span>
+                {recordingTopHotkey ? (
+                  <span className="hotkey-recording-pill">
+                    <Sparkles size={12} />{' '}
+                    {tr(
+                      lang,
+                      'Pulsa tecla, combo o botón del ratón... (Esc cancelar)',
+                      'Press key, combo, or mouse button... (Esc cancel)'
+                    )}
+                  </span>
+                ) : (
+                  <kbd className="hotkey-kbd">
+                    {formatAcceleratorLabel(scannerStatus?.hotkey || prefs.scannerHotkey || 'F8', lang)}
+                  </kbd>
+                )}
+                <button
+                  type="button"
+                  data-hotkey-cancel={recordingTopHotkey ? '1' : undefined}
+                  className={`btn ${recordingTopHotkey ? 'btn-gold' : ''}`}
+                  style={{ padding: '6px 11px', fontSize: 12 }}
+                  onClick={() => {
+                    setRecordingTopHotkey((v) => !v);
+                    setTopHotkeyHint(null);
+                  }}
+                >
+                  {recordingTopHotkey
+                    ? tr(lang, 'Cancelar', 'Cancel')
+                    : tr(lang, 'Elegir tecla o botón', 'Record key or button')}
+                </button>
+              </div>
+
+              <div>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: '#a8a2b5', marginBottom: 7 }}>
+                  {tr(lang, 'O elige un atajo rápido con un clic:', 'Or pick a quick preset in one click:')}
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {HOTKEY_PRESETS.map((preset) => {
+                    const activeKey = scannerStatus?.hotkey || prefs.scannerHotkey || 'F8';
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        className={`hotkey-preset-btn ${activeKey === preset ? 'active' : ''}`}
+                        onClick={() => {
+                          setRecordingTopHotkey(false);
+                          setTopHotkeyHint(null);
+                          void handleChangeScannerHotkey(preset);
+                        }}
+                      >
+                        {formatAcceleratorLabel(preset, lang)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {(topHotkeyHint || scannerStatus?.hotkeyError) && (
+                <div className="scanner-warning-line" style={{ marginTop: 0 }}>
+                  <AlertTriangle size={13} color="#fbbf24" />
+                  <span>{topHotkeyHint || scannerStatus?.hotkeyError}</span>
+                </div>
+              )}
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  paddingTop: 10,
+                  borderTop: '1px solid rgba(255,255,255,0.08)',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <button
+                  type="button"
+                  className={`toggle-chip ${scannerStatus?.hotkeyEnabled !== false ? 'active' : ''}`}
+                  onClick={() => void handleToggleScannerHotkeyEnabled(!(scannerStatus?.hotkeyEnabled !== false))}
+                >
+                  {scannerStatus?.hotkeyEnabled !== false
+                    ? tr(lang, 'Atajo global: ACTIVADO', 'Global hotkey: ENABLED')
+                    : tr(lang, 'Atajo global: DESACTIVADO', 'Global hotkey: DISABLED')}
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-gold"
+                  onClick={() => {
+                    setRecordingTopHotkey(false);
+                    setTopHotkeyHint(null);
+                    setScannerSettingsOpen(false);
+                  }}
+                >
+                  {tr(lang, 'Listo', 'Done')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <InteractiveGuideModal
+        open={guideOpen}
+        mode={guideMode}
+        currentVersion={updateState.currentVersion}
+        whatsNewItems={guideWhatsNew}
+        lang={lang}
+        currentHotkey={scannerStatus?.hotkey || prefs.scannerHotkey || 'F8'}
+        initialStep={guideInitialStep}
+        onClose={closeInteractiveGuide}
+        onSwitchToFullGuide={() => setGuideMode('full')}
+        actions={{
+          onGoTierLists: () => setActiveTab({ kind: 'tier', category: 'endgame' }),
+          onGoBosses: () => setActiveTab({ kind: 'bossloot' }),
+          onGoFarming: () => setActiveTab({ kind: 'farming' }),
+          onOpenHotkeyModal: () => setScannerSettingsOpen(true),
+        }}
       />
     </div>
   );

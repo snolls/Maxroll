@@ -1,16 +1,20 @@
 import path from 'path';
 import fs from 'fs';
-import { app, BrowserWindow, ipcMain, nativeImage, screen, session, shell } from 'electron';
+import { app, BrowserWindow, globalShortcut, ipcMain, nativeImage, screen, session, shell } from 'electron';
 import { DiskCache } from './cache';
 import { D4GameDatabase, GameLanguage } from './d4Resolver';
 import { MaxrollScraper, TIER_CATEGORIES, TierCategoryKey } from './scraper';
 import { D4Translator } from './translator';
 import { AppUpdaterManager } from './updater';
+import { CropRectNormalized, OcrCaptureResult, WindowsOcrService } from './ocrEngine';
+import { isMouseAccelerator, NativeHotkeyWatcher } from './hotkeyWatcher';
 
 interface AppPreferences {
   language: GameLanguage;
   favorites: string[];
   autoCheckOnTabChange: boolean;
+  scannerHotkey: string;
+  scannerHotkeyEnabled: boolean;
 }
 
 interface WindowBoundsState {
@@ -28,6 +32,8 @@ const DEFAULT_PREFS: AppPreferences = {
   language: 'eses',
   favorites: [],
   autoCheckOnTabChange: true,
+  scannerHotkey: 'F8',
+  scannerHotkeyEnabled: true,
 };
 
 const VALID_CATEGORIES = new Set<TierCategoryKey>(['endgame', 'leveling', 'push', 'speedfarming', 'bossing']);
@@ -102,6 +108,15 @@ function sanitizePreferencesPatch(raw: unknown): Partial<AppPreferences> {
       .filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 160)
       .slice(0, 200);
   }
+  if (typeof obj.scannerHotkey === 'string') {
+    const cleaned = obj.scannerHotkey.trim();
+    if (cleaned.length > 0 && cleaned.length <= 48 && /^[\x21-\x7E]+$/.test(cleaned)) {
+      patch.scannerHotkey = cleaned;
+    }
+  }
+  if (typeof obj.scannerHotkeyEnabled === 'boolean') {
+    patch.scannerHotkeyEnabled = obj.scannerHotkeyEnabled;
+  }
   return patch;
 }
 
@@ -110,8 +125,126 @@ let cache: DiskCache;
 let db: D4GameDatabase;
 let scraper: MaxrollScraper;
 let updater: AppUpdaterManager;
+let ocrService: WindowsOcrService;
+let hotkeyWatcher: NativeHotkeyWatcher;
+let activeScannerHotkey: string | null = null;
+let scannerHotkeyError: string | null = null;
+let scannerBusy = false;
 let windowSaveTimer: NodeJS.Timeout | null = null;
 let updateCheckTimer: NodeJS.Timeout | null = null;
+
+function readCurrentPrefs(): AppPreferences {
+  const saved = cache.readJson<AppPreferences>('prefs', 'user');
+  return { ...DEFAULT_PREFS, ...(saved ? sanitizePreferencesPatch(saved) : {}) };
+}
+
+async function triggerScreenCaptureAndSend(
+  lang?: GameLanguage,
+  source: 'hotkey' | 'button' = 'hotkey'
+): Promise<OcrCaptureResult> {
+  if (scannerBusy) {
+    return {
+      ok: false,
+      lines: [],
+      rawText: '',
+      croppedPreviewDataUrl: '',
+      ocrMs: 0,
+      ocrLang: '',
+      error: 'Ya hay una captura en curso...',
+    };
+  }
+  scannerBusy = true;
+  const effectiveLang = lang || readCurrentPrefs().language;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('d4:scanner-capture', { status: 'capturing' });
+  }
+  try {
+    let avoidDisplayId: number | undefined;
+    if (source === 'button' && mainWindow && !mainWindow.isDestroyed()) {
+      try {
+        avoidDisplayId = screen.getDisplayMatching(mainWindow.getBounds()).id;
+      } catch {
+        // Ignore
+      }
+    }
+    const res = await ocrService.captureScreenAndAnalyze(effectiveLang, { avoidDisplayId });
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('d4:scanner-capture', { status: 'done', result: res });
+    }
+    return res;
+  } finally {
+    scannerBusy = false;
+  }
+}
+
+function applyScannerHotkey(prefs: AppPreferences): {
+  activeHotkey: string | null;
+  hotkeyEnabled: boolean;
+  hotkeyError: string | null;
+} {
+  if (activeScannerHotkey) {
+    try {
+      globalShortcut.unregister(activeScannerHotkey);
+    } catch {
+      // Ignore
+    }
+    activeScannerHotkey = null;
+  }
+  if (hotkeyWatcher) {
+    hotkeyWatcher.stop();
+  }
+  scannerHotkeyError = null;
+
+  if (!prefs.scannerHotkeyEnabled || !prefs.scannerHotkey) {
+    return { activeHotkey: null, hotkeyEnabled: false, hotkeyError: null };
+  }
+
+  const acc = prefs.scannerHotkey.trim();
+  const trigger = () => {
+    void triggerScreenCaptureAndSend(undefined, 'hotkey');
+  };
+
+  // Mouse buttons (MouseMiddle, Mouse4, Mouse5, Mod+MouseLeft/Right) use lightweight read-only GetAsyncKeyState watcher
+  if (isMouseAccelerator(acc)) {
+    const res = hotkeyWatcher.start(acc, trigger);
+    if (res.ok) {
+      activeScannerHotkey = acc;
+    } else {
+      scannerHotkeyError = res.error || `No se pudo activar el botón "${acc}".`;
+    }
+    return {
+      activeHotkey: activeScannerHotkey,
+      hotkeyEnabled: prefs.scannerHotkeyEnabled,
+      hotkeyError: scannerHotkeyError,
+    };
+  }
+
+  // Standard keyboard keys & combos: try Electron globalShortcut first, fallback to read-only Win32 watcher for keys globalShortcut rejects (CapsLock, Pause, PrintScreen, Numpad, etc.)
+  let registered = false;
+  try {
+    registered = globalShortcut.register(acc, trigger);
+  } catch {
+    registered = false;
+  }
+
+  if (registered) {
+    activeScannerHotkey = acc;
+  } else {
+    const fallback = hotkeyWatcher.start(acc, trigger);
+    if (fallback.ok) {
+      activeScannerHotkey = acc;
+    } else {
+      scannerHotkeyError =
+        fallback.error || `No se pudo registrar "${acc}" (puede estar en uso o no ser compatible).`;
+    }
+  }
+
+  return {
+    activeHotkey: activeScannerHotkey,
+    hotkeyEnabled: prefs.scannerHotkeyEnabled,
+    hotkeyError: scannerHotkeyError,
+  };
+}
 
 function isRectVisibleOnAnyDisplay(b: { x: number; y: number; width: number; height: number }): boolean {
   try {
@@ -398,17 +531,73 @@ function registerIpcHandlers(): void {
   });
 
   ipcMain.handle('d4:get-preferences', () => {
-    const saved = cache.readJson<AppPreferences>('prefs', 'user');
-    return { ...DEFAULT_PREFS, ...(saved ? sanitizePreferencesPatch(saved) : {}) };
+    return readCurrentPrefs();
   });
 
   ipcMain.handle('d4:save-preferences', (_ev, rawPatch: unknown) => {
-    const current = cache.readJson<AppPreferences>('prefs', 'user') || DEFAULT_PREFS;
+    const current = readCurrentPrefs();
     const safePatch = sanitizePreferencesPatch(rawPatch);
-    const next: AppPreferences = { ...DEFAULT_PREFS, ...sanitizePreferencesPatch(current), ...safePatch };
+    const next: AppPreferences = { ...DEFAULT_PREFS, ...current, ...safePatch };
     cache.writeJson('prefs', 'user', next);
+    if (safePatch.scannerHotkey !== undefined || safePatch.scannerHotkeyEnabled !== undefined) {
+      applyScannerHotkey(next);
+    }
     return next;
   });
+
+  ipcMain.handle('d4:get-scanner-status', async () => {
+    await ocrService.ensureStarted();
+    const prefs = readCurrentPrefs();
+    return {
+      ocrAvailable: ocrService.available,
+      ocrLanguages: ocrService.languages,
+      defaultLang: ocrService.defaultLang,
+      hotkey: prefs.scannerHotkey,
+      activeHotkey: activeScannerHotkey,
+      hotkeyEnabled: prefs.scannerHotkeyEnabled,
+      hotkeyError: scannerHotkeyError,
+    };
+  });
+
+  ipcMain.handle('d4:scanner-capture-screen', async (_ev, lang: unknown) => {
+    return triggerScreenCaptureAndSend(lang ? assertLang(lang) : undefined, 'button');
+  });
+
+  ipcMain.handle(
+    'd4:scanner-analyze-image',
+    async (_ev, dataUrl: unknown, lang: unknown, cropNorm: unknown, captureId: unknown) => {
+      if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/') || dataUrl.length > 25 * 1024 * 1024) {
+        return {
+          ok: false,
+          lines: [],
+          rawText: '',
+          croppedPreviewDataUrl: '',
+          ocrMs: 0,
+          ocrLang: '',
+          error: 'Imagen no válida o demasiado grande.',
+        };
+      }
+      let safeCrop: CropRectNormalized | undefined;
+      if (cropNorm && typeof cropNorm === 'object') {
+        const c = cropNorm as any;
+        if (
+          Number.isFinite(c.x) &&
+          Number.isFinite(c.y) &&
+          Number.isFinite(c.width) &&
+          Number.isFinite(c.height)
+        ) {
+          safeCrop = {
+            x: Math.max(0, Math.min(1, Number(c.x))),
+            y: Math.max(0, Math.min(1, Number(c.y))),
+            width: Math.max(0.02, Math.min(1, Number(c.width))),
+            height: Math.max(0.02, Math.min(1, Number(c.height))),
+          };
+        }
+      }
+      const safeCapId = typeof captureId === 'string' && captureId.length <= 64 ? captureId : undefined;
+      return ocrService.analyzeDataUrl(dataUrl, assertLang(lang), safeCrop, safeCapId);
+    }
+  );
 
   ipcMain.handle('d4:open-external', async (_ev, url: unknown) => {
     const safeUrl = validateExternalUrl(url);
@@ -444,9 +633,12 @@ app.whenReady().then(() => {
     }
   });
   updater = new AppUpdaterManager(() => mainWindow, cache);
+  ocrService = new WindowsOcrService();
+  hotkeyWatcher = new NativeHotkeyWatcher();
 
   registerIpcHandlers();
   createWindow();
+  applyScannerHotkey(readCurrentPrefs());
 
   // Check GitHub Releases automatically 4s after launch and periodically every 30 min
   setTimeout(() => {
@@ -465,6 +657,9 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   saveWindowState(mainWindow, true);
+  globalShortcut.unregisterAll();
+  if (hotkeyWatcher) hotkeyWatcher.stop();
+  if (ocrService) ocrService.dispose();
   if (updateCheckTimer) {
     clearInterval(updateCheckTimer);
     updateCheckTimer = null;

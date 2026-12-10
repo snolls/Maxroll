@@ -31,4 +31,13 @@ contextBridge.exposeInMainWorld('d4Api', {
     ipcRenderer.on('d4:build-updated', listener);
     return () => ipcRenderer.removeListener('d4:build-updated', listener);
   },
+  getScannerStatus: () => ipcRenderer.invoke('d4:get-scanner-status'),
+  captureScreenForItem: (lang?: string) => ipcRenderer.invoke('d4:scanner-capture-screen', lang),
+  analyzeItemImage: (dataUrl: string, lang?: string, cropNorm?: any, captureId?: string) =>
+    ipcRenderer.invoke('d4:scanner-analyze-image', dataUrl, lang, cropNorm, captureId),
+  onScannerCapture: (cb: (ev: any) => void) => {
+    const listener = (_ev: unknown, payload: any) => cb(payload);
+    ipcRenderer.on('d4:scanner-capture', listener);
+    return () => ipcRenderer.removeListener('d4:scanner-capture', listener);
+  },
 });

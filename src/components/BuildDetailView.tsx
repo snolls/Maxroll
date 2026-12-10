@@ -23,6 +23,7 @@ import {
   Crown,
   ClipboardList,
   Plus,
+  Camera,
 } from 'lucide-react';
 import {
   BuildDetailData,
@@ -31,11 +32,15 @@ import {
   GameLanguage,
   ResolvedGearItem,
   ResolvedParagonBoard,
+  ScannerCaptureResult,
+  ScannerCropRect,
+  ScannerStatusInfo,
   TrackedBuildVariantMeta,
 } from '../types/maxroll';
 import { CLASS_COLORS } from './BuildCard';
 import { InteractiveParagonBoard } from './InteractiveParagonBoard';
 import { InteractiveNodeTree } from './InteractiveNodeTree';
+import { formatAcceleratorLabel, ItemScannerView } from './ItemScannerView';
 import {
   getGearItemStatus,
   isGearItemInFarmList,
@@ -75,11 +80,24 @@ interface BuildDetailViewProps {
     items: ResolvedGearItem[]
   ) => void;
   onGoToFarmingList: () => void;
+  scannerStatus: ScannerStatusInfo | null;
+  scannerCapturing: boolean;
+  latestScanCapture: ScannerCaptureResult | null;
+  scanCaptureSeq: number;
+  onCaptureScreenNow: () => void;
+  onAnalyzeItemImage: (
+    dataUrl: string,
+    cropNorm?: ScannerCropRect,
+    captureId?: string
+  ) => Promise<ScannerCaptureResult | null>;
+  onChangeScannerHotkey: (hotkey: string) => Promise<void>;
+  onToggleScannerHotkeyEnabled: (enabled: boolean) => Promise<void>;
 }
 
 type DetailSection =
   | 'overview'
   | 'gear'
+  | 'scanner'
   | 'paragon'
   | 'mercenary'
   | 'warplans_season'
@@ -89,6 +107,7 @@ type DetailSection =
 const VALID_DETAIL_SECTIONS = new Set<DetailSection>([
   'overview',
   'gear',
+  'scanner',
   'paragon',
   'mercenary',
   'warplans_season',
@@ -581,6 +600,14 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
   onToggleBuildGearTask,
   onAddPendingBuildGear,
   onGoToFarmingList,
+  scannerStatus,
+  scannerCapturing,
+  latestScanCapture,
+  scanCaptureSeq,
+  onCaptureScreenNow,
+  onAnalyzeItemImage,
+  onChangeScannerHotkey,
+  onToggleScannerHotkeyEnabled,
 }) => {
   const [variantIdx, setVariantIdx] = useState(0);
   const [section, setSection] = useState<DetailSection>('overview');
@@ -597,6 +624,15 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
   const restoredSlugRef = useRef<string | null>(null);
   const restoredWarPlanRef = useRef<number | null>(null);
   const skipNextWriteRef = useRef(false);
+  const seenScanSeqRef = useRef(scanCaptureSeq);
+
+  // Auto-open the Item Scanner section whenever a global capture finishes while viewing this build
+  useEffect(() => {
+    if (scanCaptureSeq > 0 && scanCaptureSeq !== seenScanSeqRef.current) {
+      seenScanSeqRef.current = scanCaptureSeq;
+      setSection('scanner');
+    }
+  }, [scanCaptureSeq]);
 
   useEffect(() => {
     if (!data) return;
@@ -868,6 +904,17 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                   {gearMaxedCount === totalVariantSlots && totalVariantSlots > 0
                     ? `★ ${gearMaxedCount}/${totalVariantSlots}`
                     : `✓ ${gearObtainedCount}/${totalVariantSlots}`}
+                </span>
+              )}
+            </button>
+            <button
+              className={`subnav-btn subnav-scanner-btn ${section === 'scanner' ? 'active' : ''}`}
+              onClick={() => setSection('scanner')}
+            >
+              <Camera size={14} /> {tr(lang, 'Analizar Objeto', 'Scan Item')}
+              {scannerStatus?.hotkey && scannerStatus?.hotkeyEnabled !== false && (
+                <span className="subnav-hotkey-tag">
+                  {formatAcceleratorLabel(scannerStatus.hotkey, lang)}
                 </span>
               )}
             </button>
@@ -1371,6 +1418,31 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                 </div>
               )}
             </>
+          )}
+
+          {section === 'scanner' && (
+            <ItemScannerView
+              build={data}
+              variantIdx={variantIdx}
+              lang={lang}
+              scannerStatus={scannerStatus}
+              capturing={scannerCapturing}
+              latestCapture={latestScanCapture}
+              captureSeq={scanCaptureSeq}
+              onSelectVariant={setVariantIdx}
+              onCaptureNow={onCaptureScreenNow}
+              onAnalyzeImage={onAnalyzeItemImage}
+              onChangeHotkey={onChangeScannerHotkey}
+              onToggleHotkeyEnabled={onToggleScannerHotkeyEnabled}
+              onMarkGearStatus={(item, st) => {
+                if (!buildVariantMeta) return;
+                const itemKey = makeBuildItemKey(data.slug, item);
+                const legacyKey = makeGearKey(data.slug, variantIdx, item.slotId);
+                onSetGearStatus(itemKey, legacyKey, st, buildVariantMeta);
+              }}
+              getGearStatus={getItemStatus}
+              onFindFarmSource={onFindFarmSource}
+            />
           )}
 
           {section === 'paragon' && (

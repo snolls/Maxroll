@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <strong>Compañero de escritorio para Diablo IV: Tier Lists en vivo, Guías de Builds interactivas, Árbol de Habilidades, Tableros de Paragón, Mercenarios, Planes de Guerra, Prioridad de Estadísticas, Lista de Farmeo con progreso Obtenido/Maxeado, Target Farming de Jefes e interfaz 100 % bilingüe ES/EN.</strong>
+  <strong>Compañero de escritorio para Diablo IV: Tier Lists en vivo, Guías de Builds interactivas, Analizador y Comparador de Objetos en vivo (Equipado vs Bolsa), Árbol de Habilidades, Tableros de Paragón, Mercenarios, Planes de Guerra, Lista de Farmeo sincronizada, Target Farming de Jefes, Guía Interactiva e interfaz 100 % bilingüe ES/EN.</strong>
 </p>
 
 <p align="center">
@@ -48,7 +48,9 @@ Consultar guías de **Diablo IV** en el navegador implica pestañas pesadas, anu
 | :--- | :--- |
 | **🏆 Tier Lists en vivo** | **Endgame General**, **Leveling**, **Pit & Tower Push**, **Speedfarming** y **Bossing**, con soporte visual para tiers **S+ / SS**, filtros por clase, favoritos, tendencias (*Subiendo*, *Nuevas*, *Bajando*), buscador ES/EN y avisos automáticos de cambios. |
 | **🏛️ Árbol de Habilidades interactivo** | Arte oficial por clase a ancho completo (proporción 1:1), **nombres y descripciones oficiales en cada núcleo** (*Básica*, *Principal*, *Defensiva*, *Evocación*, *Aura*, *Definitiva*...), barra de habilidades, mecánicas de clase, tooltips al pasar el ratón, filtro de nodos asignados, selector de **Progresión/Pasos** y **Pantalla completa (`Esc`)**. |
-| **⚔️ Equipamiento, Maximización (`↑`) y Progreso** | Tarjetas de equipo y **Talismán / Conjuntos** con resaltado en **naranja (`↑ Maximizar`)**, **Templados (`⚒`)**, **Afijos Superiores (`★`)**, **Horádricos (`✦`)**, runas/gemas, botón **`Farmear en: <Jefe>`** y marcadores rápidos **Obtenido (verde `✓`)** y **Maxeado (dorado `♛`)** con barra de progreso dual. |
+| **⚔️ Equipamiento, Maximización (`↑`) y Progreso** | Tarjetas de equipo y **Talismán / Conjuntos** con resaltado en **naranja (`↑ Maximizar`)**, **Templados (`⚒`)**, **Afijos Superiores (`★`)**, **Horádricos (`✦`)**, runas/gemas, botón **`Farmear en: <Jefe>`** y marcadores rápidos **Obtenido (verde `✓`)** y **Maxeado (dorado `♛`)** sincronizados automáticamente entre todas las variantes y con Jefes. |
+| **📸 Analizador y Comparador de Objetos (en vivo)** | Captura puntual y 100 % local de tus objetos en Diablo IV con **cualquier tecla, combinación o botón del ratón** (Rueda, Lateral 4/5, `Alt+Clic`): evalúa encaje con tu build, **compara automáticamente Equipado vs Bolsa**, ajusta rolls reales con **Calidad 25 / Maximización (`↑`)**, detecta **Afijos Superiores (`★ GA`)** y **Horádricos (`✦`)**, y muestra un **plan paso a paso por NPC** (Ocultista, Herrero, Joyero). |
+| **📖 Guía Interactiva y Novedades** | Recorrido interactivo integrado (**`? Guía`**) con demos visuales de cada módulo y etiquetas (`✓ CLAVE`, `↑ MAXIMIZAR`, `⚒ TEMPLADO`, `✦ HORÁDRICO`, `✕ NO SIRVE`); aparece completo la primera vez y solo con las **Novedades** tras cada actualización. |
 | **🔶 Prioridad por Ranura** | Vista dedicada de **Prioridad de Estadísticas por pieza** (*Stat Priority*) con afijos numerados por importancia, resaltado naranja `↑` y controles integrados de **Obtenido / Maxeado / Farmeo**. |
 | **📋 Lista de Farmeo y Tareas** | Gestor de objetivos de farmeo personalizable (equipo, jefes, glifos/Foso, maximización, materiales y plantillas rápidas de D4) sincronizado al instante con tus builds y con la tabla de Jefes, con envío en 1 clic de piezas pendientes y resumen de builds en seguimiento. |
 | **⬡ Tableros de Paragón conectados** | Visualización interactiva con los tableros, marcos, glifos y radios oficiales de Diablo IV, salto rápido por tablero, tooltips flotantes, **Pantalla completa (`Esc`)**, selector de Progresión y resumen de glifos y nodos legendarios. |

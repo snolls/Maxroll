@@ -395,6 +395,53 @@ export interface AppPreferences {
   language: GameLanguage;
   favorites: string[];
   autoCheckOnTabChange: boolean;
+  scannerHotkey?: string;
+  scannerHotkeyEnabled?: boolean;
+}
+
+export interface ScannerCropRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface ScannerSubCapture {
+  lines: string[];
+  rawText: string;
+  croppedPreviewDataUrl: string;
+  ocrMs: number;
+  cropBox?: { x: number; y: number; width: number; height: number };
+}
+
+export interface ScannerCaptureResult {
+  ok: boolean;
+  captureId?: string;
+  lines: string[];
+  rawText: string;
+  croppedPreviewDataUrl: string;
+  fullPreviewDataUrl?: string;
+  secondaryCapture?: ScannerSubCapture;
+  ocrMs: number;
+  ocrLang: string;
+  error?: string;
+  cropBox?: { x: number; y: number; width: number; height: number };
+  fullSize?: { width: number; height: number };
+}
+
+export interface ScannerStatusInfo {
+  ocrAvailable: boolean;
+  ocrLanguages: string[];
+  defaultLang: string;
+  hotkey: string;
+  activeHotkey: string | null;
+  hotkeyEnabled: boolean;
+  hotkeyError: string | null;
+}
+
+export interface ScannerCaptureEvent {
+  status: 'capturing' | 'done';
+  result?: ScannerCaptureResult;
 }
 
 export type FarmItemStatus = 'pending' | 'obtained' | 'maxed';
@@ -483,6 +530,15 @@ export interface D4DesktopApi {
   installUpdate: () => Promise<void>;
   onUpdateState: (cb: (state: AppUpdateState) => void) => () => void;
   onBuildUpdated: (cb: (build: BuildDetailData) => void) => () => void;
+  getScannerStatus: () => Promise<ScannerStatusInfo>;
+  captureScreenForItem: (lang?: GameLanguage) => Promise<ScannerCaptureResult>;
+  analyzeItemImage: (
+    dataUrl: string,
+    lang?: GameLanguage,
+    cropNorm?: ScannerCropRect,
+    captureId?: string
+  ) => Promise<ScannerCaptureResult>;
+  onScannerCapture: (cb: (ev: ScannerCaptureEvent) => void) => () => void;
 }
 
 declare global {
