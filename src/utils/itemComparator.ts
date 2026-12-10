@@ -527,12 +527,20 @@ export function parseOcrTooltipText(rawText: string): ParsedScannedItem {
   const rawLines = allLines.slice(startIdx);
   const fullNorm = normalizeText(rawLines.join(' '));
 
+  const headerRarityNorm = normalizeText(rawLines.slice(0, 7).join(' '));
+  const fullNormNoSetCounter = fullNorm.replace(/(?:contador\s+del\s+conjunto|set\s+count(?:er)?|piezas?\s+del\s+conjunto)/g, '');
+
   let rarity: ParsedScannedItem['rarity'] = 'unknown';
-  if (/mitic|mythic/.test(fullNorm)) rarity = 'mythic';
-  else if (/unic|unique/.test(fullNorm)) rarity = 'unique';
-  else if (/conjunto|\bset\b/.test(fullNorm)) rarity = 'set';
-  else if (/legendari|legendary|imprimido|imprinted|aspecto|aspect/.test(fullNorm)) rarity = 'legendary';
-  else if (/raro|\brare\b/.test(fullNorm)) rarity = 'rare';
+  if (/mitic|mythic/.test(headerRarityNorm)) rarity = 'mythic';
+  else if (/unic|unique/.test(headerRarityNorm)) rarity = 'unique';
+  else if (/legendari|legendary/.test(headerRarityNorm)) rarity = 'legendary';
+  else if (/\braro\b|\brara\b|\brare\b/.test(headerRarityNorm)) rarity = 'rare';
+  else if (/conjunto|\bset\b/.test(headerRarityNorm)) rarity = 'set';
+  else if (/mitic|mythic/.test(fullNormNoSetCounter)) rarity = 'mythic';
+  else if (/unic|unique/.test(fullNormNoSetCounter)) rarity = 'unique';
+  else if (/legendari|legendary|imprimido|imprinted|aspecto|aspect/.test(fullNormNoSetCounter)) rarity = 'legendary';
+  else if (/conjunto|\bset\b/.test(fullNormNoSetCounter)) rarity = 'set';
+  else if (/raro|\brare\b/.test(fullNormNoSetCounter)) rarity = 'rare';
 
   const isAncestral = /ancestral/.test(fullNorm);
   const isHoradric = /horadric/.test(fullNorm);
@@ -552,6 +560,14 @@ export function parseOcrTooltipText(rawText: string): ParsedScannedItem {
     /(?:^\d{3,4}\s*(?:de\s*)?(?:poder\s*de\s*objeto|item\s*power|\bip\b)|(?:poder\s*de\s*objeto|item\s*power)\s*[:.]?\s*\d{3,4})/i;
   const isBaseArmorOrDpsRe =
     /^\d[\d.,]*\s*(?:de\s*)?(?:armadura|armor|dano\s*por\s*segundo|damage\s*per\s*second|dps|dano\s*por\s*golpe|damage\s*per\s*hit)(?:\s+.*)?$/i;
+  const isStandaloneRarityWordRe =
+    /^(?:ancestral(?:es)?|horadric[oa]s?|mitic[oa]s?|mythic|unic[oa]s?|unique|legendari[oa]s?|legendary|rar[oa]s?|rare)$/i;
+  const isJewelryImplicitResRe =
+    /^[•◆★✦*+]?\s*\d[\d.,]*\s*%?\s*(?:de\s*)?(?:a\s+todas\s+las\s+resistencias|resistencia\s+a\s+(?:todos(?:\s+los\s+elementos)?|fuego|frio|rayos|veneno|sombra)|resistance\s+to\s+all(?:\s+elements)?|(?:fire|cold|lightning|poison|shadow)\s+resistance)(?:\s*\([^)]*\))?$/i;
+  const isBootsImplicitEvadeRe =
+    /(?:\bevasion\b|\bevade\b)/i;
+  const isHoradricSetCounterRe =
+    /(?:contador\s+del\s+conjunto|set\s+count(?:er)?|piezas?\s+del\s+conjunto)/i;
   const isFooterStartRe =
     /^(?:requiere\s*nivel|requires?\s*level|vinculado\s*a\s*la\s*cuenta|account\s*bound|valor(?:\s*de\s*venta)?|sell\s*value|durabilidad|durability|reparar|repair|templados?\s*[:.]?\s*\d|tempers?\s*[:.]?\s*\d|propiedades?\s*perdidas|properties\s*lost|propiedad|properties|desplazar\s*hacia\s*abajo|scroll\s*down|marcar\s*como\s*basura|mark\s*as\s*junk|ocultar\s*comparacion|hide\s*comparison|equipar$|equip$|enlazar|soltar|clic\s|right\s*click|comparar|compare|mantener|hold\s*shift)/i;
   const isSocketLineRe = /^(?:hueco\s*vacio|espacio\s*vacio|empty\s*socket|ranura\s*vacia)/i;
@@ -581,6 +597,9 @@ export function parseOcrTooltipText(rawText: string): ParsedScannedItem {
       }
     }
     if (!baseStatLine && isBaseArmorOrDpsRe.test(n)) {
+      baseStatLine = line.replace(/\s*\([^)]*\)\s*$/, '').trim();
+    }
+    if (!baseStatLine && !/[\[\({]\s*[\d.,]+\s*[-–—]/.test(line) && isJewelryImplicitResRe.test(n)) {
       baseStatLine = line.replace(/\s*\([^)]*\)\s*$/, '').trim();
     }
     const tc = /(?:templados?|tempers?)\s*[:.]?\s*(\d+\s*\/\s*\d+)/i.exec(line);
@@ -674,8 +693,25 @@ export function parseOcrTooltipText(rawText: string): ParsedScannedItem {
     // Keep bracketed range lines like "[4,5 - 7,5]%" even though normalizeText strips [...]
     if ((!n || n.length < 2) && !/[\[\(\d]/.test(line)) continue;
 
-    // Always skip header/metadata, weapon base speed/damage, and Shield base implicit lines (Block Chance / Main Hand Weapon Damage)
-    if (isRaritySlotTypeRe.test(n) || isItemPowerRe.test(n) || isBaseArmorOrDpsRe.test(n)) continue;
+    // Always skip header/metadata, standalone rarity tags ("Horádrico"), weapon base speed/damage, Jewelry/Boots/Shield implicit lines
+    if (
+      isRaritySlotTypeRe.test(n) ||
+      isStandaloneRarityWordRe.test(n) ||
+      isItemPowerRe.test(n) ||
+      isBaseArmorOrDpsRe.test(n)
+    ) {
+      continue;
+    }
+    const lineHasRangeBracket = /[\[\({]\s*[\d.,]+\s*[-–—]\s*[\d.,]+/.test(line);
+    const isJewelryImplicitLine =
+      !lineHasRangeBracket &&
+      isJewelryImplicitResRe.test(n) &&
+      (affixLines.length === 0 || (detectedSlotHint === 'ring' && affixLines.length <= 1));
+    const isBootsImplicitLine =
+      !lineHasRangeBracket &&
+      affixLines.length === 0 &&
+      detectedSlotHint === 'boots' &&
+      isBootsImplicitEvadeRe.test(n);
     const isShieldImplicitBase =
       /(?:dano\s*de\s*arma\s*de\s*la\s*mano|main\s*hand\s*weapon\s*damage|blocked\s*damage\s*reduct|reduccion\s*de\s*dano\s*bloqueado)/i.test(
         n
@@ -683,8 +719,10 @@ export function parseOcrTooltipText(rawText: string): ParsedScannedItem {
       /^derecha(?:\s+\d+)?%?$|^right\s*hand(?:\s+\d+)?%?$/i.test(n) ||
       (affixLines.length === 0 &&
         /(?:probabilidad\s*de\s*bloqueo|block\s*chance)/i.test(n) &&
-        !/[\[\({]\s*[\d.,]+\s*[-–—]\s*[\d.,]+/.test(line));
+        !lineHasRangeBracket);
     if (
+      isJewelryImplicitLine ||
+      isBootsImplicitLine ||
       isShieldImplicitBase ||
       /(?:ataques\s*por\s*segundo|attacks?\s*per\s*second|dano\s*por\s*golpe|damage\s*per\s*hit)/i.test(n) ||
       /^(?:(?:muy\s*)?(?:rapida|lenta|normal|very\s*fast|fast|slow)\)?|calidad\s*\d|quality\s*\d|obtenido|maxeado|\+?\s*farmeo|farmear\s*en)/i.test(
@@ -733,7 +771,8 @@ export function parseOcrTooltipText(rawText: string): ParsedScannedItem {
     // Pure numeric / bracket range fragment (e.g. "[4,5 - 7,5]%", "15,0]% (-1,2%)", "15,0% (-1,2o/o)", "2.800]"):
     // Pre-clean deltas & "0/0" FIRST so OCR noise in compare diffs doesn't block merging!
     const preLine = preCleanOcrAffixLine(line);
-    const hasLetters = /[a-zA-ZáéíóúñÁÉÍÓÚÑ]/.test(preLine);
+    const letterCount = (preLine.match(/[a-zA-ZáéíóúñÁÉÍÓÚÑ]/g) || []).length;
+    const hasLetters = letterCount > 0;
     const prevAffix = affixLines[affixLines.length - 1];
     const prevAlreadyHasRange =
       prevAffix &&
@@ -757,6 +796,26 @@ export function parseOcrTooltipText(rawText: string): ParsedScannedItem {
         prevAffix.text = preCleanOcrAffixLine(`${prevAffix.text} ${preLine}`);
         prevAffix.roll = extractRollFromLine(prevAffix.text, upgradeCtx);
       }
+      continue;
+    }
+
+    // Reject tiny OCR icon/border noise like "2C", "1A", "850", "x3" that has fewer than 4 letters
+    if (letterCount < 4) {
+      continue;
+    }
+
+    // Wrapped continuation of a Horadric / Set Counter line (e.g. "+1 contador del conjunto Fuego" + "radiante celestial.")
+    // Must be checked BEFORE looksLikeSentenceEnd so a trailing "." on the set name does not flip phase to 'aspect'!
+    if (
+      prevAffix &&
+      prevAffix.isHoradric &&
+      !/\d/.test(line) &&
+      line.length <= 42 &&
+      !isAspectStartRe.test(n) &&
+      !/\b(?:obtienes|infliges|cuando|mientras|lanzar|enemigos|ejecutar|gain|deal|when\s+you|while\s+you|casting|enemies)\b/i.test(n)
+    ) {
+      prevAffix.text = `${prevAffix.text} ${line}`.replace(/\s+/g, ' ').trim();
+      prevAffix.roll = extractRollFromLine(prevAffix.text, upgradeCtx);
       continue;
     }
 
@@ -827,9 +886,21 @@ export function parseOcrTooltipText(rawText: string): ParsedScannedItem {
       continue;
     }
 
+    // Wrapped base stat opener whose numeric value wrapped onto the next line (e.g. "Multiplicador de daño por" + "vulnerabilidad x21% [16 - 28]%")
+    const looksLikeWrappedBaseStatOpener =
+      !looksLikeStatStart &&
+      !pendingHoradricTitle &&
+      line.length >= 8 &&
+      line.length <= 44 &&
+      !/[.!?]$/.test(line) &&
+      /^(?:[•◆★✦*+]?\s*)?(?:multiplicador|probabilidad|reduccion|generacion|regeneracion|dano|velocidad|acumulaciones|resistencia|critical|vulnerable|cooldown|lucky|resource|maximum)/i.test(
+        n
+      );
+
     // Also accept skill/temper stat lines whose leading "+13,0%" was missed by OCR (e.g. "Aura desafiante de potencia")
     const looksLikeNamedTemperLine =
       !looksLikeStatStart &&
+      !looksLikeWrappedBaseStatOpener &&
       !pendingHoradricTitle &&
       line.length >= 6 &&
       line.length <= 44 &&
@@ -837,16 +908,20 @@ export function parseOcrTooltipText(rawText: string): ParsedScannedItem {
       affixLines.length >= 2 &&
       affixLines.length <= 6;
 
-    if (looksLikeStatStart || looksLikeNamedTemperLine || pendingHoradricTitle) {
+    if (looksLikeStatStart || looksLikeWrappedBaseStatOpener || looksLikeNamedTemperLine || pendingHoradricTitle) {
       const cleanedBody = preCleanOcrAffixLine(line);
-      const isHoradricLine = Boolean(pendingHoradricTitle);
+      const isHoradricSetLine = isHoradricSetCounterRe.test(n);
+      const isHoradricLine = Boolean(pendingHoradricTitle) || isHoradricSetLine;
       const fullText = pendingHoradricTitle ? `${pendingHoradricTitle}: ${cleanedBody}` : cleanedBody;
       pendingHoradricTitle = null;
       affixLines.push({
         text: fullText,
-        isTempered: !isHoradricLine && (inTemperedTag || /⚒/.test(line) || /^[pP]\s+\d/.test(line) || looksLikeNamedTemperLine),
+        isTempered:
+          !isHoradricLine &&
+          !looksLikeWrappedBaseStatOpener &&
+          (inTemperedTag || /⚒/.test(line) || /^[pP]\s+\d/.test(line) || looksLikeNamedTemperLine),
         isHoradric: isHoradricLine || undefined,
-        isGreaterHint: /[★]/.test(line),
+        isGreaterHint: !isHoradricLine && /[★]/.test(line),
         roll: extractRollFromLine(fullText, upgradeCtx),
       });
     }
@@ -874,16 +949,15 @@ export function parseOcrTooltipText(rawText: string): ParsedScannedItem {
     }
   }
 
-  // Greater Affix (★) detection for Ancestral / 800+ IP items:
-  // In Diablo IV, a Greater Affix (★) NEVER shows a [min - max] range because it is always a fixed 150% max roll!
-  // Whenever at least 1 other explicit affix on the item HAS a [min - max] range (proving Advanced Tooltips are enabled),
-  // any non-tempered explicit affix on an Ancestral/800+ IP item that has a numeric stat value and NO [min - max] range IS a Greater Affix (★ GA)!
-  const explicitHasBracketCount = affixLines.filter((af) => !af.isTempered && Boolean(af.roll)).length;
-  const canInferGreaterAffix =
-    (isAncestral || (itemPower !== null && itemPower >= 800)) && explicitHasBracketCount >= 1;
+  // Greater Affix (★) detection STRICTLY for Ancestral items:
+  // In Diablo IV, non-Ancestral Season 16 items can also be 850 IP with 0 Greater Affixes — ONLY Ancestral items roll ★ GAs!
+  // On an Ancestral item where at least 1 other explicit affix HAS a [min - max] range (Advanced Tooltips enabled),
+  // any non-tempered, non-horadric explicit affix with a numeric stat value and NO [min - max] range IS a Greater Affix (★ GA).
+  const explicitHasBracketCount = affixLines.filter((af) => !af.isTempered && !af.isHoradric && Boolean(af.roll)).length;
+  const canInferGreaterAffix = isAncestral && explicitHasBracketCount >= 1;
 
   for (const af of affixLines) {
-    if (af.isTempered) continue;
+    if (af.isTempered || af.isHoradric) continue;
     const hasNoBracket = !/[\[\({]\s*[\d.,]+\s*[-–—]/.test(af.text);
     const numMatch = /[+x×]?\s*([\d.,]+)\s*%?/.exec(af.text);
     const numVal = numMatch ? parseD4Number(numMatch[1]) : null;

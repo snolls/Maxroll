@@ -364,7 +364,11 @@ input {
 .main-content {
   flex: 1;
   overflow-y: auto;
-  padding: 20px 24px 36px;
+  padding: 0 24px 36px;
+}
+
+.main-content-inner {
+  padding-top: 20px;
 }
 
 /* Toast Notification */

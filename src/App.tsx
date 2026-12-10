@@ -1226,6 +1226,7 @@ export const App: React.FC = () => {
       </nav>
 
       <main className="main-content">
+        <div className="main-content-inner">
         {toast && (
           <SyncToast
             message={toast.message}
@@ -1315,6 +1316,7 @@ export const App: React.FC = () => {
             onToggleScannerHotkeyEnabled={handleToggleScannerHotkeyEnabled}
           />
         )}
+        </div>
       </main>
       <UpdateModal
         state={updateState}
