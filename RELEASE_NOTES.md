@@ -1,9 +1,5 @@
-## 💎 Novedades de Sanctuary Codex v1.0.30
+## ⬡ Novedades de Sanctuary Codex v1.0.31
 
-### 🛠️ Corrección en la detección de engarces y gemas/runas (Joyero)
-- **Sin falsos positivos en Joyero**: el analizador ya no marca **Joyero — Gemas / Runas** como **`LISTO`** cuando el objeto no tiene engarces todavía; ahora distingue correctamente entre:
-  - **Sin engarces**: indica **`HACER · Joyero — Añadir engarces y colocar Gemas / Runas`**.
-  - **Huecos vacíos (`Hueco vacío`)**: indica **`HACER · Joyero — Engarzar`**.
-  - **Gemas o Runas distintas**: indica **`HACER · Joyero — Cambiar Gemas / Runas`**.
-  - **Gemas / Palabra Rúnica recomendada equipada**: marca **`LISTO · Joyero — Gemas / Runas correctas equipadas`**.
-  - **Tooltip con scroll en Diablo IV**: muestra **`REVISAR · Joyero — Comprobar engarces`** si la parte inferior quedó oculta por el juego.
+### 💾 Memoria de paso en Paragón y Árbol de Habilidades
+- **Primer paso por defecto**: la primera vez que entras en **Paragón** (o en una variante nueva de progresión) se abre en el **primer paso** (por ejemplo, *Glifos de nivel 50*) en lugar de saltar directamente al último (*Glifos nivel 150*).
+- **Recuerda tu última selección**: el paso de Paragón y de Habilidades que selecciones se guarda automáticamente por build y por variante de progresión, manteniéndose intacto al cambiar de pestaña, cerrar o actualizar la aplicación.

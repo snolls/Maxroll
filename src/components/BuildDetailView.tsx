@@ -120,6 +120,8 @@ interface SavedBuildViewState {
   variantIdx?: number;
   section?: DetailSection;
   warPlanIdx?: number;
+  paragonStepByVariant?: Record<string, number>;
+  skillStepByVariant?: Record<string, number>;
   gearView?: 'cards' | 'priority';
   paragonView?: 'interactive' | 'cards';
   skillView?: 'interactive' | 'list';
@@ -623,6 +625,8 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
   const [warPlanView, setWarPlanView] = useState<'interactive' | 'list'>('interactive');
   const restoredSlugRef = useRef<string | null>(null);
   const restoredWarPlanRef = useRef<number | null>(null);
+  const paragonStepMapRef = useRef<Record<string, number>>({});
+  const skillStepMapRef = useRef<Record<string, number>>({});
   const skipNextWriteRef = useRef(false);
   const seenScanSeqRef = useRef(scanCaptureSeq);
 
@@ -655,6 +659,14 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
     if (saved?.mercView === 'interactive' || saved?.mercView === 'list') setMercView(saved.mercView);
     if (saved?.warPlanView === 'interactive' || saved?.warPlanView === 'list') setWarPlanView(saved.warPlanView);
     restoredWarPlanRef.current = typeof saved?.warPlanIdx === 'number' ? saved.warPlanIdx : null;
+    paragonStepMapRef.current =
+      saved?.paragonStepByVariant && typeof saved.paragonStepByVariant === 'object'
+        ? { ...saved.paragonStepByVariant }
+        : {};
+    skillStepMapRef.current =
+      saved?.skillStepByVariant && typeof saved.skillStepByVariant === 'object'
+        ? { ...saved.skillStepByVariant }
+        : {};
     restoredSlugRef.current = data.slug;
   }, [data?.slug]);
 
@@ -663,10 +675,18 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
   useEffect(() => {
     if (!activeVariant) return;
     setGearStatusFilter('all');
+    const vKey = String(variantIdx);
     const skSteps = activeVariant.skillTreeSteps || [];
-    setSkillStepIdx(skSteps.length > 0 ? skSteps.length - 1 : 0);
+    const savedSk = skillStepMapRef.current[vKey];
+    const nextSk = typeof savedSk === 'number' && savedSk >= 0 && savedSk < skSteps.length ? savedSk : 0;
     const pgSteps = activeVariant.paragonSteps || [];
-    setParagonStepIdx(pgSteps.length > 0 ? pgSteps.length - 1 : 0);
+    const savedPg = paragonStepMapRef.current[vKey];
+    const nextPg = typeof savedPg === 'number' && savedPg >= 0 && savedPg < pgSteps.length ? savedPg : 0;
+    if (nextSk !== skillStepIdx || nextPg !== paragonStepIdx) {
+      skipNextWriteRef.current = true;
+    }
+    setSkillStepIdx(nextSk);
+    setParagonStepIdx(nextPg);
     const wpCount = activeVariant.warPlans?.length || 0;
     if (restoredWarPlanRef.current !== null && restoredWarPlanRef.current >= 0 && restoredWarPlanRef.current < wpCount) {
       setWarPlanIdx(restoredWarPlanRef.current);
@@ -683,17 +703,34 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
       skipNextWriteRef.current = false;
       return;
     }
+    const vKey = String(variantIdx);
+    paragonStepMapRef.current[vKey] = paragonStepIdx;
+    skillStepMapRef.current[vKey] = skillStepIdx;
     writeSavedBuildView(data.slug, {
       variantIdx,
       section,
       warPlanIdx,
+      paragonStepByVariant: { ...paragonStepMapRef.current },
+      skillStepByVariant: { ...skillStepMapRef.current },
       gearView,
       paragonView,
       skillView,
       mercView,
       warPlanView,
     });
-  }, [data?.slug, variantIdx, section, warPlanIdx, gearView, paragonView, skillView, mercView, warPlanView]);
+  }, [
+    data?.slug,
+    variantIdx,
+    section,
+    warPlanIdx,
+    paragonStepIdx,
+    skillStepIdx,
+    gearView,
+    paragonView,
+    skillView,
+    mercView,
+    warPlanView,
+  ]);
 
   if (!data && loading) {
     return (
@@ -732,9 +769,9 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
 
   const classColor = CLASS_COLORS[data.classSlug] || '#e0a94c';
   const skillTreeSteps = activeVariant?.skillTreeSteps || [];
-  const activeSkillStep = skillTreeSteps[skillStepIdx] || skillTreeSteps[skillTreeSteps.length - 1] || null;
+  const activeSkillStep = skillTreeSteps[skillStepIdx] || skillTreeSteps[0] || null;
   const paragonSteps = activeVariant?.paragonSteps || [];
-  const activeParagonStep = paragonSteps[paragonStepIdx] || paragonSteps[paragonSteps.length - 1] || null;
+  const activeParagonStep = paragonSteps[paragonStepIdx] || paragonSteps[0] || null;
   const warPlans = activeVariant?.warPlans || [];
   const activeWarPlan = warPlans[warPlanIdx] || warPlans[0] || null;
   const anyVariantHasParagon = data.variants.some((v) => (v.paragonSteps?.length || 0) > 0);
