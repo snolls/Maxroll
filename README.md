@@ -32,6 +32,7 @@
   <a href="#-instalación-rápida-windows">Instalación</a> ·
   <a href="#-interfaz-y-traducción-dinámica-es--en">Idioma ES/EN</a> ·
   <a href="#-actualizaciones-automáticas">Actualizaciones</a> ·
+  <a href="#-seguridad-y-verificación-virustotal--sha-256">Seguridad</a> ·
   <a href="#-política-de-privacidad">Privacidad</a> ·
   <a href="#-referencias">Referencias</a> ·
   <a href="#-agradecimientos">Agradecimientos</a> ·
@@ -86,6 +87,13 @@ Marca cada pieza de tu build como **Obtenido** (resaltado verde `✓`) u **Obten
   <img src="docs/images/screenshot-build-gear.png" alt="Equipamiento, Maximización y progreso Obtenido/Maxeado en Sanctuary Codex" width="100%" />
 </p>
 
+### 📸 Analizador y Comparador de Objetos (Equipado vs Bolsa)
+Pulsa tu tecla o botón del ratón favorito (Rueda, Lateral 4/5, `Alt+Clic`, `F8`...) sobre cualquier objeto en Diablo IV para analizarlo al instante de forma **100 % local**. Compara automáticamente **Equipado vs Bolsa**, recalcula la calidad real de cada afijo teniendo en cuenta **Calidad 25 / Maximización (`↑`)**, distingue **Afijos Superiores (`★ GA`)** y **Horádricos (`✦`)**, y te entrega un **plan paso a paso por NPC** (Ocultista, Herrero y Joyero).
+
+<p align="center">
+  <img src="docs/images/screenshot-item-scanner.png" alt="Analizador y Comparador de Objetos Equipado vs Bolsa en Sanctuary Codex" width="100%" />
+</p>
+
 ### 🔶 Prioridad de Estadísticas por Ranura
 Alterna con un clic a **Prioridad por Ranura** para ver el orden exacto de estadísticas por pieza con la leyenda visual de **Maximización (`↑`)**, **Templado (`⚒`)**, **Superior (`★`)** y los indicadores de **Obtenido / Maxeado**.
 
@@ -135,6 +143,13 @@ Mantente al día con notas de parche, hotfixes y accesos directos a Maxroll D4 y
   <img src="docs/images/screenshot-hub-resources.png" alt="Noticias y Recursos de Diablo 4" width="100%" />
 </p>
 
+### ⚡ Rendimiento Real (Uso de CPU y RAM)
+Diseñada para mantenerse abierta junto a Diablo IV sin restarte FPS, incluso en equipos modestos: **~0,1 % de CPU en reposo**, **~255 MB de RAM privada total**, **0 interrupciones en segundo plano** y análisis local bajo demanda en ~200 ms.
+
+<p align="center">
+  <img src="docs/images/screenshot-performance.png" alt="Rendimiento real de CPU y RAM en Sanctuary Codex" width="100%" />
+</p>
+
 ---
 
 ## 🚀 Instalación rápida (Windows)
@@ -144,6 +159,23 @@ Mantente al día con notas de parche, hotfixes y accesos directos a Maxroll D4 y
 3. Ejecuta el asistente paso a paso en español: podrás elegir carpeta de instalación y si deseas crear accesos directos en el **Escritorio** y/o **Menú Inicio**.
 
 > **Nota de Windows:** Al ser una aplicación comunitaria gratuita sin firma comercial, Windows puede mostrar un aviso la primera vez. Haz clic en **Más información → Ejecutar de todas formas**.
+
+---
+
+## 🛡️ Seguridad y Verificación (VirusTotal / SHA-256)
+
+- **Código abierto y transparente**: puedes revisar el código fuente completo de la aplicación directamente en este repositorio.
+- **Totalmente independiente del cliente del juego**: no lee la memoria de Diablo IV, no inyecta overlays ni modifica archivos del juego.
+- **Verificación oficial del instalador (`v1.0.31`)**:
+  - **Archivo**: `Sanctuary-Codex-Setup-1.0.31.exe`
+  - **SHA-256**: `e3bd4245d2c564a7ac032261e7840c7a427dcefa74c4d1c60bba6fe72c002146`
+  - **VirusTotal**: **[Consultar análisis en VirusTotal](https://www.virustotal.com/gui/file/e3bd4245d2c564a7ac032261e7840c7a427dcefa74c4d1c60bba6fe72c002146)**
+
+Puedes verificar el hash del instalador descargado en tu propio equipo desde PowerShell:
+
+```powershell
+Get-FileHash .\Sanctuary-Codex-Setup-1.0.31.exe -Algorithm SHA256
+```
 
 ---
 

@@ -32,6 +32,7 @@
   <a href="#-quick-install-windows">Install</a> ·
   <a href="#-bilingual-interface--dynamic-translation-en--es">EN/ES Language</a> ·
   <a href="#-automatic-updates">Updates</a> ·
+  <a href="#-security--verification-virustotal--sha-256">Security</a> ·
   <a href="#-privacy-policy">Privacy</a> ·
   <a href="#-references">References</a> ·
   <a href="#-acknowledgments">Acknowledgments</a> ·
@@ -86,6 +87,13 @@ Mark every piece of your build as **Obtained** (emerald green `✓`) or **Obtain
   <img src="docs/images/screenshot-build-gear.png" alt="Equipment, Masterworking and Obtained/Maxed tracking in Sanctuary Codex" width="100%" />
 </p>
 
+### 📸 Live Item Scanner & Equipped-vs-Bag Comparator
+Press your favorite key, combo, or mouse button (Middle Click, Mouse 4/5, `Alt+Click`, `F8`...) while hovering any item in Diablo IV for an instant **100% local** analysis. Automatically compares **Equipped vs Bag**, adjusts true affix rolls for **Quality 25 / Masterworking (`↑`)**, distinguishes **Greater Affixes (`★ GA`)** and **Horadric (`✦`)** affixes, and outputs a **step-by-step NPC craft plan** (Occultist, Blacksmith, Jeweler).
+
+<p align="center">
+  <img src="docs/images/screenshot-item-scanner.png" alt="Live Item Scanner and Equipped-vs-Bag Comparator in Sanctuary Codex" width="100%" />
+</p>
+
 ### 🔶 Stat Priority by Slot
 Switch to **Stat Priority** with a single click to inspect ranked affixes per slot with the **Masterworking (`↑`)**, **Tempering (`⚒`)**, **Greater (`★`)** legend and live **Obtained / Maxed** indicators.
 
@@ -135,6 +143,13 @@ Stay up to date with patch notes, hotfixes, and direct shortcuts to Maxroll D4 a
   <img src="docs/images/screenshot-hub-resources.png" alt="Diablo 4 News and Resources" width="100%" />
 </p>
 
+### ⚡ Real Performance (CPU & RAM Usage)
+Engineered to stay open alongside Diablo IV with zero FPS impact — even on lower-spec PCs: **~0.1% idle CPU**, **~255 MB total private RAM**, **0 idle background wakeups**, and ~200 ms on-demand local OCR analysis.
+
+<p align="center">
+  <img src="docs/images/screenshot-performance.png" alt="Real CPU and RAM usage in Sanctuary Codex" width="100%" />
+</p>
+
 ---
 
 ## 🚀 Quick Install (Windows)
@@ -144,6 +159,23 @@ Stay up to date with patch notes, hotfixes, and direct shortcuts to Maxroll D4 a
 3. Run the step-by-step setup wizard: choose your installation folder and whether to create **Desktop** and/or **Start Menu** shortcuts.
 
 > **Windows SmartScreen Note:** As a free, unsigned community project, Windows may show a SmartScreen warning the first time you run the installer. Click **More info → Run anyway**.
+
+---
+
+## 🛡️ Security & Verification (VirusTotal / SHA-256)
+
+- **100% open source & transparent**: you can audit the complete source code directly in this repository.
+- **Zero game client interaction**: never reads Diablo IV memory, never injects overlays, and never modifies game files.
+- **Official installer verification (`v1.0.31`)**:
+  - **File**: `Sanctuary-Codex-Setup-1.0.31.exe`
+  - **SHA-256**: `e3bd4245d2c564a7ac032261e7840c7a427dcefa74c4d1c60bba6fe72c002146`
+  - **VirusTotal**: **[View VirusTotal report](https://www.virustotal.com/gui/file/e3bd4245d2c564a7ac032261e7840c7a427dcefa74c4d1c60bba6fe72c002146)**
+
+You can verify the downloaded installer hash locally in Windows PowerShell:
+
+```powershell
+Get-FileHash .\Sanctuary-Codex-Setup-1.0.31.exe -Algorithm SHA256
+```
 
 ---
 
