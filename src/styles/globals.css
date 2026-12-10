@@ -746,7 +746,7 @@ input {
   border: 1px solid var(--border-subtle);
   border-radius: 14px;
   padding: 20px 22px;
-  margin-bottom: 18px;
+  margin-bottom: 8px;
 }
 
 .detail-header-top {
@@ -822,11 +822,32 @@ input {
   color: var(--gold-bright);
 }
 
+.detail-subnav-sentinel {
+  height: 1px;
+  margin-top: -1px;
+  pointer-events: none;
+}
+
 .detail-subnav {
+  position: sticky;
+  top: 0;
+  z-index: 35;
   display: flex;
   gap: 6px;
-  margin-bottom: 18px;
+  margin: 0 -24px 10px;
+  padding: 10px 24px;
   flex-wrap: wrap;
+  background: transparent;
+  border-bottom: 1px solid transparent;
+  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.detail-subnav.is-stuck {
+  background: rgba(14, 12, 20, 0.93);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom-color: rgba(224, 169, 76, 0.24);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
 }
 
 .subnav-btn {

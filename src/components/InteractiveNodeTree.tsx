@@ -10,6 +10,7 @@ interface InteractiveNodeTreeProps {
   defaultAllocatedOnly?: boolean;
   title?: string;
   selectorsBar?: React.ReactNode;
+  selectorsBarFullscreenOnly?: boolean;
   lang?: GameLanguage;
 }
 
@@ -204,6 +205,7 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
   defaultAllocatedOnly = false,
   title,
   selectorsBar,
+  selectorsBarFullscreenOnly = false,
   lang = 'eses',
 }) => {
   const kindMeta = useMemo(() => getKindMeta(lang), [lang]);
@@ -459,7 +461,7 @@ export const InteractiveNodeTree: React.FC<InteractiveNodeTreeProps> = ({
 
   const boardShell = (
     <div className={`interactive-board-shell ${isFullscreen ? 'is-fullscreen' : ''}`}>
-      {selectorsBar}
+      {selectorsBar && (!selectorsBarFullscreenOnly || isFullscreen) ? selectorsBar : null}
       <div className="interactive-toolbar">
         <div className="interactive-focus-pills">
           {isFullscreen && (

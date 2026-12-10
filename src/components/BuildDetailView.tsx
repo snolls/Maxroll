@@ -629,6 +629,40 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
   const skillStepMapRef = useRef<Record<string, number>>({});
   const skipNextWriteRef = useRef(false);
   const seenScanSeqRef = useRef(scanCaptureSeq);
+  const subnavSentinelRef = useRef<HTMLDivElement | null>(null);
+  const [subnavStuck, setSubnavStuck] = useState(false);
+
+  // Track when the build section subnav sticks to the top of .main-content
+  useEffect(() => {
+    const sentinel = subnavSentinelRef.current;
+    if (!sentinel) return;
+    const scroller = sentinel.closest('.main-content') as HTMLElement | null;
+    if (!scroller || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        const rootTop = entry.rootBounds?.top ?? scroller.getBoundingClientRect().top;
+        setSubnavStuck(!entry.isIntersecting && entry.boundingClientRect.top <= rootTop + 1);
+      },
+      { root: scroller, threshold: 0 }
+    );
+    io.observe(sentinel);
+    return () => io.disconnect();
+  }, [data?.slug, variantIdx]);
+
+  const selectSection = (next: DetailSection) => {
+    setSection(next);
+    if (subnavStuck && subnavSentinelRef.current) {
+      const scroller = subnavSentinelRef.current.closest('.main-content') as HTMLElement | null;
+      if (scroller) {
+        const delta =
+          subnavSentinelRef.current.getBoundingClientRect().top -
+          scroller.getBoundingClientRect().top;
+        scroller.scrollTo({ top: Math.max(0, scroller.scrollTop + delta), behavior: 'smooth' });
+      }
+    }
+  };
 
   // Auto-open the Item Scanner section whenever a global capture finishes while viewing this build
   useEffect(() => {
@@ -924,16 +958,17 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
 
       {activeVariant ? (
         <>
-          <div className="detail-subnav">
+          <div ref={subnavSentinelRef} className="detail-subnav-sentinel" aria-hidden="true" />
+          <div className={`detail-subnav ${subnavStuck ? 'is-stuck' : ''}`}>
             <button
               className={`subnav-btn ${section === 'overview' ? 'active' : ''}`}
-              onClick={() => setSection('overview')}
+              onClick={() => selectSection('overview')}
             >
               <Swords size={14} /> {tr(lang, 'Habilidades & Árbol', 'Skills & Tree')}
             </button>
             <button
               className={`subnav-btn ${section === 'gear' ? 'active' : ''}`}
-              onClick={() => setSection('gear')}
+              onClick={() => selectSection('gear')}
             >
               <Shield size={14} /> {tr(lang, 'Equipo', 'Gear')} ({activeVariant.gear.length})
               {gearObtainedCount > 0 && (
@@ -946,7 +981,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
             </button>
             <button
               className={`subnav-btn subnav-scanner-btn ${section === 'scanner' ? 'active' : ''}`}
-              onClick={() => setSection('scanner')}
+              onClick={() => selectSection('scanner')}
             >
               <Camera size={14} /> {tr(lang, 'Analizar Objeto', 'Scan Item')}
               {scannerStatus?.hotkey && scannerStatus?.hotkeyEnabled !== false && (
@@ -957,20 +992,20 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
             </button>
             <button
               className={`subnav-btn ${section === 'paragon' ? 'active' : ''}`}
-              onClick={() => setSection('paragon')}
+              onClick={() => selectSection('paragon')}
             >
               <Hexagon size={14} /> {tr(lang, 'Paragón', 'Paragon')} {activeParagonStep ? `(${activeParagonStep.boards.length})` : ''}
             </button>
             <button
               className={`subnav-btn ${section === 'mercenary' ? 'active' : ''}`}
-              onClick={() => setSection('mercenary')}
+              onClick={() => selectSection('mercenary')}
             >
               <Users size={14} /> {tr(lang, 'Mercenarios', 'Mercenaries')}
             </button>
             {hasWarPlansOrSeasonal && (
               <button
                 className={`subnav-btn ${section === 'warplans_season' ? 'active' : ''}`}
-                onClick={() => setSection('warplans_season')}
+                onClick={() => selectSection('warplans_season')}
               >
                 <Flame size={14} />{' '}
                 {warPlans.length > 0
@@ -980,13 +1015,13 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
             )}
             <button
               className={`subnav-btn ${section === 'aspects_stats' ? 'active' : ''}`}
-              onClick={() => setSection('aspects_stats')}
+              onClick={() => selectSection('aspects_stats')}
             >
               <BarChart3 size={14} /> {tr(lang, 'Aspectos', 'Aspects')} ({activeVariant.aspectsSummary.length}) & Stats
             </button>
             <button
               className={`subnav-btn ${section === 'notes' ? 'active' : ''}`}
-              onClick={() => setSection('notes')}
+              onClick={() => selectSection('notes')}
             >
               <BookOpen size={14} /> {tr(lang, 'Notas, FAQs & Cambios', 'Notes, FAQs & Changelog')}
               {data.translatingNotes && <Loader2 size={12} className="spin" color="#e0a94c" />}
@@ -1852,6 +1887,7 @@ export const BuildDetailView: React.FC<BuildDetailViewProps> = ({
                       height={540}
                       lang={lang}
                       title={`${tr(lang, 'Plan de Guerra', 'War Plan')} · ${activeWarPlan.title}`}
+                      selectorsBarFullscreenOnly
                       selectorsBar={renderBoardSelectors(
                         warPlans.length > 1 ? (
                           <div className="board-selector-group">
