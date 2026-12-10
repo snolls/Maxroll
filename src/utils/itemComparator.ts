@@ -1101,9 +1101,45 @@ function buildActionSteps(
     }
   }
 
-  // 5. Jeweler Sockets (Gems / Runes)
+  // 5. Jeweler Sockets (Gems / Runes) — NEVER mark as DONE unless recommended gems/runes are genuinely detected in tooltip!
   if (target.sockets && target.sockets.length > 0) {
     const socketNames = target.sockets.map((s) => s.name).join(' + ');
+    // Inspect lines BEFORE "Propiedades perdidas" / "Requiere nivel" for actual socketed gems or runewords
+    const rawPreFooter = (() => {
+      const out: string[] = [];
+      for (const l of parsed.rawLines) {
+        const nl = normalizeText(l);
+        if (/^(?:propiedades?\s*perdidas|properties\s*lost|requiere\s*nivel|requires?\s*level|valor\b|durabilidad)/i.test(nl)) {
+          break;
+        }
+        out.push(nl);
+      }
+      return out.join(' ');
+    })();
+
+    const GEM_BASE_TOKENS = [
+      'rubi', 'ruby', 'esmeralda', 'emerald', 'craneo', 'skull', 'zafiro', 'sapphire',
+      'topacio', 'topaz', 'amatista', 'amethyst', 'diamante', 'diamond',
+    ];
+    const hasRunewordBlock = /\b(?:rebose|overflow|ofrenda|offering)\b/.test(rawPreFooter);
+
+    // Check if recommended gems or runeword names appear on the scanned item
+    const targetSocketNorms = target.sockets.map((s) => normalizeText(s.name));
+    const joinedRuneWord = targetSocketNorms.length === 2 ? `${targetSocketNorms[0]}${targetSocketNorms[1]}` : '';
+    const allSocketsDetected =
+      (joinedRuneWord.length >= 5 && rawPreFooter.replace(/\s+/g, '').includes(joinedRuneWord.replace(/\s+/g, ''))) ||
+      targetSocketNorms.every((sn) => {
+        if (!sn) return false;
+        if (rawPreFooter.includes(sn)) return true;
+        // Match base gem keyword (e.g. "rubi" from "rubi sin defectos")
+        const gemWord = GEM_BASE_TOKENS.find((g) => sn.includes(g));
+        if (gemWord && new RegExp(`\\b${gemWord}\\b`).test(rawPreFooter)) return true;
+        return false;
+      });
+    const anyOtherGemDetected =
+      !allSocketsDetected &&
+      (hasRunewordBlock || GEM_BASE_TOKENS.some((g) => new RegExp(`\\b${g}\\b`).test(rawPreFooter)));
+
     if (parsed.emptySockets > 0) {
       steps.push({
         id: 'jeweler-todo',
@@ -1112,15 +1148,39 @@ function buildActionSteps(
         title: es
           ? `Joyero — Engarzar (${parsed.emptySockets} hueco${parsed.emptySockets > 1 ? 's' : ''} vacío${parsed.emptySockets > 1 ? 's' : ''})`
           : `Jeweler — Socket (${parsed.emptySockets} empty socket${parsed.emptySockets > 1 ? 's' : ''})`,
-        detail: `${es ? 'Recomendado en build' : 'Build recommendation'}: ${socketNames}`,
+        detail: `${es ? 'Coloca en los huecos' : 'Insert into sockets'}: ${socketNames}`,
+      });
+    } else if (allSocketsDetected) {
+      steps.push({
+        id: 'jeweler-done',
+        station: 'jeweler',
+        status: 'done',
+        title: es ? 'Joyero — Gemas / Runas correctas equipadas' : 'Jeweler — Recommended Gems / Runes Socketed',
+        detail: socketNames,
+      });
+    } else if (anyOtherGemDetected) {
+      steps.push({
+        id: 'jeweler-swap',
+        station: 'jeweler',
+        status: 'todo',
+        title: es ? 'Joyero — Cambiar Gemas / Runas' : 'Jeweler — Swap Gems / Runes',
+        detail: `${es ? 'La build recomienda' : 'Build recommends'}: ${socketNames}`,
+      });
+    } else if (parsed.isTruncatedByGameScroll) {
+      steps.push({
+        id: 'jeweler-check',
+        station: 'jeweler',
+        status: 'warn',
+        title: es ? 'Joyero — Comprobar engarces (tooltip con scroll)' : 'Jeweler — Check Sockets (scrolled tooltip)',
+        detail: `${es ? 'No se ven engarces arriba; la build recomienda' : 'Sockets not visible above scroll; build recommends'}: ${socketNames}`,
       });
     } else {
       steps.push({
-        id: 'jeweler-info',
+        id: 'jeweler-add',
         station: 'jeweler',
-        status: 'done',
-        title: es ? 'Joyero — Gemas / Runas recomendadas' : 'Jeweler — Recommended Gems / Runes',
-        detail: socketNames,
+        status: 'todo',
+        title: es ? 'Joyero — Añadir engarces y colocar Gemas / Runas' : 'Jeweler — Add Sockets & Insert Gems / Runes',
+        detail: `${es ? 'Esta pieza no tiene engarces todavía. Añádelos en el Joyero y coloca' : 'This item has no sockets yet. Add sockets at the Jeweler and insert'}: ${socketNames}`,
       });
     }
   }
