@@ -938,9 +938,15 @@ export const ItemScannerView: React.FC<ItemScannerViewProps> = ({
                     </div>
                     <div className="scanner-h2h-side-meta">
                       <span>
-                        {equippedReport.matchedCoreCount}/{equippedReport.totalCoreCount}{' '}
+                        {equippedReport.matchedCoreCount}/{equippedReport.totalCoreCount}
+                        {headToHead.equippedPotentialCore > equippedReport.matchedCoreCount
+                          ? ` → ${headToHead.equippedPotentialCore}/${headToHead.totalCore}`
+                          : ''}{' '}
                         {tr(lang, 'clave', 'core')}
                       </span>
+                      {equippedReport.parsed.itemPower && (
+                        <span>· {equippedReport.parsed.itemPower} IP</span>
+                      )}
                       {headToHead.equippedBaseRollPct !== null && (
                         <span>
                           · {tr(lang, 'Base:', 'Base:')} {headToHead.equippedBaseRollPct}%
@@ -983,6 +989,9 @@ export const ItemScannerView: React.FC<ItemScannerViewProps> = ({
                           : ''}{' '}
                         {tr(lang, 'clave', 'core')}
                       </span>
+                      {candidateReport.parsed.itemPower && (
+                        <span>· {candidateReport.parsed.itemPower} IP</span>
+                      )}
                       {headToHead.candidateBaseRollPct !== null && (
                         <span>
                           · {tr(lang, 'Base:', 'Base:')} {headToHead.candidateBaseRollPct}%

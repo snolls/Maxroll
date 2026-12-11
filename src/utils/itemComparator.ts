@@ -181,9 +181,10 @@ function preCleanOcrAffixLine(raw: string): string {
   return splitOcrGluedWords(raw)
     // OCR reads "%" as "0/0" or "o/o" (e.g. "220/0" -> "22%") — run BEFORE stripping compare deltas!
     .replace(/(\d+(?:[.,]\d+)?)\s*[0oO°]\s*\/\s*[0oO°](?=\s|$|[\]\)\[])/g, '$1%')
-    // Strip Diablo IV compare-mode trailing diff parentheses (even if closing ')' or '%' was garbled by OCR):
-    // e.g. "(-14)", "(-385)", "(+20%)", "(-1,2%)", "(-1,2%", "(-2,3%)", "(-11 % dureza)", or stray trailing "("
+    // Strip Diablo IV compare-mode trailing diff parentheses (even if opening '(' or closing ')' was split/garbled by OCR):
+    // e.g. "(-14)", "(-385)", "(+20%)", "(-1,2%)", "(-1,2%", "(-2,3%)", "+1.250)", "(-11 % dureza)", or stray trailing "("
     .replace(/\s*\(\s*[+-]?\s*[\d.,]+(?:\s*(?:%|o\/o|0\/0)?(?:\s*(?:dureza|toughness|dps|armadura|armor|vida|life))?)?\s*\)?\s*$/i, '')
+    .replace(/\s+[+-][\d.,]+\s*%?\s*\)\s*$/i, '')
     .replace(/\s*\(\s*$/, '')
     // OCR reads leading bullet/temper icon (⚒, •, ◆) as stray letter/digit before number ("P 22%", "0 +1.112", "p +13,0%")
     .replace(/^[•◆★✦*⚒·\-|\/\\]+\s*/, '')
@@ -222,10 +223,10 @@ function roundRangeDisplay(v: number, hasDecimals: boolean): number {
  */
 function extractRollFromLine(line: string, upgradeCtx?: UpgradeScaleContext): ParsedRollInfo | undefined {
   const cleanedLine = preCleanOcrAffixLine(line);
-  // Match bracketed range like [1.016 - 1.225], [83 - 99], [3 - 4], [4,5 - 7,5]%
+  // Match bracketed range like [1.016 - 1.225], [83 - 99], [3 - 4], [4,5 - 7,5]%, or OCR-dropped hyphen [1.221 1.526]
   // Also tolerate OCR misreading closing ']' as '1', 'l', 'I', or '|' before space / '%' / end
   const rangeMatch =
-    /[\[\({]\s*([\d.,]+)\s*[-–—]\s*([\d.,]+)\s*[\]\)}]/.exec(cleanedLine) ||
+    /[\[\({]\s*([\d.,]+)\s*(?:[-–—]|\s+)\s*([\d.,]+)\s*[\]\)}]/.exec(cleanedLine) ||
     /[\[\({]\s*([\d.,]+)\s*[-–—]\s*([\d.,]+?)(?:[1lI|](?=\s|%|$))/.exec(cleanedLine) ||
     /[\[\({]\s*([\d.,]+)\s*[-–—]\s*([\d.,]+)\s*%/.exec(cleanedLine);
   if (!rangeMatch) return undefined;
@@ -787,17 +788,27 @@ export function parseOcrTooltipText(rawText: string): ParsedScannedItem {
     const prevAlreadyHasRange =
       prevAffix &&
       (Boolean(prevAffix.roll) ||
-        /[\[\({]\s*\d[\d.,]*\s*[-–—]\s*\d/.test(prevAffix.text) ||
+        /[\[\({]\s*\d[\d.,]*\s*(?:[-–—]|\s+)\s*\d[\d.,]*\s*[\]\)}]/.test(prevAffix.text) ||
         /\d\s*[-–—]\s*\d+\s*[\]\)}1lI]?$/.test(prevAffix.text));
     const prevHasUnclosedBracket = Boolean(
       prevAffix && /[\[\({][^\]\)}]*$/.test(prevAffix.text) && !prevAlreadyHasRange
     );
 
-    const isClosingRangeContinuation = /^[\d.,]+\s*[\]\)}1lI%]?\s*%?$/.test(preLine);
+    const closingRangeMatch = /^[-–—]?\s*([\d.,]+\s*[\]\)}1lI|]?\s*%?)(?:\s*\(.*)?$/.exec(preLine);
+    const isClosingRangeContinuation = Boolean(
+      closingRangeMatch &&
+        (/^[-–—]?\s*[\d.,]+\s*[\]\)}1lI|]?\s*%?$/.test(preLine) ||
+          /^[-–—]?\s*[\d.,]+\s*[\]\)}1lI|]/.test(preLine))
+    );
 
-    if (prevHasUnclosedBracket && isClosingRangeContinuation) {
-      prevAffix.text = preCleanOcrAffixLine(`${prevAffix.text} ${preLine}`);
+    if (prevHasUnclosedBracket && isClosingRangeContinuation && closingRangeMatch) {
+      prevAffix.text = preCleanOcrAffixLine(`${prevAffix.text} ${closingRangeMatch[1]}`);
       prevAffix.roll = extractRollFromLine(prevAffix.text, upgradeCtx);
+      continue;
+    }
+
+    // Discard orphaned compare-mode diff fragment on its own line (e.g. "+1.250)" when previous line already has its full range)
+    if (prevAffix && prevAlreadyHasRange && /^[+-]\s*[\d.,]+\s*%?\s*\)?$/.test(preLine)) {
       continue;
     }
 
@@ -1873,6 +1884,7 @@ export function compareHeadToHead(
   const sharedCaRolls: number[] = [];
   let sharedCaWins = 0;
   let sharedEqWins = 0;
+  let sameRollBracketTier = false;
   const caWinDetails: string[] = [];
   const eqWinDetails: string[] = [];
 
@@ -1899,6 +1911,17 @@ export function compareHeadToHead(
       if (eqHit && caHit) {
         const eqIsGa = Boolean(eqHit.roll?.isGreaterAffix || eqHit.isGreaterHint);
         const caIsGa = Boolean(caHit.roll?.isGreaterAffix || caHit.isGreaterHint);
+        if (
+          eqHit.roll &&
+          caHit.roll &&
+          !eqIsGa &&
+          !caIsGa &&
+          eqHit.roll.min === caHit.roll.min &&
+          eqHit.roll.max === caHit.roll.max &&
+          eqHit.roll.max > eqHit.roll.min
+        ) {
+          sameRollBracketTier = true;
+        }
         const eqPct = eqIsGa ? 100 : eqHit.roll?.pct ?? 60;
         const caPct = caIsGa ? 100 : caHit.roll?.pct ?? 60;
         const eqVal = eqIsGa ? 130 : eqPct;
@@ -2024,19 +2047,53 @@ export function compareHeadToHead(
   const sharedEqAvg = avg(sharedEqRolls);
   const sharedCaAvg = avg(sharedCaRolls);
 
+  // Validate whether an Item Power difference is genuine (not an OCR misread like 850 -> 350/650):
+  // If both items share the EXACT same [min - max] stat roll bracket OR identical base armor/DPS, they are the SAME IP tier!
+  const extractBaseNum = (s: string | null): number | null => {
+    if (!s) return null;
+    const m = /^([\d.,]+)/.exec(s.trim());
+    return m ? parseD4Number(m[1]) : null;
+  };
+  const eqBaseNum = extractBaseNum(equipped.parsed.baseStatLine);
+  const caBaseNum = extractBaseNum(candidate.parsed.baseStatLine);
+  const eqBaseNormalized =
+    eqBaseNum !== null && equipped.parsed.quality && equipped.parsed.quality > 0
+      ? eqBaseNum / (1 + equipped.parsed.quality / 100)
+      : eqBaseNum;
+  const sameBaseStatTier =
+    eqBaseNormalized !== null &&
+    caBaseNum !== null &&
+    Math.abs(eqBaseNormalized - caBaseNum) / Math.max(eqBaseNormalized, caBaseNum, 1) <= 0.03;
+
+  const eqIpValid =
+    equipped.parsed.itemPower !== null &&
+    equipped.parsed.itemPower >= 500 &&
+    equipped.parsed.itemPower <= 950;
+  const caIpValid =
+    candidate.parsed.itemPower !== null &&
+    candidate.parsed.itemPower >= 500 &&
+    candidate.parsed.itemPower <= 950;
+  const sameIpTier = sameRollBracketTier || sameBaseStatTier;
+  const genuineIpDiff =
+    !sameIpTier &&
+    eqIpValid &&
+    caIpValid &&
+    Math.abs((candidate.parsed.itemPower as number) - (equipped.parsed.itemPower as number)) >= 40;
+
   // Compute fair ceiling potential scores (0..100) using ONLY permanent/fair factors
   const computeFairScore = (
     rep: ItemComparisonReport,
     potCore: number,
     keyGa: number,
     effRoll: number | null,
-    temperBonus: number
+    temperBonus: number,
+    effectiveIp: number | null
   ): number => {
     if (isUniqueSlot) {
       if (!rep.aspectStatus?.uniqueMatched) return rep.score;
       const rollPts = effRoll !== null ? (effRoll / 100) * 24 : 12;
       const gaPts = Math.min(24, keyGa * 10);
-      const ipPts = rep.parsed.itemPower && rep.parsed.itemPower >= 875 ? 6 : rep.parsed.itemPower && rep.parsed.itemPower >= 800 ? 4 : 0;
+      const ipPts = effectiveIp && effectiveIp >= 875 ? 6 : effectiveIp && effectiveIp >= 800 ? 4 : 0;
       return Math.min(100, Math.round(52 + rollPts + gaPts + ipPts));
     }
 
@@ -2044,32 +2101,38 @@ export function compareHeadToHead(
     const corePts = coreRatio * 54;
     const rollPts = effRoll !== null ? (effRoll / 100) * 24 : 12;
     const gaPts = Math.min(24, keyGa * 10);
-    const ipPts = rep.parsed.itemPower && rep.parsed.itemPower >= 875 ? 6 : rep.parsed.itemPower && rep.parsed.itemPower >= 800 ? 4 : 0;
+    const ipPts = effectiveIp && effectiveIp >= 875 ? 6 : effectiveIp && effectiveIp >= 800 ? 4 : 0;
     const horadricHit =
       target?.horadricAffix && rep.analyzedAffixes.some((a) => a.isHoradric) ? 4 : 0;
     return Math.max(0, Math.min(100, Math.round(corePts + rollPts + gaPts + ipPts + horadricHit + temperBonus)));
   };
 
+  // If both items are confirmed same IP tier, normalize IP points symmetrically so OCR IP misread never skews score
+  const sharedIpFallback = sameIpTier
+    ? Math.max(equipped.parsed.itemPower || 0, candidate.parsed.itemPower || 0) || null
+    : null;
   let eqScore = computeFairScore(
     equipped,
     eqPotentialCore,
     eqKeyGaCount,
     eqEffAvg,
-    temperScoreDiff < 0 ? Math.abs(temperScoreDiff) : 0
+    temperScoreDiff < 0 ? Math.abs(temperScoreDiff) : 0,
+    sharedIpFallback ?? equipped.parsed.itemPower
   );
   let caScore = computeFairScore(
     candidate,
     caPotentialCore,
     caKeyGaCount,
     caEffAvg,
-    temperScoreDiff > 0 ? temperScoreDiff : 0
+    temperScoreDiff > 0 ? temperScoreDiff : 0,
+    sharedIpFallback ?? candidate.parsed.itemPower
   );
 
   // Determine clear winner using strict Diablo IV priority hierarchy:
   // 1) Unique match (if Unique slot)
   // 2) Reachable key base stats (after 1 Occultist enchant on Legendary/Rare)
   // 3) Key Greater Affixes (★ GA)
-  // 4) Major Item Power tier difference (>= 40 IP, e.g. 850 vs 750)
+  // 4) Genuine Item Power tier difference (>= 40 IP, e.g. 850 vs 750 — validated against stat ranges & base armor)
   // 5) Shared locked base stat rolls (apples-to-apples, Quality-normalized) + Temper (ONLY if both tempered)
   let winner: HeadToHeadComparison['winner'] = 'tie';
 
@@ -2079,12 +2142,8 @@ export function compareHeadToHead(
     winner = caPotentialCore > eqPotentialCore ? 'candidate' : 'equipped';
   } else if (caKeyGaCount !== eqKeyGaCount) {
     winner = caKeyGaCount > eqKeyGaCount ? 'candidate' : 'equipped';
-  } else if (
-    candidate.parsed.itemPower &&
-    equipped.parsed.itemPower &&
-    Math.abs(candidate.parsed.itemPower - equipped.parsed.itemPower) >= 40
-  ) {
-    winner = candidate.parsed.itemPower > equipped.parsed.itemPower ? 'candidate' : 'equipped';
+  } else if (genuineIpDiff) {
+    winner = (candidate.parsed.itemPower as number) > (equipped.parsed.itemPower as number) ? 'candidate' : 'equipped';
   } else {
     const sharedDelta =
       sharedCaAvg !== null && sharedEqAvg !== null ? sharedCaAvg - sharedEqAvg : (caEffAvg ?? 0) - (eqEffAvg ?? 0);
@@ -2144,6 +2203,13 @@ export function compareHeadToHead(
           : `more key Greater Affixes (★ ${caKeyGaCount} vs ${eqKeyGaCount})`
       );
     }
+    if (genuineIpDiff && (candidate.parsed.itemPower as number) > (equipped.parsed.itemPower as number)) {
+      reasons.push(
+        es
+          ? `mayor Poder de Objeto (${candidate.parsed.itemPower} IP vs ${equipped.parsed.itemPower} IP)`
+          : `higher Item Power (${candidate.parsed.itemPower} IP vs ${equipped.parsed.itemPower} IP)`
+      );
+    }
     if (sharedCaAvg !== null && sharedEqAvg !== null && sharedCaAvg > sharedEqAvg) {
       reasons.push(
         es
@@ -2174,6 +2240,13 @@ export function compareHeadToHead(
         es
           ? `más Afijos Superiores clave (★ ${eqKeyGaCount} vs ${caKeyGaCount})`
           : `more key Greater Affixes (★ ${eqKeyGaCount} vs ${caKeyGaCount})`
+      );
+    }
+    if (genuineIpDiff && (equipped.parsed.itemPower as number) > (candidate.parsed.itemPower as number)) {
+      reasons.push(
+        es
+          ? `mayor Poder de Objeto (${equipped.parsed.itemPower} IP vs ${candidate.parsed.itemPower} IP)`
+          : `higher Item Power (${equipped.parsed.itemPower} IP vs ${candidate.parsed.itemPower} IP)`
       );
     }
     if (sharedEqAvg !== null && sharedCaAvg !== null && sharedEqAvg > sharedCaAvg) {
