@@ -1,7 +1,5 @@
-## ⚖️ Novedades de Sanctuary Codex v1.0.34
+## 🎯 Novedades de Sanctuary Codex v1.0.35
 
-### ⚔️ Comparador Equipado vs Bolsa 100 % justo sobre estadísticas base
-- **Sin penalizar objetos recién caídos**: al comparar tu objeto **Equipado** contra uno de la **Bolsa**, ahora se evalúa estrictamente el **techo real de estadísticas base** (normalizando **Calidad / Maximización** a su porcentaje base real sin dar ventajas artificiales al equipado).
-- **Aspectos legendarios y engarces omitidos**: en ranuras legendarias o raras, el poder legendario imbuible y las gemas/runas ya no inclinan la balanza porque puedes aplicarlos igual en el objeto nuevo (solo cuentan en objetos Únicos/Míticos).
-- **Forjado (Templado) justo**: el forjado solo se compara si **ambos** objetos ya están forjados; si solo el equipado tiene forjado, se omite por completo de la media y de la puntuación.
-- **Reencantamiento equilibrado (`3/4 → 4/4`)**: un objeto nuevo con 3 afijos clave y mejores rolls base (o **Afijos Superiores `★ GA`**) ya vence correctamente a un equipado `4/4` de peores rolls, mostrando claramente **`Reencantar`** en la ranura que cambiarás en el Ocultista y resaltando mejoras desde `+2 %`.
+### 📸 Precisión de emparejamiento y separación de Aspectos en el Analizador
+- **Sin falsos positivos entre *Reducción de daño* y *Reducción de tiempo de reutilización***: reforzada la distinción estricta entre conceptos de estadísticas (`Reducción de daño`, `Reducción de tiempo de reutilización`, `Regeneración de vida`, `Vida por golpe`, `Vida máxima` y resistencias elementales) para que nunca se confundan entre sí.
+- **Separación limpia de poderes legendarios naturales**: mejorada la detección de aspectos legendarios sin etiqueta *"Imprimido"* (como *"Las habilidades básicas otorgan..."*, *"Consumir..."*, *"Perder..."*, *"Basic/Core skills grant..."*) para que nunca se cuelen como estadísticas base del objeto y el plan del Ocultista sugiera siempre el reencantamiento exacto.

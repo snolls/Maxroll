@@ -181,9 +181,9 @@ function preCleanOcrAffixLine(raw: string): string {
   return splitOcrGluedWords(raw)
     // OCR reads "%" as "0/0" or "o/o" (e.g. "220/0" -> "22%") — run BEFORE stripping compare deltas!
     .replace(/(\d+(?:[.,]\d+)?)\s*[0oO°]\s*\/\s*[0oO°](?=\s|$|[\]\)\[])/g, '$1%')
-    // Strip Diablo IV compare-mode trailing diff parentheses (even if closing ')' or digits were cut off by OCR):
-    // e.g. "(-14)", "(-385)", "(+20%)", "(-1,2%)", "(-1,2%", "(-11 % dureza)", or stray trailing "("
-    .replace(/\s*\(\s*[+-]\s*[\d.,]+(?:\s*%?(?:\s*(?:dureza|toughness|dps|armadura|armor|vida|life))?)?\s*\)?\s*$/i, '')
+    // Strip Diablo IV compare-mode trailing diff parentheses (even if closing ')' or '%' was garbled by OCR):
+    // e.g. "(-14)", "(-385)", "(+20%)", "(-1,2%)", "(-1,2%", "(-2,3%)", "(-11 % dureza)", or stray trailing "("
+    .replace(/\s*\(\s*[+-]?\s*[\d.,]+(?:\s*(?:%|o\/o|0\/0)?(?:\s*(?:dureza|toughness|dps|armadura|armor|vida|life))?)?\s*\)?\s*$/i, '')
     .replace(/\s*\(\s*$/, '')
     // OCR reads leading bullet/temper icon (⚒, •, ◆) as stray letter/digit before number ("P 22%", "0 +1.112", "p +13,0%")
     .replace(/^[•◆★✦*⚒·\-|\/\\]+\s*/, '')
@@ -354,7 +354,10 @@ function extractRollFromLine(line: string, upgradeCtx?: UpgradeScaleContext): Pa
 
 const STAT_CONCEPTS: { id: string; patterns: RegExp[] }[] = [
   { id: 'cooldown_reduction', patterns: [/cooldown\s*reduct/, /reduccion.*reutiliz/, /tiempo\s*de\s*reutiliz/, /reutilizacion/] },
-  { id: 'max_life', patterns: [/max(?:imum)?\s*life/, /vida\s*max/, /\blife\b/, /\bvida\b/] },
+  { id: 'damage_reduction', patterns: [/damage\s*reduct/, /reduccion\s*de\s*dano/, /reduccion.*dano/] },
+  { id: 'life_regen', patterns: [/life\s*(?:per\s*second|regen)/, /regeneracion\s*de\s*vida/, /vida\s*por\s*segundo/] },
+  { id: 'life_on_hit', patterns: [/life\s*on\s*hit/, /vida\s*por\s*golpe/] },
+  { id: 'max_life', patterns: [/max(?:imum)?\s*life/, /vida\s*max/] },
   { id: 'crit_chance', patterns: [/crit(?:ical)?\s*strike\s*chance/, /probabilidad.*golpe\s*crit/, /golpe\s*crit.*prob/, /crit\s*chance/] },
   { id: 'crit_damage', patterns: [/crit(?:ical)?\s*strike\s*damage/, /dano.*golpe\s*crit/, /multiplicador.*golpe\s*crit/, /crit\s*damage/] },
   { id: 'vulnerable_damage', patterns: [/vulnerable\s*damage/, /dano.*vulnerab/, /multiplicador.*vulnerab/] },
@@ -364,6 +367,7 @@ const STAT_CONCEPTS: { id: string; patterns: RegExp[] }[] = [
   { id: 'lucky_hit_chance', patterns: [/lucky\s*hit\s*chance/, /probabilidad.*golpe\s*de\s*suerte/, /golpe\s*de\s*suerte/] },
   { id: 'armor', patterns: [/\barmor\b/, /\barmadura\b/] },
   { id: 'all_resist', patterns: [/resistance\s*to\s*all/, /resistencia\s*a\s*todos/, /todas\s*las\s*resist/] },
+  { id: 'single_resist', patterns: [/resistencia\s*a\s*(?:fuego|frio|rayos|veneno|sombra)/, /(?:fire|cold|lightning|poison|shadow)\s*resistance/] },
   { id: 'all_stats', patterns: [/all\s*stats/, /todas\s*las\s*estad/, /todos\s*los\s*atrib/] },
   { id: 'strength', patterns: [/\bstrength\b/, /\bfuerza\b/] },
   { id: 'intelligence', patterns: [/\bintelligence\b/, /\binteligencia\b/] },
@@ -461,7 +465,13 @@ function affixMatchScore(scannedLine: string, buildAffix: ResolvedAffix): number
 
   const simName = tokenSimilarity(scannedLine, buildAffix.name || '');
   const simText = tokenSimilarity(scannedLine, buildAffix.text || '');
-  return Math.max(simName, simText);
+  const bestSim = Math.max(simName, simText);
+  // If target is a known canonical stat (e.g. Cooldown Reduction) and the scanned line didn't match ANY of its patterns,
+  // block weak 1-word generic overlaps like "reducción" or "regeneración" from false-matching!
+  if (cTarget.size > 0 && cScan.size === 0 && bestSim < 0.72) {
+    return 0;
+  }
+  return bestSim;
 }
 
 const SLOT_PATTERNS: { hint: string; patterns: RegExp[] }[] = [
@@ -823,12 +833,12 @@ export function parseOcrTooltipText(rawText: string): ParsedScannedItem {
     const hasNumericValue = /\d/.test(line);
     const looksLikeSentenceEnd = /\.$/.test(line) && !hasNumericValue;
     const looksLikeNaturalAspectStart =
-      /^(?:golpe\s*de\s*suerte\s+hasta|lucky\s*hit\s+up\s*to|tus\s*habilidades|your\s*skills|al\s*lanzar|al\s*usar|cada\s*vez\s*que|despues\s*de\s|tienes\s*un\s*\d|you\s*have\s*a?\s*\d|whenever\s|after\s+you)/i.test(
+      /^(?:golpe\s*de\s*suerte\s+hasta|lucky\s*hit\s+up\s*to|tus\s*habilidades|las?\s+habilidades|habilidades\s+(?:basicas|principales|defensivas|definitivas|de\s)|your\s*skills|(?:basic|core|defensive|ultimate)\s+skills|skills\s+that|al\s*lanzar|al\s*usar|cada\s*vez\s*que|despues\s*de\s|tienes\s*un\s*\d|you\s*have\s*a?\s*\d|whenever\s|after\s+you|consumir\s+|perder\s+|golpear\s+|matar\s+|esquivar\s+|bloquear\s+|consuming\s+|losing\s+|hitting\s+|killing\s+|evading\s+|blocking\s+|damaging\s+)/i.test(
         n
       );
     const looksLikeAspectProse =
       looksLikeNaturalAspectStart ||
-      /\b(?:obtienes|infliges|cuando|mientras|lanzar|enemigos|ejecutar|aumenta\s+tu|igual\s+a\s+un|perdida\s+de\s+control|de\s+probabilidad\s+de\s+(?:ejecutar|infligir|invocar|obtener|aturdir|congelar|explotar)|gain|deal|when\s+you|while\s+you|casting|enemies|execute|equal\s+to)\b/i.test(
+      /\b(?:obtienes|infliges|otorga|otorgan|concede|conceden|cuando|mientras|lanzar|enemigos|ejecutar|aumenta\s+tu|igual\s+a\s+un|perdida\s+de\s+control|durante\s+\d|se\s+acumula|hasta\s+un\s+maximo|cada\s+\d+\s*s|de\s+probabilidad\s+de\s+(?:ejecutar|infligir|invocar|obtener|aturdir|congelar|explotar)|gain|gains|deal|deals|grant|grants|granting|for\s+\d+\s*s|stacks?\s+up\s+to|up\s+to\s+a\s+maximum|every\s+\d+\s*s|when\s+you|while\s+you|casting|enemies|execute|equal\s+to)\b/i.test(
         n
       );
 
@@ -898,6 +908,7 @@ export function parseOcrTooltipText(rawText: string): ParsedScannedItem {
       );
 
     // Also accept skill/temper stat lines whose leading "+13,0%" was missed by OCR (e.g. "Aura desafiante de potencia")
+    // Exclude prose fragments ending in articles/verbs like "... otorgan un"
     const looksLikeNamedTemperLine =
       !looksLikeStatStart &&
       !looksLikeWrappedBaseStatOpener &&
@@ -905,6 +916,7 @@ export function parseOcrTooltipText(rawText: string): ParsedScannedItem {
       line.length >= 6 &&
       line.length <= 44 &&
       !/[.!?]$/.test(line) &&
+      !/\b(?:un|una|unos|unas|el|la|los|las|a|an|the)\s*$/i.test(n) &&
       affixLines.length >= 2 &&
       affixLines.length <= 6;
 
