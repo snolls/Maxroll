@@ -39,6 +39,7 @@ export interface ParsedScannedItem {
   baseStatLine: string | null; // e.g. "1.594 de armadura" / "2.410 Damage Per Second"
   temperCharges: string | null; // e.g. "5/5"
   emptySockets: number;
+  socketedGemLines?: string[];
   greaterAffixCount: number;
   isTruncatedByGameScroll?: boolean;
   detectedSlotHint: string | null;
@@ -186,9 +187,10 @@ function preCleanOcrAffixLine(raw: string): string {
     .replace(/\s*\(\s*[+-]?\s*[\d.,]+(?:\s*(?:%|o\/o|0\/0)?(?:\s*(?:dureza|toughness|dps|armadura|armor|vida|life))?)?\s*\)?\s*$/i, '')
     .replace(/\s+[+-][\d.,]+\s*%?\s*\)\s*$/i, '')
     .replace(/\s*\(\s*$/, '')
-    // OCR reads leading bullet/temper icon (⚒, •, ◆) as stray letter/digit before number ("P 22%", "0 +1.112", "p +13,0%")
+    // OCR reads leading bullet/temper icon (⚒, •, ◆) as stray letter/digit before number OR capitalized stat word
+    // e.g. "P 22%", "0 +1.112", "p +13,0%", "o Multiplicador de todo el daño", "0 Probabilidad de golpe crítico"
     .replace(/^[•◆★✦*⚒·\-|\/\\]+\s*/, '')
-    .replace(/^[pPdDbBqQoO0®©]\s+(?=[+x×']?\d)/, '')
+    .replace(/^[pPdDbBqQoO0vV®©]\s+(?=[+x×']?\d|[A-ZÁÉÍÓÚÑ])/, '')
     // OCR reads "+" as "'" before leading digit ("'4 de regeneración" -> "+4 de regeneración")
     .replace(/^'(\d)/, '+$1')
     // OCR artifact "+ [3 - 4]" -> "[3 - 4]" and "t (83 - 99)" -> "[83 - 99]"
@@ -224,11 +226,11 @@ function roundRangeDisplay(v: number, hasDecimals: boolean): number {
 function extractRollFromLine(line: string, upgradeCtx?: UpgradeScaleContext): ParsedRollInfo | undefined {
   const cleanedLine = preCleanOcrAffixLine(line);
   // Match bracketed range like [1.016 - 1.225], [83 - 99], [3 - 4], [4,5 - 7,5]%, or OCR-dropped hyphen [1.221 1.526]
-  // Also tolerate OCR misreading closing ']' as '1', 'l', 'I', or '|' before space / '%' / end
+  // Also tolerate OCR misreading closing ']' as '1', 'l', 'I', or '|' before space / '%' / end (even with dropped hyphen like "[6 101%")
   const rangeMatch =
     /[\[\({]\s*([\d.,]+)\s*(?:[-–—]|\s+)\s*([\d.,]+)\s*[\]\)}]/.exec(cleanedLine) ||
-    /[\[\({]\s*([\d.,]+)\s*[-–—]\s*([\d.,]+?)(?:[1lI|](?=\s|%|$))/.exec(cleanedLine) ||
-    /[\[\({]\s*([\d.,]+)\s*[-–—]\s*([\d.,]+)\s*%/.exec(cleanedLine);
+    /[\[\({]\s*([\d.,]+)\s*(?:[-–—]|\s+)\s*([\d.,]+?)(?:[1lI|](?=\s|%|$))/.exec(cleanedLine) ||
+    /[\[\({]\s*([\d.,]+)\s*(?:[-–—]|\s+)\s*([\d.,]+)\s*%/.exec(cleanedLine);
   if (!rangeMatch) return undefined;
 
   const min = parseD4Number(rangeMatch[1]);
@@ -697,6 +699,7 @@ export function parseOcrTooltipText(rawText: string): ParsedScannedItem {
   let pendingHoradricTitle: string | null = null;
   const affixLines: ParsedScannedAffixLine[] = [];
   const aspectLines: string[] = [];
+  const socketedGemLines: string[] = [];
 
   for (let i = headerEndIdx; i < rawLines.length; i++) {
     const line = rawLines[i];
@@ -758,6 +761,24 @@ export function parseOcrTooltipText(rawText: string): ParsedScannedItem {
     }
 
     if (phase === 'aspect') {
+      // Detect socketed Gem effect line appearing AFTER the Aspect sentence ends with "." (e.g. "💀 Multiplicador de daño de Físico x22%")
+      const prevAspectEndedSentence =
+        aspectLines.length > 0 && /\.\s*$/.test(aspectLines[aspectLines.length - 1].trim());
+      const cleanedGemCandidate = preCleanOcrAffixLine(line);
+      const gemCandNorm = normalizeText(cleanedGemCandidate);
+      const looksLikeSocketedGemLine =
+        (prevAspectEndedSentence || socketedGemLines.length > 0) &&
+        !/[\[\({]\s*[\d.,]+\s*(?:[-–—]|\s+)\s*[\d.,]+/.test(line) &&
+        /\d/.test(cleanedGemCandidate) &&
+        cleanedGemCandidate.length <= 52 &&
+        !/\.$/.test(cleanedGemCandidate) &&
+        /^(?:[+x×]?\d|multiplicador|velocidad|armadura|resistencia|fuerza|inteligencia|destreza|voluntad|vida|espinas|dano|probabilidad|all\s+stats|armor|strength|intelligence|dexterity|willpower|life|thorns|resistance|physical|critical|vulnerable|overpower|damage)/i.test(
+          gemCandNorm
+        );
+      if (looksLikeSocketedGemLine) {
+        socketedGemLines.push(cleanedGemCandidate);
+        continue;
+      }
       // Bonus actual / Current bonus belongs to aspect block, not stats
       aspectLines.push(line);
       continue;
@@ -882,22 +903,31 @@ export function parseOcrTooltipText(rawText: string): ParsedScannedItem {
 
     // Check if this line is a wrapped continuation of the PREVIOUS affix line
     // Example 1: "+2 acumulaciones máximas de" + "Resolución [1 - 2]"
-    // Example 2 (Horadric): "Voluntad justiciera de Cathan: +3 [2 - 3] de acumulaciones de" + "Resolución máxima"
+    // Example 2 (numberless wrapped base stat): "Multiplicador de daño de golpe" + "crítico x17% [13 - 25]%"
+    // Example 3 (Horadric): "Voluntad justiciera de Cathan: +3 [2 - 3] de acumulaciones de" + "Resolución máxima"
     const prevEndsWithPreposition =
       prevAffix &&
       /\b(?:de|del|la|el|los|las|a|al|en|con|por|para|to|of|the|for|with|when|while)\s*$/i.test(
         normalizeText(prevAffix.text)
       );
+    const prevHasNoNumberYet = Boolean(
+      prevAffix && !prevAffix.isHoradric && !/\d/.test(prevAffix.text)
+    );
+    const startsWithExplicitBulletOrPlus = /^[•◆★✦*⚒+]/.test(line.trim());
 
     if (
       prevAffix &&
-      prevEndsWithPreposition &&
+      (prevEndsWithPreposition || (prevHasNoNumberYet && !startsWithExplicitBulletOrPlus)) &&
       (!prevAlreadyHasRange || prevAffix.isHoradric) &&
       !looksLikeStatStart &&
       line.length < 52
     ) {
-      prevAffix.text = `${prevAffix.text} ${line}`.replace(/\s+/g, ' ').trim();
+      prevAffix.text = preCleanOcrAffixLine(`${prevAffix.text} ${line}`);
       prevAffix.roll = extractRollFromLine(prevAffix.text, upgradeCtx);
+      // If a wrapped base stat opener was merged with its numeric roll, ensure it isn't mislabeled as Tempered
+      if (prevHasNoNumberYet && !inTemperedTag && prevAffix.roll) {
+        prevAffix.isTempered = false;
+      }
       continue;
     }
 
@@ -907,15 +937,17 @@ export function parseOcrTooltipText(rawText: string): ParsedScannedItem {
       continue;
     }
 
-    // Wrapped base stat opener whose numeric value wrapped onto the next line (e.g. "Multiplicador de daño por" + "vulnerabilidad x21% [16 - 28]%")
+    // Wrapped base stat opener whose numeric value wrapped onto the next line
+    // (e.g. "Multiplicador de daño por" + "vulnerabilidad x21% [16 - 28]%" or "o Multiplicador de daño de golpe" + "crítico x17% [13 - 25]%")
+    const preNorm = normalizeText(preLine);
     const looksLikeWrappedBaseStatOpener =
       !looksLikeStatStart &&
       !pendingHoradricTitle &&
-      line.length >= 8 &&
-      line.length <= 44 &&
-      !/[.!?]$/.test(line) &&
-      /^(?:[•◆★✦*+]?\s*)?(?:multiplicador|probabilidad|reduccion|generacion|regeneracion|dano|velocidad|acumulaciones|resistencia|critical|vulnerable|cooldown|lucky|resource|maximum)/i.test(
-        n
+      preLine.length >= 8 &&
+      preLine.length <= 44 &&
+      !/[.!?]$/.test(preLine) &&
+      /^(?:multiplicador|probabilidad|reduccion|generacion|regeneracion|dano|velocidad|acumulaciones|resistencia|critical|vulnerable|cooldown|lucky|resource|maximum)/i.test(
+        preNorm
       );
 
     // Also accept skill/temper stat lines whose leading "+13,0%" was missed by OCR (e.g. "Aura desafiante de potencia")
@@ -1023,6 +1055,7 @@ export function parseOcrTooltipText(rawText: string): ParsedScannedItem {
     baseStatLine,
     temperCharges,
     emptySockets,
+    socketedGemLines: socketedGemLines.length > 0 ? socketedGemLines : undefined,
     greaterAffixCount,
     isTruncatedByGameScroll: isTruncatedByGameScroll || undefined,
     detectedSlotHint,
@@ -1262,6 +1295,16 @@ function buildActionSteps(
         status: 'todo',
         title: es ? 'Joyero — Cambiar Gemas / Runas' : 'Jeweler — Swap Gems / Runes',
         detail: `${es ? 'La build recomienda' : 'Build recommends'}: ${socketNames}`,
+      });
+    } else if (parsed.socketedGemLines && parsed.socketedGemLines.length > 0) {
+      steps.push({
+        id: 'jeweler-verify-gem',
+        station: 'jeweler',
+        status: 'warn',
+        title: es
+          ? `Joyero — Engarce ocupado (${parsed.socketedGemLines.length} gema${parsed.socketedGemLines.length > 1 ? 's' : ''})`
+          : `Jeweler — Socket Filled (${parsed.socketedGemLines.length} gem${parsed.socketedGemLines.length > 1 ? 's' : ''})`,
+        detail: `${es ? 'Detectado en engarce' : 'Detected in socket'}: ${parsed.socketedGemLines.join(' · ')} · ${es ? 'Build recomienda' : 'Build recommends'}: ${socketNames}`,
       });
     } else if (parsed.isTruncatedByGameScroll) {
       steps.push({
