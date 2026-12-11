@@ -472,13 +472,14 @@ export class WindowsOcrService {
   ): {
     primary: { x: number; y: number; width: number; height: number };
     secondary?: { x: number; y: number; width: number; height: number };
+    secondaryCandidates: { x: number; y: number; width: number; height: number }[];
   } {
     const size = img.getSize();
     const W = size.width;
     const H = size.height;
 
     if (W <= 720 && H <= 1150) {
-      return { primary: { x: 0, y: 0, width: W, height: H } };
+      return { primary: { x: 0, y: 0, width: W, height: H }, secondaryCandidates: [] };
     }
 
     const bmp = img.toBitmap(); // BGRA 4 bytes per pixel
@@ -644,8 +645,9 @@ export class WindowsOcrService {
           }
 
           for (const sb of subBoxes) {
-            // Skip right-edge Character/Inventory panel (hugs far right edge of screen)
+            // Skip right-edge Character/Inventory panel and left-edge Stash/Vendor sidebar
             if (sb.sx + sb.sw > W * 0.94 && sb.sx > W * 0.68) continue;
+            if (sb.sx < W * 0.06 && sb.sx + sb.sw < W * 0.32) continue;
 
             const m = measureWindow(sb.sx, sb.sw);
             if (!m || m.h < H * 0.22) continue;
@@ -758,6 +760,8 @@ export class WindowsOcrService {
             compLeft = Math.max(0, innerEdge - Math.round(H * 0.405));
             compW = innerEdge - compLeft;
           }
+          // Never pick the left-side Stash/Vendor sidebar hugging the far left screen edge
+          if (compLeft < W * 0.06 && innerEdge < W * 0.34) return null;
           if (compW < minTooltipW * 0.85) return null;
           const m = measureWindow(compLeft, compW);
           if (!m || m.h < H * 0.26 || m.coverage < 0.65) return null;
@@ -825,8 +829,16 @@ export class WindowsOcrService {
 
       const leftNeighbor = searchCompanion('left');
       const rightNeighbor = searchCompanion('right');
-      const secondary = leftNeighbor || rightNeighbor || undefined;
-      return { primary, secondary };
+      // Prioritize the side OPPOSITE the cursor:
+      // - Hovering Stash/Vendor on the left -> cursor is LEFT of primary -> EQUIPADO is on the RIGHT!
+      // - Hovering Inventory/Bag on the right -> cursor is RIGHT of primary -> EQUIPADO is on the LEFT!
+      const cursorIsLeftOfPrimary =
+        cursorRelX !== undefined && cursorRelX < primary.x + primary.width * 0.45;
+      const secondaryCandidates = (
+        cursorIsLeftOfPrimary ? [rightNeighbor, leftNeighbor] : [leftNeighbor, rightNeighbor]
+      ).filter((b): b is { x: number; y: number; width: number; height: number } => Boolean(b));
+      const secondary = secondaryCandidates[0] || undefined;
+      return { primary, secondary, secondaryCandidates };
     }
 
     // Fallback: crop a tooltip-sized band immediately next to the cursor
@@ -841,14 +853,21 @@ export class WindowsOcrService {
         fx = Math.min(W - fallbackW, Math.max(0, Math.round(cursorRelX + 12)));
       }
     }
-    return { primary: { x: fx, y: fy, width: fallbackW, height: fallbackH } };
+    return { primary: { x: fx, y: fy, width: fallbackW, height: fallbackH }, secondaryCandidates: [] };
   }
 
   private looksLikeD4TooltipText(lines: string[]): boolean {
     const joined = lines.join(' ').toLowerCase();
-    return /(?:poder\s*de\s*objeto|item\s*power|armadura|armor|\bdps\b|equipado|equipped|legendari|legendary|unic|unique|mitic|mythic|templados|tempers|requiere\s*nivel|requires?\s*level)/i.test(
-      joined
-    );
+    const hasCoreTooltipMarker =
+      /(?:poder\s*de\s*objeto|item\s*power|equipado|equipped|legendari|legendary|unic[oa]|unique|mitic[oa]|mythic|templados|tempers|requiere\s*nivel|requires?\s*level)/i.test(
+        joined
+      );
+    if (hasCoreTooltipMarker) return true;
+    // Reject Stash/Character panels that lack core tooltip headers
+    if (/(?:\balijo\b|\barcon\b|\bstash\b|\bfiltros\b|estadisticas\s*y\s*materiales|stats\s*&\s*materials)/i.test(joined)) {
+      return false;
+    }
+    return /(?:armadura|armor|\bdps\b)/i.test(joined);
   }
 
   /**
@@ -929,7 +948,7 @@ export class WindowsOcrService {
           )
         : undefined;
 
-      const { primary: cropBox, secondary: secondaryBox } = this.detectTooltipCropBoxes(
+      const { primary: cropBox, secondaryCandidates } = this.detectTooltipCropBoxes(
         fullImg,
         cursorRelX,
         cursorRelY
@@ -939,29 +958,32 @@ export class WindowsOcrService {
       const ocr = await this.recognizePngBuffer(cropPng, langHint);
 
       let secondaryCapture: OcrSubCapture | undefined;
-      if (secondaryBox) {
-        const secImg = fullImg.crop(secondaryBox);
+      let matchedSecondaryBox: { x: number; y: number; width: number; height: number } | undefined;
+      for (const candBox of secondaryCandidates) {
+        const secImg = fullImg.crop(candBox);
         const secPng = secImg.toPNG();
         const secOcr = await this.recognizePngBuffer(secPng, langHint);
         if (secOcr.ok && secOcr.lines.length >= 4 && this.looksLikeD4TooltipText(secOcr.lines)) {
+          matchedSecondaryBox = candBox;
           secondaryCapture = {
             lines: secOcr.lines,
             rawText: secOcr.lines.join('\n'),
             croppedPreviewDataUrl: `data:image/png;base64,${secPng.toString('base64')}`,
             ocrMs: secOcr.ocrMs,
-            cropBox: secondaryBox,
+            cropBox: candBox,
           };
+          break;
         }
       }
 
-      // If primary turned out to be EQUIPADO and secondary is the BAG/NEW item, swap so primary = NEW item, secondary = EQUIPADO!
+      // If primary turned out to be EQUIPADO and secondary is the BAG/STASH item, swap so primary = NEW item, secondary = EQUIPADO!
       let finalCropBox = cropBox;
       let finalCropPng = cropPng;
       let finalOcr = ocr;
       if (secondaryCapture) {
         const primEquipped = /\bequi\s*pado\b|\bequip\s*ped\b/i.test(ocr.lines.slice(0, 4).join(' '));
         const secEquipped = /\bequi\s*pado\b|\bequip\s*ped\b/i.test(secondaryCapture.lines.slice(0, 4).join(' '));
-        if (primEquipped && !secEquipped && secondaryBox) {
+        if (primEquipped && !secEquipped && matchedSecondaryBox) {
           const prevPrimary: OcrSubCapture = {
             lines: ocr.lines,
             rawText: ocr.lines.join('\n'),
@@ -969,8 +991,8 @@ export class WindowsOcrService {
             ocrMs: ocr.ocrMs,
             cropBox,
           };
-          finalCropBox = secondaryBox;
-          finalCropPng = fullImg.crop(secondaryBox).toPNG();
+          finalCropBox = matchedSecondaryBox;
+          finalCropPng = fullImg.crop(matchedSecondaryBox).toPNG();
           finalOcr = {
             ok: true,
             lines: secondaryCapture.lines,

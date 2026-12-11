@@ -1,5 +1,5 @@
-## ✂️ Novedades de Sanctuary Codex v1.0.37
+## 📦 Novedades de Sanctuary Codex v1.0.38
 
-### 📸 Recorte automático exacto en modo Comparación (`Equipado` vs `Bolsa`)
-- **Bordes izquierdo y derecho intactos**: corregido el desplazamiento hacia la derecha del recorte del objeto **Equipado** en comparaciones lado a lado, evitando que se cortase el primer dígito de líneas como **`850 de poder de objeto`** o que se mezclase el borde del objeto de la bolsa.
-- **Separación limpia sin solapes**: ambos tooltips se recortan respetando la junta exacta entre paneles y ajustándose al ancho real del marco en pantalla, incluso sobre fondos oscuros de mazmorras.
+### ⚔️ Comparación automática también desde el Baúl (`Alijo`) y Vendedores
+- **Soporte completo en Baúl (`Alijo`)**: al comparar objetos guardados en el **Baúl** (donde el objeto **Equipado** aparece a la derecha y el panel del Alijo a la izquierda), el analizador detecta y recorta ahora ambos tooltips automáticamente para mostrar la comparativa completa **Equipado vs Baúl / Bolsa**.
+- **Detección inteligente según el lado del cursor**: ignora los paneles laterales del Alijo, Vendedor e Inventario y prioriza automáticamente el lado donde Diablo IV muestra el objeto **Equipado**, con respaldo automático en modo de dos monitores.

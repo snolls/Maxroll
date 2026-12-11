@@ -90,8 +90,8 @@ Mark every piece of your build as **Obtained** (emerald green `✓`) or **Obtain
   <img src="docs/images/screenshot-build-gear.png" alt="Equipment, Masterworking and Obtained/Maxed tracking in Sanctuary Codex" width="100%" />
 </p>
 
-### 📸 Live Item Scanner & Equipped-vs-Bag Comparator
-Press your favorite key, combo, or mouse button (Middle Click, Mouse 4/5, `Alt+Click`, `F8`...) while hovering any item in Diablo IV for an instant **100% local** analysis. Fairly compares **Equipped vs Bag** on **true underlying base stats** (normalizing **Quality 25 / Masterworking (`↑`)** while excluding imprintable legendary aspects, sockets, and one-sided tempers), distinguishes **Greater Affixes (`★ GA`)** and **Horadric (`✦`)** affixes, and outputs a **step-by-step NPC craft plan** (Occultist, Blacksmith, Jeweler).
+### 📸 Live Item Scanner & Equipped-vs-Bag / Stash Comparator
+Press your favorite key, combo, or mouse button (Middle Click, Mouse 4/5, `Alt+Click`, `F8`...) while hovering any item in Diablo IV (**Bag**, **Stash**, or **Vendor**) for an instant **100% local** analysis. Fairly compares **Equipped vs Bag / Stash** on **true underlying base stats** (normalizing **Quality 25 / Masterworking (`↑`)** while excluding imprintable legendary aspects, sockets, and one-sided tempers), distinguishes **Greater Affixes (`★ GA`)** and **Horadric (`✦`)** affixes, and outputs a **step-by-step NPC craft plan** (Occultist, Blacksmith, Jeweler).
 
 <p align="center">
   <img src="docs/images/screenshot-item-scanner.png" alt="Live Item Scanner and Equipped-vs-Bag Comparator in Sanctuary Codex" width="100%" />
