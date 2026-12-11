@@ -720,44 +720,107 @@ export class WindowsOcrService {
         height: primM ? Math.min(H - primM.top, primM.h) : best.h,
       };
 
-      // Search immediately to the LEFT and RIGHT of primary for a side-by-side Compare Mode companion tooltip
+      // Search immediately to the LEFT and RIGHT of primary for a side-by-side Compare Mode companion tooltip.
+      // Never allow negative offset / overlap into primary (prevents clipping Equipado's left edge and bleeding into Bag).
       const searchCompanion = (dir: 'left' | 'right') => {
-        const baseW = Math.min(maxTooltipW, Math.max(minTooltipW, idealTooltipW));
-        let bestComp: { x: number; y: number; width: number; height: number; score: number } | null = null;
-        const stepShift = Math.max(4, Math.round(H * 0.015));
-        for (let offset = -Math.round(H * 0.02); offset <= Math.round(H * 0.08); offset += stepShift) {
-          const rawX =
-            dir === 'left'
-              ? primary.x - baseW - offset
-              : primary.x + primary.width + offset;
-          if (rawX < 0 || rawX + baseW > W) continue;
-          const tb = trimDarkBounds(rawX, baseW);
-          if (tb.w < minTooltipW * 0.9) continue;
-          // Never pick the right-side Character/Inventory sidebar hugging the far right screen edge
-          if (tb.x + tb.w > W * 0.92 && tb.x > W * 0.65) continue;
-          // Keep clean separation from primary (allow at most 12% overlap before snapping to seam)
-          const overlap = Math.min(primary.x + primary.width, tb.x + tb.w) - Math.max(primary.x, tb.x);
-          if (overlap > tb.w * 0.12) continue;
+        // 1) Find the exact vertical seam/gap adjacent to primary
+        const seamBand = Math.round(H * 0.04);
+        let innerEdge: number;
+        if (dir === 'left') {
+          const seam = findVerticalSeam(Math.max(0, primary.x - seamBand), primary.x + 2);
+          // Walk left from seam until we hit the dark interior of the left companion tooltip
+          let c = Math.min(cols - 1, Math.floor(seam / stepX));
+          const minSearchC = Math.max(0, Math.floor((primary.x - H * 0.08) / stepX));
+          while (c > minSearchC && colDarkFrac[c] < 0.22) c--;
+          if (colDarkFrac[c] < 0.22) return null;
+          innerEdge = Math.min(primary.x - 1, (c + 1) * stepX);
 
-          const m = measureWindow(tb.x, tb.w);
-          if (!m || m.h < H * 0.26 || m.coverage < 0.65) continue;
-          // Companion tooltip tops sit within ~20% H of each other in Diablo IV Compare Mode
-          if (Math.abs(m.top - primary.y) > H * 0.20) continue;
-
-          const sc = m.coverage * Math.min(0.85, m.h / H) * (1 - Math.abs(tb.w - idealTooltipW) / (idealTooltipW * 2));
-          if (!bestComp || sc > bestComp.score) {
-            bestComp = {
-              x: Math.max(0, tb.x - 4),
-              y: m.top,
-              width: Math.min(W - Math.max(0, tb.x - 4), tb.w + 8),
-              height: Math.min(H - m.top, m.h),
-              score: sc,
-            };
+          // 2) Walk LEFT across contiguous dark tooltip columns to find the exact outer left border of Equipado
+          let leftC = c;
+          const minOuterC = Math.max(0, Math.floor((innerEdge - maxTooltipW) / stepX));
+          let brightRun = 0;
+          const maxBrightRunCols = Math.max(2, Math.round((H * 0.012) / stepX));
+          let lastDarkC = c;
+          while (leftC > minOuterC) {
+            leftC--;
+            if (colDarkFrac[leftC] >= 0.22) {
+              lastDarkC = leftC;
+              brightRun = 0;
+            } else {
+              brightRun++;
+              if (brightRun >= maxBrightRunCols) break;
+            }
           }
+          let compLeft = lastDarkC * stepX;
+          let compW = innerEdge - compLeft;
+          // If dark dungeon background touches Equipado's left edge, clamp safely to 0.40*H (never narrower than real tooltip ~0.39*H!)
+          if (compW > Math.round(H * 0.43)) {
+            compLeft = Math.max(0, innerEdge - Math.round(H * 0.405));
+            compW = innerEdge - compLeft;
+          }
+          if (compW < minTooltipW * 0.85) return null;
+          const m = measureWindow(compLeft, compW);
+          if (!m || m.h < H * 0.26 || m.coverage < 0.65) return null;
+          if (Math.abs(m.top - primary.y) > H * 0.20) return null;
+
+          // Safe outer left padding (+6px) while keeping right edge STRICTLY <= primary.x (zero bleed!)
+          const paddedLeft = Math.max(0, compLeft - 6);
+          const paddedRight = Math.min(primary.x, innerEdge + 2);
+          return {
+            x: paddedLeft,
+            y: m.top,
+            width: Math.max(10, paddedRight - paddedLeft),
+            height: Math.min(H - m.top, m.h),
+          };
+        } else {
+          const primRight = primary.x + primary.width;
+          const seam = findVerticalSeam(Math.max(0, primRight - 2), Math.min(W - 1, primRight + seamBand));
+          // Walk right from seam until we hit the dark interior of the right companion tooltip
+          let c = Math.max(0, Math.floor(seam / stepX));
+          const maxSearchC = Math.min(cols - 1, Math.floor((primRight + H * 0.08) / stepX));
+          while (c < maxSearchC && colDarkFrac[c] < 0.22) c++;
+          if (colDarkFrac[c] < 0.22) return null;
+          innerEdge = Math.max(primRight + 1, c * stepX);
+
+          // 2) Walk RIGHT across contiguous dark tooltip columns to find the exact outer right border
+          let rightC = c;
+          const maxOuterC = Math.min(cols - 1, Math.floor((innerEdge + maxTooltipW) / stepX));
+          let brightRun = 0;
+          const maxBrightRunCols = Math.max(2, Math.round((H * 0.012) / stepX));
+          let lastDarkC = c;
+          while (rightC < maxOuterC) {
+            rightC++;
+            if (colDarkFrac[rightC] >= 0.22) {
+              lastDarkC = rightC;
+              brightRun = 0;
+            } else {
+              brightRun++;
+              if (brightRun >= maxBrightRunCols) break;
+            }
+          }
+          let compRight = (lastDarkC + 1) * stepX;
+          let compW = compRight - innerEdge;
+          if (compW > Math.round(H * 0.43)) {
+            compRight = Math.min(W, innerEdge + Math.round(H * 0.405));
+            compW = compRight - innerEdge;
+          }
+          // Never pick the right-side Character/Inventory sidebar hugging the far right screen edge
+          if (compRight > W * 0.92 && innerEdge > W * 0.65) return null;
+          if (compW < minTooltipW * 0.85) return null;
+          const m = measureWindow(innerEdge, compW);
+          if (!m || m.h < H * 0.26 || m.coverage < 0.65) return null;
+          if (Math.abs(m.top - primary.y) > H * 0.20) return null;
+
+          // Keep left edge STRICTLY >= primRight (zero bleed!) and safe outer right padding (+6px)
+          const paddedLeft = Math.max(primRight, innerEdge - 2);
+          const paddedRight = Math.min(W, compRight + 6);
+          return {
+            x: paddedLeft,
+            y: m.top,
+            width: Math.max(10, paddedRight - paddedLeft),
+            height: Math.min(H - m.top, m.h),
+          };
         }
-        return bestComp
-          ? { x: bestComp.x, y: bestComp.y, width: bestComp.width, height: bestComp.height }
-          : null;
       };
 
       const leftNeighbor = searchCompanion('left');
