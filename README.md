@@ -91,7 +91,7 @@ Marca cada pieza de tu build como **Obtenido** (resaltado verde `✓`) u **Obten
 </p>
 
 ### 📸 Analizador y Comparador de Objetos (Equipado vs Bolsa)
-Pulsa tu tecla o botón del ratón favorito (Rueda, Lateral 4/5, `Alt+Clic`, `F8`...) sobre cualquier objeto en Diablo IV para analizarlo al instante de forma **100 % local**. Compara automáticamente **Equipado vs Bolsa**, recalcula la calidad real de cada afijo teniendo en cuenta **Calidad 25 / Maximización (`↑`)**, distingue **Afijos Superiores (`★ GA`)** y **Horádricos (`✦`)**, y te entrega un **plan paso a paso por NPC** (Ocultista, Herrero y Joyero).
+Pulsa tu tecla o botón del ratón favorito (Rueda, Lateral 4/5, `Alt+Clic`, `F8`...) sobre cualquier objeto en Diablo IV para analizarlo al instante de forma **100 % local**. Compara de forma justa **Equipado vs Bolsa** sobre sus **estadísticas base reales** (normalizando **Calidad 25 / Maximización (`↑`)**, omitiendo aspectos legendarios imbuibles, engarces y forjados presentes en un solo objeto), distingue **Afijos Superiores (`★ GA`)** y **Horádricos (`✦`)**, y te entrega un **plan paso a paso por NPC** (Ocultista, Herrero y Joyero).
 
 <p align="center">
   <img src="docs/images/screenshot-item-scanner.png" alt="Analizador y Comparador de Objetos Equipado vs Bolsa en Sanctuary Codex" width="100%" />

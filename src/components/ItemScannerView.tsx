@@ -941,9 +941,9 @@ export const ItemScannerView: React.FC<ItemScannerViewProps> = ({
                         {equippedReport.matchedCoreCount}/{equippedReport.totalCoreCount}{' '}
                         {tr(lang, 'clave', 'core')}
                       </span>
-                      {equippedReport.avgRollPct !== null && (
+                      {headToHead.equippedBaseRollPct !== null && (
                         <span>
-                          · {tr(lang, 'Rolls:', 'Rolls:')} {equippedReport.avgRollPct}%
+                          · {tr(lang, 'Base:', 'Base:')} {headToHead.equippedBaseRollPct}%
                         </span>
                       )}
                       {equippedReport.parsed.greaterAffixCount > 0 && (
@@ -983,9 +983,9 @@ export const ItemScannerView: React.FC<ItemScannerViewProps> = ({
                           : ''}{' '}
                         {tr(lang, 'clave', 'core')}
                       </span>
-                      {candidateReport.avgRollPct !== null && (
+                      {headToHead.candidateBaseRollPct !== null && (
                         <span>
-                          · {tr(lang, 'Rolls:', 'Rolls:')} {candidateReport.avgRollPct}%
+                          · {tr(lang, 'Base:', 'Base:')} {headToHead.candidateBaseRollPct}%
                         </span>
                       )}
                       {candidateReport.parsed.greaterAffixCount > 0 && (

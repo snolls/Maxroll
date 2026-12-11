@@ -1,9 +1,7 @@
-## 🔧 Novedades de Sanctuary Codex v1.0.33
+## ⚖️ Novedades de Sanctuary Codex v1.0.34
 
-### 📸 Mayor precisión en el Analizador de Objetos
-- **Implícitos de joyería y botas separados**: estadísticas base implícitas como *`a todas las resistencias`* en amuletos/anillos o implícitos de *Evasión* en botas ahora se muestran como dato base del objeto en lugar de contarse como afijos `NO SIRVE`.
-- **Afijos Superiores (`★ GA`) solo en Ancestrales**: corregido el falso aviso de Superiores (`★ GA`) en objetos de 850 IP que no son ancestrales.
-- **Limpieza de ruido OCR y afijos de conjunto Horádricos**: filtrados restos cortos del icono (como `"2C"`), mejorada la unión de líneas partidas y reconocidos correctamente los bonos **`+1 contador del conjunto ...`** como afijos **`✦ HORÁDRICO`** sin afectar al plan del Ocultista.
-
-### 📌 Ajuste visual de la barra flotante
-- **Anclaje exacto sin huecos**: la barra flotante de secciones dentro de cada build queda ahora pegada a `0 px` bajo las pestañas principales, evitando que se vea contenido asomando por encima al hacer scroll.
+### ⚔️ Comparador Equipado vs Bolsa 100 % justo sobre estadísticas base
+- **Sin penalizar objetos recién caídos**: al comparar tu objeto **Equipado** contra uno de la **Bolsa**, ahora se evalúa estrictamente el **techo real de estadísticas base** (normalizando **Calidad / Maximización** a su porcentaje base real sin dar ventajas artificiales al equipado).
+- **Aspectos legendarios y engarces omitidos**: en ranuras legendarias o raras, el poder legendario imbuible y las gemas/runas ya no inclinan la balanza porque puedes aplicarlos igual en el objeto nuevo (solo cuentan en objetos Únicos/Míticos).
+- **Forjado (Templado) justo**: el forjado solo se compara si **ambos** objetos ya están forjados; si solo el equipado tiene forjado, se omite por completo de la media y de la puntuación.
+- **Reencantamiento equilibrado (`3/4 → 4/4`)**: un objeto nuevo con 3 afijos clave y mejores rolls base (o **Afijos Superiores `★ GA`**) ya vence correctamente a un equipado `4/4` de peores rolls, mostrando claramente **`Reencantar`** en la ranura que cambiarás en el Ocultista y resaltando mejoras desde `+2 %`.

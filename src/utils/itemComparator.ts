@@ -1522,12 +1522,19 @@ function evaluateAgainstGearItem(
         }
       : null;
 
-  // Compute average roll quality across matched affixes that have [min - max]
-  const rollPcts = analyzedAffixes
-    .filter((a) => a.matchKind !== 'extra' && a.roll)
+  // Compute average roll quality strictly across EXPLICIT BASE matched affixes (exclude Tempered & Horadric so an
+  // already-tempered item never gets an inflated base roll average over a fresh drop!)
+  const baseRollPcts = analyzedAffixes
+    .filter((a) => a.matchKind !== 'extra' && !a.isTempered && !a.isHoradric && a.roll)
     .map((a) => a.roll!.pct);
+  const fallbackRollPcts =
+    baseRollPcts.length > 0
+      ? baseRollPcts
+      : analyzedAffixes.filter((a) => a.matchKind !== 'extra' && a.roll).map((a) => a.roll!.pct);
   const avgRollPct =
-    rollPcts.length > 0 ? Math.round(rollPcts.reduce((s, v) => s + v, 0) / rollPcts.length) : null;
+    fallbackRollPcts.length > 0
+      ? Math.round(fallbackRollPcts.reduce((s, v) => s + v, 0) / fallbackRollPcts.length)
+      : null;
 
   const totalCoreCount = Math.max(1, target.explicits.length);
   const matchedCoreCount = matchedExplicitIndices.size;
@@ -1775,56 +1782,47 @@ export interface HeadToHeadComparison {
   candidatePotential: number;
   equippedPotentialCore: number;
   candidatePotentialCore: number;
+  equippedBaseRollPct: number | null;
+  candidateBaseRollPct: number | null;
   totalCore: number;
+  comparedTempers: boolean;
   statDiffs: HeadToHeadStatDiff[];
 }
 
-function computeCraftPotential(rep: ItemComparisonReport): { potentialScore: number; potentialCore: number; gaCount: number } {
-  const isUniqueSlot = Boolean(rep.aspectStatus?.isUniqueSlot);
-  const gaCount = rep.analyzedAffixes.filter(
-    (a) => a.matchKind !== 'extra' && (a.roll?.isGreaterAffix || a.isGreaterHint)
-  ).length;
-  const hasRerollableExtra = !isUniqueSlot && rep.analyzedAffixes.some((a) => a.matchKind === 'extra' && !a.isTempered);
-  const canEnchantMissing = hasRerollableExtra && rep.missingExplicits.length > 0;
-  const potentialCore = Math.min(rep.totalCoreCount, rep.matchedCoreCount + (canEnchantMissing ? 1 : 0));
+function getExplicitBaseHit(rep: ItemComparisonReport, ex: ResolvedAffix): AnalyzedScannedAffix | undefined {
+  return rep.analyzedAffixes.find(
+    (a) => !a.isTempered && !a.isHoradric && (a.matchedBuildAffix === ex || affixMatchScore(a.rawText, ex) >= 0.55)
+  );
+}
 
-  if (isUniqueSlot) {
-    if (!rep.aspectStatus?.uniqueMatched) {
-      return { potentialScore: rep.score, potentialCore: rep.matchedCoreCount, gaCount };
-    }
-    const rollScore = rep.avgRollPct !== null ? (rep.avgRollPct / 100) * 18 : 9;
-    const ipBonus = rep.parsed.itemPower && rep.parsed.itemPower >= 875 ? 6 : rep.parsed.itemPower && rep.parsed.itemPower >= 800 ? 4 : 0;
-    const gaBonus = Math.min(20, gaCount * 8);
-    return {
-      potentialScore: Math.min(100, Math.round(62 + rollScore + ipBonus + gaBonus)),
-      potentialCore: rep.matchedCoreCount,
-      gaCount,
-    };
-  }
-
-  const coreRatio = rep.totalCoreCount > 0 ? Math.min(1, potentialCore / Math.min(4, rep.totalCoreCount)) : 0;
-  // Slight bonus if item already has all core stats natively (saves Occultist reroll lock!)
-  const nativeBonus = rep.missingExplicits.length === 0 ? 4 : 0;
-  const rollPts = rep.avgRollPct !== null ? (rep.avgRollPct / 100) * 18 : 9;
-  const gaBonus = Math.min(20, gaCount * 8);
-  const ipBonus = rep.parsed.itemPower && rep.parsed.itemPower >= 875 ? 6 : rep.parsed.itemPower && rep.parsed.itemPower >= 800 ? 4 : 0;
-  const mwPriorityPresent =
-    rep.masterworkTargets.length === 0 ||
-    rep.analyzedAffixes.some((a) => a.matchKind === 'masterwork') ||
-    canEnchantMissing;
-  const mwPts = mwPriorityPresent ? 5 : 0;
-
+function getTemperSummary(rep: ItemComparisonReport): {
+  hasAnyTemper: boolean;
+  matchedCount: number;
+  totalTargetTempers: number;
+  avgTemperRoll: number | null;
+  bestText: string | null;
+} {
+  const temperedAffixes = rep.analyzedAffixes.filter((a) => a.isTempered);
+  const matchedTempers = temperedAffixes.filter((a) => a.matchKind === 'tempered' || a.matchKind === 'masterwork');
+  const rollPcts = matchedTempers.filter((a) => a.roll).map((a) => a.roll!.pct);
+  const avgTemperRoll =
+    rollPcts.length > 0 ? Math.round(rollPcts.reduce((s, v) => s + v, 0) / rollPcts.length) : null;
+  const best = matchedTempers[0] || temperedAffixes[0] || null;
   return {
-    potentialScore: Math.min(100, Math.round(coreRatio * 52 + nativeBonus + rollPts + gaBonus + ipBonus + mwPts)),
-    potentialCore,
-    gaCount,
+    hasAnyTemper: temperedAffixes.length > 0,
+    matchedCount: matchedTempers.length,
+    totalTargetTempers: rep.matchedTempers.length,
+    avgTemperRoll,
+    bestText: best ? (best.roll ? `${best.roll.pct}%${best.roll.pct >= 98 ? ' ★' : ''}` : '✓') : null,
   };
 }
 
 /**
  * Fair Head-to-Head comparator for Diablo IV Compare Mode (Equipped vs Bag item):
- * Compares TRUE craft potential (after 1 Occultist reroll + Calidad 25 + Aspect + Tempering)
- * so an un-upgraded drop from the bag is evaluated fairly against an already upgraded equipped item!
+ * - Compares TRUE underlying base-stat ceiling (Quality / Masterworking only normalizes base rolls, never adds bonus)
+ * - Ignores imprintable Legendary Aspects & Sockets/Gems/Runes on Legendary/Rare slots
+ * - Only compares Tempering when BOTH items already have tempered affixes (otherwise omits tempering)
+ * - Evaluates shared locked base stats fairly without penalizing a 3/4->4/4 bag item for the 1 freely enchantable slot
  */
 export function compareHeadToHead(
   equipped: ItemComparisonReport,
@@ -1832,142 +1830,374 @@ export function compareHeadToHead(
   lang: GameLanguage = 'eses'
 ): HeadToHeadComparison {
   const es = lang !== 'enus';
-  const eqPot = computeCraftPotential(equipped);
-  const candPot = computeCraftPotential(candidate);
+  const target = candidate.targetItem || equipped.targetItem;
+  const isUniqueSlot = Boolean(candidate.aspectStatus?.isUniqueSlot || equipped.aspectStatus?.isUniqueSlot);
   const totalCore = Math.max(equipped.totalCoreCount, candidate.totalCoreCount);
 
-  // Build per-target-stat side-by-side comparison
+  const eqHasRerollableBad =
+    !isUniqueSlot && equipped.analyzedAffixes.some((a) => a.matchKind === 'extra' && !a.isTempered && !a.isHoradric);
+  const caHasRerollableBad =
+    !isUniqueSlot && candidate.analyzedAffixes.some((a) => a.matchKind === 'extra' && !a.isTempered && !a.isHoradric);
+
+  const eqCanEnchant = eqHasRerollableBad && equipped.missingExplicits.length > 0;
+  const caCanEnchant = caHasRerollableBad && candidate.missingExplicits.length > 0;
+
+  const eqPotentialCore = Math.min(totalCore, equipped.matchedCoreCount + (eqCanEnchant ? 1 : 0));
+  const caPotentialCore = Math.min(totalCore, candidate.matchedCoreCount + (caCanEnchant ? 1 : 0));
+
+  // Count permanent Greater Affixes (★ GA) ONLY on matched explicit base stats (never tempers/extra)
+  const eqKeyGaCount = equipped.analyzedAffixes.filter(
+    (a) => !a.isTempered && !a.isHoradric && a.matchKind !== 'extra' && (a.roll?.isGreaterAffix || a.isGreaterHint)
+  ).length;
+  const caKeyGaCount = candidate.analyzedAffixes.filter(
+    (a) => !a.isTempered && !a.isHoradric && a.matchKind !== 'extra' && (a.roll?.isGreaterAffix || a.isGreaterHint)
+  ).length;
+
+  // Build apples-to-apples per-stat comparison on target explicit base stats
   const statDiffs: HeadToHeadStatDiff[] = [];
-  const target = candidate.targetItem || equipped.targetItem;
+  const eqEffRolls: number[] = [];
+  const caEffRolls: number[] = [];
+  const sharedEqRolls: number[] = [];
+  const sharedCaRolls: number[] = [];
+  let sharedCaWins = 0;
+  let sharedEqWins = 0;
+  const caWinDetails: string[] = [];
+  const eqWinDetails: string[] = [];
+
+  let eqEnchantSlotUsed = false;
+  let caEnchantSlotUsed = false;
+
+  const fmtRoll = (hit?: AnalyzedScannedAffix) => {
+    if (!hit) return es ? 'Falta' : 'Missing';
+    if (hit.roll?.isGreaterAffix) return '★ GA (100%)';
+    if (hit.roll) return `${hit.roll.pct}%${hit.roll.pct >= 98 ? ' ★' : ''}`;
+    return '✓';
+  };
+
   if (target) {
     for (const ex of target.explicits) {
       const label = ex.name || ex.text;
-      const eqHit = equipped.analyzedAffixes.find((a) => a.matchedBuildAffix === ex || affixMatchScore(a.rawText, ex) >= 0.55);
-      const caHit = candidate.analyzedAffixes.find((a) => a.matchedBuildAffix === ex || affixMatchScore(a.rawText, ex) >= 0.55);
+      const eqHit = getExplicitBaseHit(equipped, ex);
+      const caHit = getExplicitBaseHit(candidate, ex);
 
-      const fmt = (hit?: AnalyzedScannedAffix) => {
-        if (!hit) return es ? 'Falta' : 'Missing';
-        if (hit.roll?.isGreaterAffix) return `★ GA (100%)`;
-        if (hit.roll) return `${hit.roll.pct}%${hit.roll.pct >= 98 ? ' ★' : ''}`;
-        return '✓';
-      };
-
+      let eqText = fmtRoll(eqHit);
+      let caText = fmtRoll(caHit);
       let better: HeadToHeadStatDiff['better'] = 'equal';
-      if (eqHit && !caHit) better = 'equipped';
-      else if (!eqHit && caHit) better = 'candidate';
-      else if (eqHit && caHit) {
-        const eqVal = eqHit.roll?.isGreaterAffix ? 120 : eqHit.roll?.pct ?? 50;
-        const caVal = caHit.roll?.isGreaterAffix ? 120 : caHit.roll?.pct ?? 50;
-        if (caVal >= eqVal + 8) better = 'candidate';
-        else if (eqVal >= caVal + 8) better = 'equipped';
+
+      if (eqHit && caHit) {
+        const eqIsGa = Boolean(eqHit.roll?.isGreaterAffix || eqHit.isGreaterHint);
+        const caIsGa = Boolean(caHit.roll?.isGreaterAffix || caHit.isGreaterHint);
+        const eqPct = eqIsGa ? 100 : eqHit.roll?.pct ?? 60;
+        const caPct = caIsGa ? 100 : caHit.roll?.pct ?? 60;
+        const eqVal = eqIsGa ? 130 : eqPct;
+        const caVal = caIsGa ? 130 : caPct;
+
+        eqEffRolls.push(eqPct);
+        caEffRolls.push(caPct);
+        sharedEqRolls.push(eqVal);
+        sharedCaRolls.push(caVal);
+
+        if (caVal >= eqVal + 2) {
+          better = 'candidate';
+          sharedCaWins += 1;
+          caWinDetails.push(`${label} ${caText} vs ${eqText}`);
+        } else if (eqVal >= caVal + 2) {
+          better = 'equipped';
+          sharedEqWins += 1;
+          eqWinDetails.push(`${label} ${eqText} vs ${caText}`);
+        }
+      } else if (eqHit && !caHit) {
+        const eqIsGa = Boolean(eqHit.roll?.isGreaterAffix || eqHit.isGreaterHint);
+        const eqPct = eqIsGa ? 100 : eqHit.roll?.pct ?? 60;
+        eqEffRolls.push(eqPct);
+
+        if (caCanEnchant && !caEnchantSlotUsed) {
+          caEnchantSlotUsed = true;
+          caText = es ? 'Reencantar' : 'Enchant';
+          if (eqIsGa) {
+            // Can enchant the stat at Occultist, but can NEVER enchant a Greater Affix ★ GA
+            better = 'equipped';
+            caEffRolls.push(85);
+            eqWinDetails.push(`${label} ★ GA`);
+          } else {
+            // Non-GA stat on Equipped can be rolled to equivalent quality at the Occultist
+            better = 'equal';
+            const isSmallDiscreteRange =
+              eqHit.roll && eqHit.roll.max - eqHit.roll.min <= 2;
+            caEffRolls.push(isSmallDiscreteRange ? eqPct : Math.min(95, eqPct));
+          }
+        } else {
+          better = 'equipped';
+        }
+      } else if (!eqHit && caHit) {
+        const caIsGa = Boolean(caHit.roll?.isGreaterAffix || caHit.isGreaterHint);
+        const caPct = caIsGa ? 100 : caHit.roll?.pct ?? 60;
+        caEffRolls.push(caPct);
+
+        if (eqCanEnchant && !eqEnchantSlotUsed) {
+          eqEnchantSlotUsed = true;
+          eqText = es ? 'Reencantar' : 'Enchant';
+          if (caIsGa) {
+            better = 'candidate';
+            eqEffRolls.push(85);
+            caWinDetails.push(`${label} ★ GA`);
+          } else {
+            better = 'equal';
+            const isSmallDiscreteRange =
+              caHit.roll && caHit.roll.max - caHit.roll.min <= 2;
+            eqEffRolls.push(isSmallDiscreteRange ? caPct : Math.min(95, caPct));
+          }
+        } else {
+          better = 'candidate';
+        }
       }
 
       statDiffs.push({
         statName: label,
-        equippedText: fmt(eqHit),
-        candidateText: fmt(caHit),
+        equippedText: eqText,
+        candidateText: caText,
         better,
       });
     }
   }
 
-  const diff = candPot.potentialScore - eqPot.potentialScore;
-  const eqRoll = equipped.avgRollPct ?? 0;
-  const caRoll = candidate.avgRollPct ?? 0;
-  const needsCraft =
-    candidate.actionSteps.filter((s) => s.status === 'todo').length >
-    equipped.actionSteps.filter((s) => s.status === 'todo').length;
+  // Temper comparison: ONLY compare if BOTH items already have tempered affixes!
+  // If only one is tempered (e.g. Equipped tempered, Bag fresh), omit tempering completely.
+  const eqTemper = getTemperSummary(equipped);
+  const caTemper = getTemperSummary(candidate);
+  const bothTempered = !isUniqueSlot && eqTemper.hasAnyTemper && caTemper.hasAnyTemper;
+  let temperScoreDiff = 0; // positive favors candidate, negative favors equipped
 
-  let winner: HeadToHeadComparison['winner'];
+  if (bothTempered) {
+    let temperBetter: HeadToHeadStatDiff['better'] = 'equal';
+    if (caTemper.matchedCount > eqTemper.matchedCount) {
+      temperBetter = 'candidate';
+      temperScoreDiff = 6;
+      caWinDetails.push(es ? 'mejor forjado' : 'better temper');
+    } else if (eqTemper.matchedCount > caTemper.matchedCount) {
+      temperBetter = 'equipped';
+      temperScoreDiff = -6;
+      eqWinDetails.push(es ? 'mejor forjado' : 'better temper');
+    } else if (caTemper.avgTemperRoll !== null && eqTemper.avgTemperRoll !== null) {
+      if (caTemper.avgTemperRoll >= eqTemper.avgTemperRoll + 5) {
+        temperBetter = 'candidate';
+        temperScoreDiff = 4;
+        caWinDetails.push(
+          `${es ? 'Forjado' : 'Temper'} ${caTemper.avgTemperRoll}% vs ${eqTemper.avgTemperRoll}%`
+        );
+      } else if (eqTemper.avgTemperRoll >= caTemper.avgTemperRoll + 5) {
+        temperBetter = 'equipped';
+        temperScoreDiff = -4;
+        eqWinDetails.push(
+          `${es ? 'Forjado' : 'Temper'} ${eqTemper.avgTemperRoll}% vs ${caTemper.avgTemperRoll}%`
+        );
+      }
+    }
+
+    statDiffs.push({
+      statName: es ? '⚒ Forjado' : '⚒ Temper',
+      equippedText:
+        eqTemper.matchedCount > 0 ? eqTemper.bestText || '✓' : es ? 'Otro' : 'Other',
+      candidateText:
+        caTemper.matchedCount > 0 ? caTemper.bestText || '✓' : es ? 'Otro' : 'Other',
+      better: temperBetter,
+    });
+  }
+
+  const avg = (arr: number[]) =>
+    arr.length > 0 ? Math.round(arr.reduce((s, v) => s + v, 0) / arr.length) : null;
+
+  const eqEffAvg = avg(eqEffRolls) ?? equipped.avgRollPct;
+  const caEffAvg = avg(caEffRolls) ?? candidate.avgRollPct;
+  const sharedEqAvg = avg(sharedEqRolls);
+  const sharedCaAvg = avg(sharedCaRolls);
+
+  // Compute fair ceiling potential scores (0..100) using ONLY permanent/fair factors
+  const computeFairScore = (
+    rep: ItemComparisonReport,
+    potCore: number,
+    keyGa: number,
+    effRoll: number | null,
+    temperBonus: number
+  ): number => {
+    if (isUniqueSlot) {
+      if (!rep.aspectStatus?.uniqueMatched) return rep.score;
+      const rollPts = effRoll !== null ? (effRoll / 100) * 24 : 12;
+      const gaPts = Math.min(24, keyGa * 10);
+      const ipPts = rep.parsed.itemPower && rep.parsed.itemPower >= 875 ? 6 : rep.parsed.itemPower && rep.parsed.itemPower >= 800 ? 4 : 0;
+      return Math.min(100, Math.round(52 + rollPts + gaPts + ipPts));
+    }
+
+    const coreRatio = totalCore > 0 ? Math.min(1, potCore / Math.min(4, totalCore)) : 0;
+    const corePts = coreRatio * 54;
+    const rollPts = effRoll !== null ? (effRoll / 100) * 24 : 12;
+    const gaPts = Math.min(24, keyGa * 10);
+    const ipPts = rep.parsed.itemPower && rep.parsed.itemPower >= 875 ? 6 : rep.parsed.itemPower && rep.parsed.itemPower >= 800 ? 4 : 0;
+    const horadricHit =
+      target?.horadricAffix && rep.analyzedAffixes.some((a) => a.isHoradric) ? 4 : 0;
+    return Math.max(0, Math.min(100, Math.round(corePts + rollPts + gaPts + ipPts + horadricHit + temperBonus)));
+  };
+
+  let eqScore = computeFairScore(
+    equipped,
+    eqPotentialCore,
+    eqKeyGaCount,
+    eqEffAvg,
+    temperScoreDiff < 0 ? Math.abs(temperScoreDiff) : 0
+  );
+  let caScore = computeFairScore(
+    candidate,
+    caPotentialCore,
+    caKeyGaCount,
+    caEffAvg,
+    temperScoreDiff > 0 ? temperScoreDiff : 0
+  );
+
+  // Determine clear winner using strict Diablo IV priority hierarchy:
+  // 1) Unique match (if Unique slot)
+  // 2) Reachable key base stats (after 1 Occultist enchant on Legendary/Rare)
+  // 3) Key Greater Affixes (★ GA)
+  // 4) Major Item Power tier difference (>= 40 IP, e.g. 850 vs 750)
+  // 5) Shared locked base stat rolls (apples-to-apples, Quality-normalized) + Temper (ONLY if both tempered)
+  let winner: HeadToHeadComparison['winner'] = 'tie';
+
+  if (isUniqueSlot && Boolean(candidate.aspectStatus?.uniqueMatched) !== Boolean(equipped.aspectStatus?.uniqueMatched)) {
+    winner = candidate.aspectStatus?.uniqueMatched ? 'candidate' : 'equipped';
+  } else if (caPotentialCore !== eqPotentialCore) {
+    winner = caPotentialCore > eqPotentialCore ? 'candidate' : 'equipped';
+  } else if (caKeyGaCount !== eqKeyGaCount) {
+    winner = caKeyGaCount > eqKeyGaCount ? 'candidate' : 'equipped';
+  } else if (
+    candidate.parsed.itemPower &&
+    equipped.parsed.itemPower &&
+    Math.abs(candidate.parsed.itemPower - equipped.parsed.itemPower) >= 40
+  ) {
+    winner = candidate.parsed.itemPower > equipped.parsed.itemPower ? 'candidate' : 'equipped';
+  } else {
+    const sharedDelta =
+      sharedCaAvg !== null && sharedEqAvg !== null ? sharedCaAvg - sharedEqAvg : (caEffAvg ?? 0) - (eqEffAvg ?? 0);
+    const totalEdge = sharedDelta + temperScoreDiff * 1.5;
+
+    if (
+      totalEdge >= 3 ||
+      (sharedCaWins > sharedEqWins && sharedEqWins === 0 && totalEdge >= 2)
+    ) {
+      winner = 'candidate';
+    } else if (
+      totalEdge <= -3 ||
+      (sharedEqWins > sharedCaWins && sharedCaWins === 0 && totalEdge <= -2)
+    ) {
+      winner = 'equipped';
+    } else {
+      winner = 'tie';
+    }
+  }
+
+  // Keep displayed Potential % strictly consistent with the winner verdict
+  if (winner === 'candidate' && caScore <= eqScore) {
+    caScore = Math.min(100, eqScore + Math.min(8, Math.max(2, Math.round(Math.abs((sharedCaAvg ?? 0) - (sharedEqAvg ?? 0)) / 2))));
+  } else if (winner === 'equipped' && eqScore <= caScore) {
+    eqScore = Math.min(100, caScore + Math.min(8, Math.max(2, Math.round(Math.abs((sharedEqAvg ?? 0) - (sharedCaAvg ?? 0)) / 2))));
+  }
+
+  const fairNote = !isUniqueSlot
+    ? es
+      ? bothTempered
+        ? 'Comparación justa sobre stats base y forjado (aspecto legendario, engarces y maximización omitidos por ser aplicables al nuevo).'
+        : 'Comparación justa solo sobre stats base (aspecto legendario, forjado, engarces y maximización omitidos porque puedes aplicarlos al nuevo).'
+      : bothTempered
+        ? 'Fair comparison on base stats and tempers (imprintable aspect, sockets, and masterworking excluded).'
+        : 'Fair comparison on base stats only (imprintable aspect, tempering, sockets, and masterworking excluded).'
+    : '';
+
   let headline: string;
   let summary: string;
 
-  if (diff >= 5) {
-    winner = 'candidate';
+  if (winner === 'candidate') {
     headline = es
       ? '⬆️ MEJOR EL DE LA BOLSA — ¡VALE LA PENA CAMBIARLO!'
       : '⬆️ BAG ITEM IS BETTER — WORTH UPGRADING!';
     const reasons: string[] = [];
-    if (candPot.potentialCore > eqPot.potentialCore) {
+    if (caPotentialCore > eqPotentialCore) {
       reasons.push(
         es
-          ? `llega a ${candPot.potentialCore}/${totalCore} afijos clave (vs ${eqPot.potentialCore}/${totalCore})`
-          : `reaches ${candPot.potentialCore}/${totalCore} core affixes (vs ${eqPot.potentialCore}/${totalCore})`
+          ? `llega a ${caPotentialCore}/${totalCore} afijos clave (vs ${eqPotentialCore}/${totalCore})`
+          : `reaches ${caPotentialCore}/${totalCore} core affixes (vs ${eqPotentialCore}/${totalCore})`
       );
     }
-    if (candPot.gaCount > eqPot.gaCount) {
+    if (caKeyGaCount > eqKeyGaCount) {
       reasons.push(
         es
-          ? `tiene más Afijos Superiores (★ ${candPot.gaCount} vs ${eqPot.gaCount})`
-          : `has more Greater Affixes (★ ${candPot.gaCount} vs ${eqPot.gaCount})`
+          ? `más Afijos Superiores clave (★ ${caKeyGaCount} vs ${eqKeyGaCount})`
+          : `more key Greater Affixes (★ ${caKeyGaCount} vs ${eqKeyGaCount})`
       );
     }
-    if (caRoll > eqRoll + 5) {
+    if (sharedCaAvg !== null && sharedEqAvg !== null && sharedCaAvg > sharedEqAvg) {
       reasons.push(
         es
-          ? `mejores rolls base (${caRoll}% vs ${eqRoll}%)`
-          : `better base rolls (${caRoll}% vs ${eqRoll}%)`
+          ? `mejores stats base compartidas (${sharedCaAvg}% vs ${sharedEqAvg}%${caWinDetails.length ? `: ${caWinDetails.slice(0, 2).join(', ')}` : ''})`
+          : `higher shared base rolls (${sharedCaAvg}% vs ${sharedEqAvg}%${caWinDetails.length ? `: ${caWinDetails.slice(0, 2).join(', ')}` : ''})`
       );
+    } else if (caWinDetails.length > 0) {
+      reasons.push(caWinDetails.slice(0, 2).join(', '));
     }
-    const reasonStr = reasons.length > 0 ? reasons.join(', ') : es ? 'mayor potencial real para la build' : 'higher true build potential';
+    const reasonStr = reasons.length > 0 ? reasons.join(', ') : es ? 'mayor techo real de estadísticas base' : 'higher true base stat ceiling';
     summary = es
-      ? `Al prepararlo para tu build supera a tu equipado: ${reasonStr}. Revisa el plan paso a paso abajo antes de equiparlo.`
-      : `Once crafted for your build it beats your equipped piece: ${reasonStr}. Follow the crafting steps below before equipping.`;
-  } else if (diff <= -4) {
-    winner = 'equipped';
+      ? `Al prepararlo supera a tu equipado: ${reasonStr}. ${fairNote}`
+      : `Once crafted it beats your equipped piece: ${reasonStr}. ${fairNote}`;
+  } else if (winner === 'equipped') {
     headline = es
       ? '🏆 QUÉDATE CON EL EQUIPADO — RECICLA EL DE LA BOLSA'
       : '🏆 KEEP EQUIPPED — SALVAGE BAG ITEM';
     const reasons: string[] = [];
-    if (eqPot.potentialCore > candPot.potentialCore) {
+    if (eqPotentialCore > caPotentialCore) {
       reasons.push(
         es
-          ? `más afijos clave (${eqPot.potentialCore}/${totalCore} vs ${candPot.potentialCore}/${totalCore})`
-          : `more core affixes (${eqPot.potentialCore}/${totalCore} vs ${candPot.potentialCore}/${totalCore})`
+          ? `más afijos clave alcanzables (${eqPotentialCore}/${totalCore} vs ${caPotentialCore}/${totalCore})`
+          : `more reachable core affixes (${eqPotentialCore}/${totalCore} vs ${caPotentialCore}/${totalCore})`
       );
-    } else if (equipped.matchedCoreCount > candidate.matchedCoreCount) {
+    }
+    if (eqKeyGaCount > caKeyGaCount) {
       reasons.push(
         es
-          ? `ya tiene ${equipped.matchedCoreCount}/${totalCore} estadísticas clave sin reencantar`
-          : `already has ${equipped.matchedCoreCount}/${totalCore} native core stats`
+          ? `más Afijos Superiores clave (★ ${eqKeyGaCount} vs ${caKeyGaCount})`
+          : `more key Greater Affixes (★ ${eqKeyGaCount} vs ${caKeyGaCount})`
       );
     }
-    if (eqRoll >= caRoll) {
+    if (sharedEqAvg !== null && sharedCaAvg !== null && sharedEqAvg > sharedCaAvg) {
       reasons.push(
         es
-          ? `mejores o iguales rolls base (${eqRoll}% vs ${caRoll}%)`
-          : `better or equal base rolls (${eqRoll}% vs ${caRoll}%)`
+          ? `mejores stats base compartidas (${sharedEqAvg}% vs ${sharedCaAvg}%${eqWinDetails.length ? `: ${eqWinDetails.slice(0, 2).join(', ')}` : ''})`
+          : `higher shared base rolls (${sharedEqAvg}% vs ${sharedCaAvg}%${eqWinDetails.length ? `: ${eqWinDetails.slice(0, 2).join(', ')}` : ''})`
       );
+    } else if (eqWinDetails.length > 0) {
+      reasons.push(eqWinDetails.slice(0, 2).join(', '));
     }
-    if (equipped.parsed.quality && equipped.parsed.quality >= 20) {
-      reasons.push(es ? `ya subido a Calidad ${equipped.parsed.quality}` : `already Quality ${equipped.parsed.quality}`);
-    }
+    const reasonStr = reasons.length > 0 ? reasons.join(', ') : es ? 'mejores estadísticas base' : 'stronger base stats';
     summary = es
-      ? `Tu objeto equipado sigue siendo superior (${reasons.join(', ')}). El de la bolsa no compensa gastar oro ni materiales.`
-      : `Your equipped item stays stronger (${reasons.join(', ')}). The bag drop is not worth spending gold or materials on.`;
+      ? `Tu objeto equipado sigue teniendo mejor base (${reasonStr}). ${fairNote}`
+      : `Your equipped item keeps a stronger base (${reasonStr}). ${fairNote}`;
   } else {
-    winner = 'tie';
     headline = es
       ? '⚖️ MUY PAREJOS — QUÉDATE EL EQUIPADO'
       : '⚖️ VERY CLOSE — KEEP EQUIPPED';
-    summary = needsCraft
-      ? es
-          ? `Potencial casi idéntico (${candPot.potentialScore}% vs ${eqPot.potentialScore}%), pero tu equipado ya está preparado; el de la bolsa exige gastar oro y materiales para quedar igual.`
-          : `Nearly identical potential (${candPot.potentialScore}% vs ${eqPot.potentialScore}%), and your equipped piece is already upgraded.`
-      : es
-          ? `Ambos tienen potencial muy similar (${candPot.potentialScore}% vs ${eqPot.potentialScore}%). Elige según las estadísticas individuales abajo.`
-          : `Both have very similar potential (${candPot.potentialScore}% vs ${eqPot.potentialScore}%). Compare individual stats below.`;
+    summary = es
+      ? `Estadísticas base prácticamente idénticas (${caScore}% vs ${eqScore}%). Quédate el equipado para ahorrar oro y materiales. ${fairNote}`
+      : `Nearly identical base stats (${caScore}% vs ${eqScore}%). Keep your equipped piece to save gold and materials. ${fairNote}`;
   }
 
   return {
     winner,
     headline,
     summary,
-    equippedPotential: eqPot.potentialScore,
-    candidatePotential: candPot.potentialScore,
-    equippedPotentialCore: eqPot.potentialCore,
-    candidatePotentialCore: candPot.potentialCore,
+    equippedPotential: eqScore,
+    candidatePotential: caScore,
+    equippedPotentialCore: eqPotentialCore,
+    candidatePotentialCore: caPotentialCore,
+    equippedBaseRollPct: sharedEqAvg ?? eqEffAvg,
+    candidateBaseRollPct: sharedCaAvg ?? caEffAvg,
     totalCore,
+    comparedTempers: bothTempered,
     statDiffs,
   };
 }
